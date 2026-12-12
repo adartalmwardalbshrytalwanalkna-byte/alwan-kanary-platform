@@ -79,10 +79,10 @@ function App() {
         <main className="dashboard-main">
           <header className="dashboard-header"><div><span>مرحباً بك</span><h1>لوحة الموارد البشرية</h1></div><div className="avatar">HR</div></header>
           <section className="stats-grid">
-            <article><span>إجمالي المتقدمين</span><strong>128</strong><small>+12 هذا الأسبوع</small></article>
-            <article><span>اختبارات مكتملة</span><strong>96</strong><small>75% من الإجمالي</small></article>
-            <article><span>تحتاج تصحيحاً</span><strong>18</strong><small>أسئلة مقالية</small></article>
-            <article><span>مقبولون</span><strong>24</strong><small>نسبة القبول 25%</small></article>
+            <article><span>إجمالي المتقدمين</span><strong>—</strong><small>بانتظار بيانات مباشرة</small></article>
+            <article><span>اختبارات مكتملة</span><strong>—</strong><small>بانتظار ربط سجلات الاختبارات</small></article>
+            <article><span>تحتاج تصحيحاً</span><strong>—</strong><small>بانتظار ربط التصحيح</small></article>
+            <article><span>مقبولون</span><strong>—</strong><small>بانتظار إحصاءات القبول</small></article>
           </section>
           <section className="table-card">
             <div className="table-title"><div><h2>أحدث المتقدمين</h2><p>متابعة نتائج الاختبارات وحالة التصحيح</p></div><button>عرض الكل</button></div>
@@ -178,7 +178,7 @@ function App() {
             <div className="form-heading"><span>تسجيل المتقدم</span><h1>أدخل بياناتك للبدء</h1><p>يرجى التأكد من صحة البيانات قبل بدء الاختبار</p></div>
             <label>الاسم الكامل<input value={name} onChange={(e) => setName(e.target.value)} placeholder="مثال: محمد أحمد علي" required /></label>
             <label>رقم الهوية الوطنية<input value={nationalId} onChange={(e) => setNationalId(e.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="أدخل 10 أرقام" minLength={10} required /></label>
-            <label>رقم الجوال<div className="phone-input"><span>+966</span><input value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 9))} placeholder="5xxxxxxxx" minLength={9} required /></div></label>
+            <label>رقم الجوال<div className="phone-input"><span>+967</span><input value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 9))} placeholder="7xxxxxxxx" minLength={9} required /></div></label>
             <label>الوظيفة المتقدم إليها<select value={position} onChange={(e) => setPosition(e.target.value)}><option>محاسب</option><option>محاسب تكاليف</option><option>محاسب مبيعات</option><option>مدقق مالي</option></select></label>
             <div className="exam-info"><div><Clock3 size={20}/><span><b>60 دقيقة</b><small>مدة الاختبار</small></span></div><div><ShieldCheck size={20}/><span><b>100 درجة</b><small>50 سؤالاً</small></span></div></div>
             {!isSupabaseConfigured && <p className="setup-note">الوضع التجريبي نشط: أضف متغيرات Supabase لربط التسجيلات بقاعدة البيانات.</p>}
