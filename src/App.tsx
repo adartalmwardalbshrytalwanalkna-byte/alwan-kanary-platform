@@ -15,6 +15,7 @@ function App() {
   const [current, setCurrent] = useState(0)
   const [answers, setAnswers] = useState<Record<number, number | string>>({})
   const [secondsLeft, setSecondsLeft] = useState(3600)
+  const [saveError, setSaveError] = useState('')
 
   useEffect(() => {
     if (screen !== 'exam') return
@@ -42,8 +43,13 @@ function App() {
   const startExam = async (event: React.FormEvent) => {
     event.preventDefault()
     if (!name.trim() || nationalId.length < 10 || phone.length < 9) return
+    setSaveError('')
     if (isSupabaseConfigured && supabase) {
-      await supabase.from('applicants').insert({ full_name: name, national_id: nationalId, phone, position })
+      const { error } = await supabase.from('applicants').insert({ full_name: name, national_id: nationalId, phone, position })
+      if (error) {
+        setSaveError('تعذر حفظ بياناتك حالياً. يرجى المحاولة مرة أخرى أو التواصل مع الموارد البشرية.')
+        return
+      }
     }
     setScreen('exam')
   }
@@ -181,7 +187,8 @@ function App() {
             <label>رقم الجوال<div className="phone-input"><span>+967</span><input value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 9))} placeholder="7xxxxxxxx" minLength={9} required /></div></label>
             <label>الوظيفة المتقدم إليها<select value={position} onChange={(e) => setPosition(e.target.value)}><option>محاسب</option><option>محاسب تكاليف</option><option>محاسب مبيعات</option><option>مدقق مالي</option></select></label>
             <div className="exam-info"><div><Clock3 size={20}/><span><b>60 دقيقة</b><small>مدة الاختبار</small></span></div><div><ShieldCheck size={20}/><span><b>100 درجة</b><small>50 سؤالاً</small></span></div></div>
-            {!isSupabaseConfigured && <p className="setup-note">الوضع التجريبي نشط: أضف متغيرات Supabase لربط التسجيلات بقاعدة البيانات.</p>}
+            {saveError && <p className="setup-note" role="alert">{saveError}</p>}
+            {!isSupabaseConfigured && <p className="setup-note">الوضع التجريبي نشط: لن تُحفظ بياناتك في قاعدة بيانات الموارد البشرية.</p>}
             <button className="primary-btn start-btn" type="submit">بدء الاختبار <ArrowLeft size={19} /></button>
           </form>
         </section>
