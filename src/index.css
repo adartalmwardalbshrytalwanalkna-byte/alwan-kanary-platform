@@ -1,0 +1,14 @@
+:root {
+  font-family: 'Cairo', Tahoma, Arial, sans-serif;
+  color: #1c2b22;
+  background: #f7f8f5;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; min-width: 320px; min-height: 100%; }
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; }
