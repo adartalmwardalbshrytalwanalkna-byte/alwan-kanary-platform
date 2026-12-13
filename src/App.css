@@ -212,3 +212,9 @@ button:disabled { opacity: .62; cursor: not-allowed; }
   .document-list > div { align-items:flex-start; flex-direction:column; }
   .document-list .secondary-btn { width:100%; }
 }
+
+.answers-list { padding:14px 18px 20px; display:flex; flex-direction:column; gap:10px; }
+.answers-list article { border:1px solid var(--line); border-radius:8px; padding:12px 14px; }
+.answers-list article strong { color:var(--green-dark); font-size:13px; }
+.answers-list article p { color:var(--ink); font-size:13px; line-height:1.8; overflow-wrap:anywhere; }
+.answers-list article small,.empty-answer { color:var(--muted); font-size:11px; }
