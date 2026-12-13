@@ -235,9 +235,10 @@ function App() {
     const query=adminSearch.trim().toLocaleLowerCase('ar')
     const matchesQuery=!query || [person.full_name,person.national_id,person.phone,person.email,person.job_title,person.city].some((value:any)=>String(value||'').toLocaleLowerCase('ar').includes(query))
     const status=person.attempt_status||'not_started'
-    const matchesStatus=adminStatusFilter==='all' || (adminStatusFilter==='not_started' ? !person.attempt_id : status===adminStatusFilter)
+    const matchesStatus=adminStatusFilter==='all' || (adminStatusFilter==='not_started' ? !person.attempt_id : adminStatusFilter.startsWith('hiring:') ? person.hiring_status===adminStatusFilter.slice(7) : status===adminStatusFilter)
     return matchesQuery && matchesStatus
   })
+  const hiringStatusLabels:Record<string,string>={new:'جديد',under_review:'قيد المراجعة',shortlisted:'مرشح',on_hold:'معلّق',rejected:'مرفوض',hired:'تم التوظيف'}
   const adminMetrics = {
     applicants:adminApplicants.length,
     attempts:adminApplicants.reduce((sum:number,p:any)=>sum+(p.attempts?.length||0),0),
@@ -426,9 +427,9 @@ function App() {
             </div>) : <p className="empty-answer">لا توجد نماذج اختبار في قاعدة البيانات.</p>}
           </section>
           <section className="table-card" id="applicants-table">
-            <div className="table-title admin-applicant-tools"><div><h2>سجل المتقدمين والملفات</h2><p>{filteredAdminApplicants.length} من أصل {adminApplicants.length} متقدم</p></div><div className="admin-toolbar"><input aria-label="بحث في المتقدمين" value={adminSearch} onChange={e=>setAdminSearch(e.target.value)} placeholder="بحث بالاسم أو الهوية أو الجوال أو الوظيفة..." /><select aria-label="تصفية حسب حالة الاختبار" value={adminStatusFilter} onChange={e=>setAdminStatusFilter(e.target.value)}><option value="all">كل الحالات</option><option value="completed">اختبار مكتمل</option><option value="pending_manual_review">بانتظار التصحيح</option><option value="in_progress">قيد الاختبار</option><option value="not_started">لم يبدأ الاختبار</option></select><button type="button" className="secondary-btn" onClick={exportAdminApplicants}>تصدير CSV</button><button type="button" disabled={dashboardLoading} onClick={async()=>{setDashboardLoading(true);const {data,error}=await supabase!.rpc('get_admin_dashboard_data');if(error)setDashboardError(error.message);else{setDashboardData(data);setDashboardError('')}setDashboardLoading(false)}}>{dashboardLoading?'جارٍ التحديث...':'تحديث'}</button></div></div>
+            <div className="table-title admin-applicant-tools"><div><h2>سجل المتقدمين والملفات</h2><p>{filteredAdminApplicants.length} من أصل {adminApplicants.length} متقدم</p></div><div className="admin-toolbar"><input aria-label="بحث في المتقدمين" value={adminSearch} onChange={e=>setAdminSearch(e.target.value)} placeholder="بحث بالاسم أو الهوية أو الجوال أو الوظيفة..." /><select aria-label="تصفية حسب حالة الاختبار" value={adminStatusFilter} onChange={e=>setAdminStatusFilter(e.target.value)}><option value="all">كل الحالات</option><option value="completed">اختبار مكتمل</option><option value="pending_manual_review">بانتظار التصحيح</option><option value="in_progress">قيد الاختبار</option><option value="not_started">لم يبدأ الاختبار</option>{Object.entries(hiringStatusLabels).map(([value,label])=><option key={value} value={`hiring:${value}`}>التوظيف: {label}</option>)}</select><button type="button" className="secondary-btn" onClick={exportAdminApplicants}>تصدير CSV</button><button type="button" disabled={dashboardLoading} onClick={async()=>{setDashboardLoading(true);const {data,error}=await supabase!.rpc('get_admin_dashboard_data');if(error)setDashboardError(error.message);else{setDashboardData(data);setDashboardError('')}setDashboardLoading(false)}}>{dashboardLoading?'جارٍ التحديث...':'تحديث'}</button></div></div>
             <table>
-              <thead><tr><th>المتقدم</th><th>الوظيفة</th><th>الدرجة</th><th>الحالة</th><th>التاريخ</th><th>الملف</th></tr></thead>
+              <thead><tr><th>المتقدم</th><th>الوظيفة</th><th>الدرجة</th><th>حالة الاختبار</th><th>قرار التوظيف</th><th>التاريخ</th><th>الملف</th></tr></thead>
               <tbody>
                 {dashboardLoading ? <tr><td colSpan={6} style={{textAlign:"center",padding:28}}>جارٍ تحميل المتقدمين…</td></tr> :
                   filteredAdminApplicants.length ? filteredAdminApplicants.map((applicant: any) => (
@@ -437,6 +438,7 @@ function App() {
                       <td>{applicant.job_title || "—"}</td>
                       <td>{applicant.total_score ?? "—"} / {applicant.total_points ?? 100}</td>
                       <td><span className={"status " + (applicant.attempt_status === "completed" ? "success" : "review")}>{applicant.attempt_status === "completed" ? "مكتمل" : applicant.attempt_status === "pending_manual_review" ? "بانتظار التصحيح" : applicant.attempt_status === "in_progress" ? "قيد الاختبار" : "لم يبدأ"}</span></td>
+                      <td><span className="hiring-status">{hiringStatusLabels[applicant.hiring_status]||'جديد'}</span></td>
                       <td>{new Date(applicant.created_at).toLocaleDateString("ar")}</td>
                       <td><button type="button" className="secondary-btn" onClick={()=>{setSelectedApplicantId(applicant.id);setSelectedAttemptId('')}}>فتح الملف الكامل ومراجعة الاختبار</button></td>
                     </tr>
@@ -451,6 +453,21 @@ function App() {
             const attempt = attempts.find((x:any)=>x.id===selectedAttemptId) || attempts[0];
             return <section className="table-card applicant-detail" id="selected-applicant-file">
               <div className="table-title applicant-detail-header"><div><h2>الملف الوظيفي الكامل: {person.full_name}</h2><p>الرقم التعريفي: {person.id}</p></div><button type="button" className="secondary-btn" onClick={()=>{setSelectedApplicantId('');setSelectedAttemptId('')}}>إغلاق الملف ✕</button></div>
+              <div className="applicant-decision-panel">
+                <h3>قرار الموارد البشرية</h3>
+                <div className="admin-toolbar">
+                  <select id="applicant-hiring-status" defaultValue={person.hiring_status||'new'}><option value="new">جديد</option><option value="under_review">قيد المراجعة</option><option value="shortlisted">مرشح</option><option value="on_hold">معلّق</option><option value="rejected">مرفوض</option><option value="hired">تم التوظيف</option></select>
+                  <input id="applicant-admin-notes" defaultValue={person.admin_notes||''} placeholder="ملاحظات المدير وسبب القرار..." />
+                  <button type="button" className="primary-btn" onClick={async()=>{
+                    const status=(document.getElementById('applicant-hiring-status') as HTMLSelectElement).value;
+                    const notes=(document.getElementById('applicant-admin-notes') as HTMLInputElement).value;
+                    const {error}=await supabase!.rpc('update_admin_applicant_decision',{p_applicant_id:person.id,p_hiring_status:status,p_admin_notes:notes});
+                    if(error){setDashboardError('تعذر حفظ قرار التوظيف: '+error.message);return;}
+                    const {data,error:refreshError}=await supabase!.rpc('get_admin_dashboard_data');
+                    if(refreshError)setDashboardError(refreshError.message);else{setDashboardData(data);setDashboardError('تم حفظ قرار الموارد البشرية.');}
+                  }}>حفظ القرار</button>
+                </div>
+              </div>
               <div className="applicant-detail-grid">
                 {([['رقم الهوية',person.national_id],['الجوال',person.phone],['البريد',person.email],['الوظيفة',person.job_title],['المدينة',person.city],['العنوان',person.address],['الميلاد',person.date_of_birth],['الجنس',person.gender],['الحالة الاجتماعية',person.marital_status],['المؤهل',person.qualification],['التخصص',person.major],['الجامعة',person.university],['سنة التخرج',person.graduation_year],['سنوات الخبرة',person.experience_years],['جهة العمل السابقة',person.previous_employer],['المهارات',person.skills],['اللغات',person.languages],['الراتب المتوقع',person.expected_salary],['المباشرة',person.availability_date],['ملاحظات',person.application_notes]] as any[]).map(([label,value])=><div key={label}><small>{label}</small><strong>{value||'—'}</strong></div>)}
               </div>
