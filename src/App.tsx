@@ -15,7 +15,7 @@ function App() {
   const [current, setCurrent] = useState(0)
   const [answers, setAnswers] = useState<Record<number, number | string>>({})
   const [secondsLeft, setSecondsLeft] = useState(3600)
-  const [adminEmail, setAdminEmail] = useState('')
+  const [adminEmail, setAdminEmail] = useState('adartalmwardalbshrytalwanalkna@gmail.com')
   const [adminPassword, setAdminPassword] = useState('')
   const [adminAuthorized, setAdminAuthorized] = useState(false)
   const [adminError, setAdminError] = useState('')
