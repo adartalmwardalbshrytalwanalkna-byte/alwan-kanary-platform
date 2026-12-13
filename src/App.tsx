@@ -420,10 +420,6 @@ function App() {
       setRegistrationNotice('يرجى استكمال الاسم ورقم الهوية ورقم الجوال بشكل صحيح.')
       return
     }
-    if (!applicantFiles.cv) {
-      setRegistrationNotice('يرجى إرفاق السيرة الذاتية قبل إرسال الطلب.')
-      return
-    }
     if (!supabase) {
       setRegistrationNotice('تعذر الاتصال بقاعدة البيانات. يرجى المحاولة لاحقاً.')
       return
@@ -984,7 +980,7 @@ function App() {
             <label>الراتب المتوقع<input type="number" min="0" value={profile.expected_salary} onChange={e=>setProfile({...profile,expected_salary:e.target.value})} /></label>
             <label>تاريخ إمكانية المباشرة<input type="date" value={profile.availability_date} onChange={e=>setProfile({...profile,availability_date:e.target.value})} /></label>
             <div className="form-section-title">إرفاق المستندات (PDF أو Word أو صور، حتى 10 ميجابايت لكل ملف)</div>
-            {([{key:'cv',label:'السيرة الذاتية (إلزامي)'},{key:'national_id',label:'صورة الهوية'},{key:'qualification',label:'المؤهل العلمي'},{key:'experience',label:'شهادات الخبرة'},{key:'courses',label:'الدورات التدريبية'},{key:'photo',label:'الصورة الشخصية'},{key:'other',label:'مرفقات إضافية'}] as const).map(item=><label key={item.key}>{item.label}<input type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp" required={item.key==='cv'} onChange={e=>{const f=e.target.files?.[0]||null;if(f&&f.size>10*1024*1024){setRegistrationNotice('حجم الملف يتجاوز 10 ميجابايت.');e.target.value='';return;}setApplicantFiles({...applicantFiles,[item.key]:f})}} /></label>)}
+            {([{key:'cv',label:'السيرة الذاتية (اختياري)'},{key:'national_id',label:'صورة الهوية (اختياري)'},{key:'qualification',label:'المؤهل العلمي (اختياري)'},{key:'experience',label:'شهادات الخبرة (اختياري)'},{key:'courses',label:'الدورات التدريبية (اختياري)'},{key:'photo',label:'الصورة الشخصية (اختياري)'},{key:'other',label:'مرفقات إضافية (اختياري)'}] as const).map(item=><label key={item.key}>{item.label}<input type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp" onChange={e=>{const f=e.target.files?.[0]||null;if(f&&f.size>10*1024*1024){setRegistrationNotice('حجم الملف يتجاوز 10 ميجابايت.');e.target.value='';return;}setApplicantFiles({...applicantFiles,[item.key]:f})}} /></label>)}
             <label>ملاحظات إضافية<textarea rows={3} value={profile.application_notes} onChange={e=>setProfile({...profile,application_notes:e.target.value})} /></label>
             <div className="exam-info"><div><Clock3 size={20}/><span><b>{isFoodEngineeringTrack ? '90 دقيقة' : '60 دقيقة'}</b><small>مدة الاختبار</small></span></div><div><ShieldCheck size={20}/><span><b>100 درجة</b><small>{isFoodEngineeringTrack ? '50 سؤالاً تخصصياً' : 'أسئلة تخصصية'}</small></span></div></div>
             {registrationNotice && <p className="setup-note" role="status">{registrationNotice}</p>}
