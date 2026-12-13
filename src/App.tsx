@@ -64,7 +64,11 @@ function App() {
   useEffect(() => {
     if (!supabase) return
     supabase.auth.getSession().then(({ data }) => {
-      setAdminAuthorized(data.session?.user.app_metadata?.role === 'admin')
+      const isAdmin = data.session?.user.app_metadata?.role === 'admin'
+      setAdminAuthorized(isAdmin)
+      const wantsAdmin = window.location.pathname === '/admin' || new URLSearchParams(window.location.search).get('admin') === '1'
+      if (isAdmin) setScreen('dashboard')
+      else if (wantsAdmin) setScreen('login')
     })
     const token = new URLSearchParams(window.location.search).get('token')
     if (token) {
@@ -412,7 +416,7 @@ function App() {
     <div className="register-shell" dir="rtl">
       <header className="register-header">
         <div className="brand"><div className="brand-mark">أك</div><div><strong>ألوان الكناري</strong><span>للصناعات الغذائية</span></div></div>
-        <button className="hr-link" onClick={() => setScreen('login')}>دخول الموارد البشرية</button>
+        <button className="hr-link" onClick={() => { window.history.replaceState({}, '', '/?admin=1'); setScreen(adminAuthorized ? 'dashboard' : 'login') }}>دخول الموارد البشرية</button>
       </header>
       <main className="register-main">
         <section className="register-visual">
