@@ -354,7 +354,7 @@ function App() {
                       <td>{applicant.total_score ?? "—"} / {applicant.total_points ?? 100}</td>
                       <td><span className={"status " + (applicant.attempt_status === "completed" ? "success" : "review")}>{applicant.attempt_status === "completed" ? "مكتمل" : applicant.attempt_status === "pending_manual_review" ? "بانتظار التصحيح" : applicant.attempt_status === "in_progress" ? "قيد الاختبار" : "لم يبدأ"}</span></td>
                       <td>{new Date(applicant.created_at).toLocaleDateString("ar")}</td>
-                      <td><button type="button" className="secondary-btn" onClick={()=>{setSelectedApplicantId(applicant.id);setSelectedAttemptId('');window.setTimeout(()=>document.getElementById('selected-applicant-file')?.scrollIntoView({behavior:'smooth',block:'start'}),120)}}>فتح الملف الكامل</button></td>
+                      <td><button type="button" className="secondary-btn" onClick={()=>{setSelectedApplicantId(applicant.id);setSelectedAttemptId('')}}>فتح الملف الكامل ومراجعة الاختبار</button></td>
                     </tr>
                   )) : <tr><td colSpan={6} style={{textAlign:"center",padding:28}}>{dashboardError || "لا يوجد متقدمون مسجلون حتى الآن."}</td></tr>}
               </tbody>
@@ -366,7 +366,7 @@ function App() {
             const attempts = person.attempts || [];
             const attempt = attempts.find((x:any)=>x.id===selectedAttemptId) || attempts[0];
             return <section className="table-card applicant-detail" id="selected-applicant-file">
-              <div className="table-title"><div><h2>الملف الوظيفي الكامل: {person.full_name}</h2><p>الرقم التعريفي: {person.id}</p></div><button type="button" onClick={()=>{setSelectedApplicantId('');setSelectedAttemptId('')}}>إغلاق الملف</button></div>
+              <div className="table-title applicant-detail-header"><div><h2>الملف الوظيفي الكامل: {person.full_name}</h2><p>الرقم التعريفي: {person.id}</p></div><button type="button" className="secondary-btn" onClick={()=>{setSelectedApplicantId('');setSelectedAttemptId('')}}>إغلاق الملف ✕</button></div>
               <div className="applicant-detail-grid">
                 {([['رقم الهوية',person.national_id],['الجوال',person.phone],['البريد',person.email],['الوظيفة',person.job_title],['المدينة',person.city],['العنوان',person.address],['الميلاد',person.date_of_birth],['الجنس',person.gender],['الحالة الاجتماعية',person.marital_status],['المؤهل',person.qualification],['التخصص',person.major],['الجامعة',person.university],['سنة التخرج',person.graduation_year],['سنوات الخبرة',person.experience_years],['جهة العمل السابقة',person.previous_employer],['المهارات',person.skills],['اللغات',person.languages],['الراتب المتوقع',person.expected_salary],['المباشرة',person.availability_date],['ملاحظات',person.application_notes]] as any[]).map(([label,value])=><div key={label}><small>{label}</small><strong>{value||'—'}</strong></div>)}
               </div>
@@ -380,8 +380,13 @@ function App() {
                 return <article key={answer.id||index}>
                   <strong>{index+1}. {answer.question_text||'السؤال'}</strong>
                   <p><b>إجابة المتقدم:</b> {typeof answer.answer==='string'?answer.answer:JSON.stringify(answer.answer??'—')}</p>
-                  {!manual && <p><b>الإجابة النموذجية:</b> {typeof answer.correct_answer==='string'?answer.correct_answer:JSON.stringify(answer.correct_answer??'—')}</p>}
-                  <small>درجة السؤال: {answer.question_points??0} • الدرجة الممنوحة: {answer.awarded_points??0} • {answer.grading_status==='pending'?'بانتظار التصحيح':answer.is_correct===true?'صحيحة':answer.is_correct===false?'غير صحيحة':'تمت المراجعة'}</small>
+                  <p><b>الإجابة الصحيحة / النموذجية:</b> {typeof answer.correct_answer==='string'?answer.correct_answer:JSON.stringify(answer.correct_answer??'—')}</p>
+                  <div className="answer-result-row">
+                    <span className={manual?'answer-pending':answer.is_correct===true?'answer-correct':answer.is_correct===false?'answer-wrong':'answer-pending'}>{manual?(answer.grading_status==='graded'?'تم التصحيح اليدوي':'بانتظار التصحيح اليدوي'):answer.is_correct===true?'إجابة صحيحة':answer.is_correct===false?'إجابة خاطئة':'لم تُصحح'}</span>
+                    <span>درجة السؤال: <b>{answer.question_points??0}</b></span>
+                    <span>الدرجة المكتسبة: <b>{answer.awarded_points??0}</b></span>
+                  </div>
+                  {answer.reviewer_feedback && <p><b>ملاحظة المصحح:</b> {answer.reviewer_feedback}</p>}
                   {manual && <div className="manual-review">
                     <label>درجة المتقدم (من {answer.question_points})<input type="number" min="0" max={answer.question_points} step="0.5" value={draft.score} onChange={e=>setReviewDrafts({...reviewDrafts,[answer.id]:{...draft,score:e.target.value}})} /></label>
                     <label>ملاحظات المصحح<textarea rows={2} value={draft.feedback} onChange={e=>setReviewDrafts({...reviewDrafts,[answer.id]:{...draft,feedback:e.target.value}})} /></label>
