@@ -67,8 +67,9 @@ function App() {
       const isAdmin = data.session?.user.app_metadata?.role === 'admin'
       setAdminAuthorized(isAdmin)
       const wantsAdmin = window.location.pathname === '/admin' || new URLSearchParams(window.location.search).get('admin') === '1'
-      if (isAdmin) setScreen('dashboard')
+      if (wantsAdmin && isAdmin) setScreen('dashboard')
       else if (wantsAdmin) setScreen('login')
+      else setScreen('register')
     })
     const token = new URLSearchParams(window.location.search).get('token')
     if (token) {
