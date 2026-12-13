@@ -153,3 +153,8 @@ td { height:68px; border-top:1px solid #edf1ee; font-size:12px; padding:0 20px; 
   .table-card { overflow-x:auto; }
   table { min-width:680px; }
 }
+
+.forgot-password { align-self:flex-start; border:0; padding:2px 0; background:transparent; color:var(--green); font-size:13px; font-weight:700; text-decoration:underline; cursor:pointer; }
+.forgot-password:disabled { opacity:.55; cursor:wait; }
+.result-card label { display:flex; flex-direction:column; gap:7px; margin:12px 0; text-align:right; color:#3c4941; font-size:13px; font-weight:700; }
+.result-card label input { height:46px; border:1px solid var(--line); border-radius:7px; padding:0 12px; direction:ltr; }
