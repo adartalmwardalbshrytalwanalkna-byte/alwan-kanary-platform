@@ -28,6 +28,7 @@ function App() {
   const [adminFileBusy, setAdminFileBusy] = useState(false)
   const [testLink, setTestLink] = useState('')
   const [position, setPosition] = useState('محاسب')
+  const isFoodEngineeringTrack = /مهندس غذائي|مهندس تصنيع غذائي|كيميائي أغذية|كيميائي غذائي|أخصائي تصنيع غذائي|اخصائي تصنيع غذائي|هندسة غذائية|كيمياء غذائية|food engineer|food technologist|food chemist/i.test(position)
   const [current, setCurrent] = useState(0)
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const [testQuestions, setTestQuestions] = useState<ExamQuestion[]>([])
@@ -901,7 +902,7 @@ function App() {
     return (
       <div className="exam-shell" dir="rtl">
         <header className="exam-header">
-          <div className="brand exam-brand"><div className="brand-mark">أك</div><div><strong>ألوان الكناري</strong><span>اختبار المحاسبة الوظيفي</span></div></div>
+          <div className="brand exam-brand"><div className="brand-mark">أك</div><div><strong>ألوان الكناري</strong><span>{isFoodEngineeringTrack ? 'الاختبار التخصصي للجودة والكيمياء والهندسة الغذائية' : /جودة|quality/i.test(position) ? 'اختبار مراقب جودة الصناعات الغذائية' : 'اختبار المحاسبة الوظيفي'}</span></div></div>
           <div className="timer"><Clock3 size={20} /><span>{String(minutes).padStart(2, '0')}:{String(seconds).padStart(2, '0')}</span></div>
           <div className="candidate-mini"><span>{name.slice(0, 1)}</span><div><b>{name}</b><small>{position}</small></div></div>
         </header>
@@ -971,7 +972,7 @@ function App() {
             <label>المدينة / المحافظة<input value={profile.city} onChange={e=>setProfile({...profile,city:e.target.value})} placeholder="مثال: إب" /></label>
             <label>العنوان التفصيلي<input value={profile.address} onChange={e=>setProfile({...profile,address:e.target.value})} /></label>
             <div className="form-section-title">المؤهلات والخبرات</div>
-            <label>الوظيفة المتقدم إليها<select value={position} onChange={(e) => setPosition(e.target.value)}><option>محاسب</option><option>محاسب تكاليف</option><option>محاسب مبيعات</option><option>مدقق مالي</option><option>مراقب جودة</option><option>مراقبة جودة</option><option>أخصائي جودة</option></select></label>
+            <label>الوظيفة المتقدم إليها<select value={position} onChange={(e) => setPosition(e.target.value)}><option>محاسب</option><option>محاسب تكاليف</option><option>محاسب مبيعات</option><option>مدقق مالي</option><option>مراقب جودة</option><option>مراقبة جودة</option><option>أخصائي جودة</option><option>مهندس غذائي</option><option>مهندس تصنيع غذائي</option><option>كيميائي أغذية</option><option>أخصائي تصنيع غذائي</option></select></label>
             <label>المؤهل العلمي<input value={profile.qualification} onChange={e=>setProfile({...profile,qualification:e.target.value})} placeholder="ثانوي / دبلوم / بكالوريوس..." /></label>
             <label>التخصص<input value={profile.major} onChange={e=>setProfile({...profile,major:e.target.value})} /></label>
             <label>الجامعة أو المعهد<input value={profile.university} onChange={e=>setProfile({...profile,university:e.target.value})} /></label>
@@ -985,7 +986,7 @@ function App() {
             <div className="form-section-title">إرفاق المستندات (PDF أو Word أو صور، حتى 10 ميجابايت لكل ملف)</div>
             {([{key:'cv',label:'السيرة الذاتية (إلزامي)'},{key:'national_id',label:'صورة الهوية'},{key:'qualification',label:'المؤهل العلمي'},{key:'experience',label:'شهادات الخبرة'},{key:'courses',label:'الدورات التدريبية'},{key:'photo',label:'الصورة الشخصية'},{key:'other',label:'مرفقات إضافية'}] as const).map(item=><label key={item.key}>{item.label}<input type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp" required={item.key==='cv'} onChange={e=>{const f=e.target.files?.[0]||null;if(f&&f.size>10*1024*1024){setRegistrationNotice('حجم الملف يتجاوز 10 ميجابايت.');e.target.value='';return;}setApplicantFiles({...applicantFiles,[item.key]:f})}} /></label>)}
             <label>ملاحظات إضافية<textarea rows={3} value={profile.application_notes} onChange={e=>setProfile({...profile,application_notes:e.target.value})} /></label>
-            <div className="exam-info"><div><Clock3 size={20}/><span><b>60 دقيقة</b><small>مدة الاختبار</small></span></div><div><ShieldCheck size={20}/><span><b>100 درجة</b><small>50 سؤالاً</small></span></div></div>
+            <div className="exam-info"><div><Clock3 size={20}/><span><b>{isFoodEngineeringTrack ? '90 دقيقة' : '60 دقيقة'}</b><small>مدة الاختبار</small></span></div><div><ShieldCheck size={20}/><span><b>100 درجة</b><small>{isFoodEngineeringTrack ? '50 سؤالاً تخصصياً' : 'أسئلة تخصصية'}</small></span></div></div>
             {registrationNotice && <p className="setup-note" role="status">{registrationNotice}</p>}
             {!isSupabaseConfigured && <p className="setup-note">الوضع التجريبي نشط: أضف متغيرات Supabase لربط التسجيلات بقاعدة البيانات.</p>}
             <button className="primary-btn start-btn" type="submit" disabled={registrationLoading}>{registrationLoading ? "جارٍ تسجيل البيانات..." : "بدء الاختبار"} <ArrowLeft size={19} /></button>
