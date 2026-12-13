@@ -19,6 +19,7 @@ function App() {
   const [phone, setPhone] = useState('')
   const [email, setEmail] = useState('')
   const [registrationNotice, setRegistrationNotice] = useState('')
+  const [registrationLoading, setRegistrationLoading] = useState(false)
   const [testLink, setTestLink] = useState('')
   const [position, setPosition] = useState('محاسب')
   const [current, setCurrent] = useState(0)
@@ -206,28 +207,39 @@ function App() {
 
   const startExam = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!name.trim() || nationalId.length < 10 || phone.length < 9) return
+    if (registrationLoading) return
+    if (!name.trim() || nationalId.length < 10 || phone.length !== 9) {
+      setRegistrationNotice('يرجى استكمال الاسم ورقم الهوية ورقم الجوال بشكل صحيح.')
+      return
+    }
     if (!supabase) {
       setRegistrationNotice('تعذر الاتصال بقاعدة البيانات. يرجى المحاولة لاحقاً.')
       return
     }
+    setRegistrationLoading(true)
     setRegistrationNotice('جارٍ تسجيل بياناتك وإنشاء رابط الاختبار...')
-    const { data, error } = await supabase.rpc('register_applicant_and_create_test_link', {
-      p_full_name: name.trim(),
-      p_national_id: nationalId,
-      p_phone: phone,
-      p_email: email.trim(),
-      p_job_title: position,
-    })
-    if (error || !data?.access_token) {
-      setRegistrationNotice('تعذر إكمال التسجيل. تحقق من البريد الإلكتروني وحاول مجدداً.')
-      return
+    try {
+      const { data, error } = await supabase.rpc('register_applicant_and_create_test_link', {
+        p_full_name: name.trim(),
+        p_national_id: nationalId,
+        p_phone: phone,
+        p_email: email.trim(),
+        p_job_title: position,
+      })
+      if (error || !data?.access_token) {
+        setRegistrationNotice('تعذر إكمال التسجيل. تحقق من البيانات واتصال الإنترنت ثم حاول مجدداً.')
+        return
+      }
+      const testUrl = `${window.location.origin}/?token=${data.access_token}`
+      setTestLink(testUrl)
+      setRegistrationNotice('تم تسجيل البيانات وإنشاء الرابط الفردي بنجاح.')
+      await navigator.clipboard?.writeText(testUrl).catch(() => undefined)
+      setScreen('link')
+    } catch {
+      setRegistrationNotice('حدث خلل مؤقت أثناء التسجيل. يرجى المحاولة مرة أخرى.')
+    } finally {
+      setRegistrationLoading(false)
     }
-    const testUrl = `${window.location.origin}/?token=${data.access_token}`
-    setTestLink(testUrl)
-    setRegistrationNotice('تم تسجيل البيانات وإنشاء الرابط الفردي بنجاح.')
-    await navigator.clipboard?.writeText(testUrl).catch(() => undefined)
-    setScreen('link')
   }
 
   const submitExam = async () => {
@@ -430,12 +442,12 @@ function App() {
             <label>الاسم الكامل<input value={name} onChange={(e) => setName(e.target.value)} placeholder="مثال: محمد أحمد علي" required /></label>
             <label>رقم الهوية الوطنية<input value={nationalId} onChange={(e) => setNationalId(e.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="أدخل 10 أرقام" minLength={10} required /></label>
             <label>البريد الإلكتروني (اختياري)<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" /></label>
-            <label>رقم الجوال<div className="phone-input"><span>+966</span><input value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 9))} placeholder="5xxxxxxxx" minLength={9} required /></div></label>
+            <label>رقم الجوال<div className="phone-input"><span>+967</span><input value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 9))} placeholder="7xxxxxxxx" minLength={9} maxLength={9} required /></div></label>
             <label>الوظيفة المتقدم إليها<select value={position} onChange={(e) => setPosition(e.target.value)}><option>محاسب</option><option>محاسب تكاليف</option><option>محاسب مبيعات</option><option>مدقق مالي</option></select></label>
             <div className="exam-info"><div><Clock3 size={20}/><span><b>60 دقيقة</b><small>مدة الاختبار</small></span></div><div><ShieldCheck size={20}/><span><b>100 درجة</b><small>50 سؤالاً</small></span></div></div>
             {registrationNotice && <p className="setup-note" role="status">{registrationNotice}</p>}
             {!isSupabaseConfigured && <p className="setup-note">الوضع التجريبي نشط: أضف متغيرات Supabase لربط التسجيلات بقاعدة البيانات.</p>}
-            <button className="primary-btn start-btn" type="submit">بدء الاختبار <ArrowLeft size={19} /></button>
+            <button className="primary-btn start-btn" type="submit" disabled={registrationLoading}>{registrationLoading ? "جارٍ تسجيل البيانات..." : "بدء الاختبار"} <ArrowLeft size={19} /></button>
           </form>
         </section>
       </main>
