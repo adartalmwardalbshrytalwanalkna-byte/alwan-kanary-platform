@@ -279,3 +279,24 @@ button:disabled { opacity: .62; cursor: not-allowed; }
 .model-answer-editor label { display:flex; flex-direction:column; gap:5px; font-size:11px; color:var(--muted); }
 .model-answer-editor textarea { width:100%; min-width:0; border:1px solid var(--line); border-radius:7px; padding:9px; font:inherit; color:var(--ink); }
 @media(max-width:700px) { .model-answer-editor { grid-template-columns:1fr; } }
+
+.admin-health-panel { background:#fff; border:1px solid var(--line); border-radius:12px; margin:0 0 20px; padding:16px; }
+.admin-live-status { display:inline-flex; padding:6px 10px; border-radius:18px; background:#edf7ef; color:#22643a; font-size:11px; white-space:nowrap; }
+.admin-health-grid { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:10px; }
+.admin-health-grid article { min-width:0; display:flex; flex-direction:column; gap:6px; border:1px solid var(--line); border-radius:9px; padding:12px; background:#fafcfb; }
+.admin-health-grid article b { font-size:23px; line-height:1.1; color:var(--green-dark); }
+.admin-health-grid article span { font-size:11px; line-height:1.5; color:var(--muted); }
+.admin-health-note { margin-top:12px; border-radius:8px; background:#fff8e8; color:#765515; padding:10px 12px; font-size:12px; line-height:1.7; }
+.admin-applicant-tools { align-items:flex-end; flex-wrap:wrap; }
+.admin-toolbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.admin-toolbar input,.admin-toolbar select { min-width:160px; max-width:260px; border:1px solid var(--line); border-radius:8px; padding:10px 12px; background:#fff; color:var(--ink); font:inherit; font-size:12px; }
+.admin-toolbar input { min-width:230px; }
+@media(max-width:1000px) { .admin-health-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media(max-width:640px) {
+ .admin-health-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .admin-applicant-tools { align-items:stretch; }
+ .admin-toolbar { display:grid; grid-template-columns:1fr 1fr; width:100%; }
+ .admin-toolbar input { grid-column:1/-1; max-width:none; min-width:0; }
+ .admin-toolbar select { min-width:0; max-width:none; }
+ .admin-toolbar button { width:100%; }
+}
