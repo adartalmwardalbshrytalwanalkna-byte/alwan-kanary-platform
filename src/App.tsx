@@ -20,6 +20,7 @@ function App() {
   const [email, setEmail] = useState('')
   const [registrationNotice, setRegistrationNotice] = useState('')
   const [registrationLoading, setRegistrationLoading] = useState(false)
+  const [pushNotice, setPushNotice] = useState('')
   const [profile, setProfile] = useState({ date_of_birth:'', gender:'', marital_status:'', city:'', address:'', qualification:'', major:'', university:'', graduation_year:'', experience_years:'', previous_employer:'', skills:'', languages:'', expected_salary:'', availability_date:'', application_notes:'' })
   const [applicantFiles, setApplicantFiles] = useState<Record<string, File | null>>({})
   const [selectedApplicantId, setSelectedApplicantId] = useState('')
@@ -127,6 +128,37 @@ function App() {
       window.removeEventListener('appinstalled', onInstalled)
     }
   }, [])
+
+  const enablePushNotifications = async () => {
+    if (!supabase || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+      setPushNotice('هذا المتصفح لا يدعم إشعارات الويب. افتح المنصة من Chrome على Android.')
+      return
+    }
+    try {
+      const permission = await Notification.requestPermission()
+      if (permission !== 'granted') { setPushNotice('لم يتم السماح بالإشعارات. فعّلها من إعدادات Chrome.'); return }
+      const registration = await navigator.serviceWorker.register('/sw.js')
+      const existing = await registration.pushManager.getSubscription()
+      const subscription = existing || await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: Uint8Array.from(atob('BJfr+eWGMnygsiin1UC2SrUDDs9VFUdksSqJhAIpk/6aOyRkK2J/ZeVb6/1YjI70IoWE99vGMRIFbCAFTYC9d7w='), c => c.charCodeAt(0))
+      })
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
+      const user = sessionData.session?.user
+      if (sessionError || !user || user.app_metadata?.role !== 'admin') {
+        setPushNotice('يجب تسجيل الدخول بحساب مدير الموارد البشرية أولاً.')
+        return
+      }
+      const json = subscription.toJSON()
+      const { error } = await supabase.from('admin_push_subscriptions').upsert({
+        user_id: user.id, endpoint: json.endpoint, p256dh: json.keys?.p256dh, auth: json.keys?.auth, updated_at: new Date().toISOString()
+      }, { onConflict: 'endpoint' })
+      if (error) throw error
+      setPushNotice('تم ربط هذا الجوال بالإشعارات. سيصلك تنبيه عند تسجيل متقدم جديد.')
+    } catch (error) {
+      setPushNotice('تعذر تفعيل الإشعارات: ' + (error instanceof Error ? error.message : 'خطأ غير معروف'))
+    }
+  }
 
   const installApp = async () => {
     if (!installPrompt) {
@@ -563,7 +595,8 @@ function App() {
           <button className="nav-item logout" onClick={async () => { await supabase?.auth.signOut(); setAdminAuthorized(false); setScreen('register') }}><LogOut size={19} /> خروج</button>
         </aside>
         <main className="dashboard-main">
-          <header className="dashboard-header"><div><span>مرحباً بك</span><h1>لوحة الموارد البشرية</h1></div><div className="dashboard-header-actions">{!appInstalled && <button className="install-app-btn" type="button" onClick={installApp}>＋ تثبيت التطبيق</button>}<div className="avatar">HR</div></div></header>
+          <header className="dashboard-header"><div><span>مرحباً بك</span><h1>لوحة الموارد البشرية</h1></div><div className="dashboard-header-actions"><button className="install-app-btn" type="button" onClick={enablePushNotifications}>🔔 تفعيل إشعارات الجوال</button>{!appInstalled && <button className="install-app-btn" type="button" onClick={installApp}>＋ تثبيت التطبيق</button>}<div className="avatar">HR</div></div></header>
+          {pushNotice && <div className="admin-health-note" role="status">{pushNotice}</div>}
           <section className="table-card hr-notifications" aria-live="polite">
             <div className="table-title"><div><h2>إشعارات الاختبارات والطلبات الجديدة</h2><p>تتحدث تلقائياً عند تسليم اختبار أو وصول مستند جديد، وتبقى تفاصيل كل متقدم داخل ملفه.</p></div><span className="admin-live-status">تحديث تلقائي كل 15 ثانية</span></div>
             {liveNotice && <div className="admin-health-note">{liveNotice}<button type="button" className="secondary-btn" onClick={()=>setLiveNotice('')}>إخفاء</button></div>}
