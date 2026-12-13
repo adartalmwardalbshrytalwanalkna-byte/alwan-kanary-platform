@@ -306,3 +306,9 @@ button:disabled { opacity: .62; cursor: not-allowed; }
 .applicant-decision-panel .admin-toolbar { align-items:stretch; }
 .applicant-decision-panel .admin-toolbar input { flex:1; max-width:none; }
 .hiring-status { display:inline-block; padding:5px 9px; border-radius:18px; background:#eef4f1; color:var(--green-dark); font-size:11px; white-space:nowrap; }
+
+@media (max-width:600px) {
+  .sidebar nav { gap:3px; }
+  .sidebar .nav-item { font-size:10px; flex-direction:column; gap:3px; height:52px; padding:4px 2px; white-space:nowrap; }
+  .sidebar .nav-item svg { width:18px; height:18px; }
+}
