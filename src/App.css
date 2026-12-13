@@ -681,3 +681,23 @@ button:disabled { opacity: .62; cursor: not-allowed; }
  .dashboard-shell .hr-notification-list article > strong { justify-self:start; }
  .dashboard-shell .hr-notification-list article button { grid-column:1/-1; width:100%; }
 }
+
+
+/* PWA installation controls */
+.register-header-actions,.dashboard-header-actions { display:flex; align-items:center; gap:12px; }
+.install-app-btn {
+  display:inline-flex; align-items:center; justify-content:center; gap:7px;
+  border:1px solid rgba(31,90,67,.22); border-radius:999px;
+  padding:10px 16px; background:#eaf3ed; color:#20563d;
+  font:inherit; font-size:13px; font-weight:800; cursor:pointer;
+  transition:background .2s ease,transform .2s ease,box-shadow .2s ease;
+}
+.install-app-btn:hover { background:#dcebe1; transform:translateY(-1px); box-shadow:0 5px 14px rgba(31,90,67,.12); }
+.install-app-btn:focus-visible { outline:3px solid rgba(31,90,67,.3); outline-offset:3px; }
+.install-app-btn span { font-size:19px; line-height:12px; }
+@media(max-width:600px) {
+ .register-header-actions { gap:6px; }
+ .install-app-btn { padding:8px 10px; font-size:11px; }
+ .register-header-actions .hr-link { font-size:11px; }
+ .dashboard-header-actions { gap:7px; }
+}
