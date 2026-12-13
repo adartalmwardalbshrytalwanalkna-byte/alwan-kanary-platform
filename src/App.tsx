@@ -31,6 +31,19 @@ function App() {
     supabase.auth.getSession().then(({ data }) => {
       setAdminAuthorized(data.session?.user.app_metadata?.role === 'admin')
     })
+    const token = new URLSearchParams(window.location.search).get('token')
+    if (token) {
+      supabase.rpc('get_applicant_by_test_token', { p_token: token }).then(({ data, error }) => {
+        if (!error && data) {
+          setName(data.full_name || '')
+          setPosition(data.job_title || 'محاسب')
+          setEmail(data.email || '')
+          setScreen('exam')
+        } else {
+          setRegistrationNotice('رابط الاختبار غير صالح أو انتهت صلاحيته.')
+        }
+      })
+    }
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'PASSWORD_RECOVERY') setScreen('reset')
       const isAdmin = session?.user.app_metadata?.role === 'admin'
@@ -150,8 +163,14 @@ function App() {
       return
     }
     const testUrl = `${window.location.origin}/?token=${data.access_token}`
-    setRegistrationNotice(`تم تسجيلك. احتفظ برابط الاختبار: ${testUrl}`)
+    setRegistrationNotice('تم تسجيل بياناتك وإنشاء رابطك الفردي. جارٍ إرسال الرابط إلى بريدك...')
     await navigator.clipboard?.writeText(testUrl).catch(() => undefined)
+    const { error: mailError } = await supabase.functions.invoke('send-applicant-email', {
+      body: { to: email.trim(), applicantName: name.trim(), testLink: testUrl },
+    })
+    setRegistrationNotice(mailError
+      ? `تم التسجيل وإنشاء الرابط، لكن تعذر إرسال البريد. احتفظ بهذا الرابط: ${testUrl}`
+      : 'تم التسجيل وإرسال رابط الاختبار إلى بريدك الإلكتروني. يمكنك بدء الاختبار الآن.')
     setScreen('exam')
   }
 
