@@ -440,7 +440,7 @@ function App() {
             {adminApplicants.flatMap((person:any)=>(person.attempts||[]).filter((attempt:any)=>attempt.submitted_at).map((attempt:any)=>({...attempt,applicant_name:person.full_name,applicant_id:person.id,job_title:person.job_title,documents:person.documents||[]})))
               .sort((a:any,b:any)=>new Date(b.submitted_at).getTime()-new Date(a.submitted_at).getTime()).slice(0,8).length
               ? <div className="hr-notification-list">{adminApplicants.flatMap((person:any)=>(person.attempts||[]).filter((attempt:any)=>attempt.submitted_at).map((attempt:any)=>({...attempt,applicant_name:person.full_name,applicant_id:person.id,job_title:person.job_title,documents:person.documents||[]})))
-                .sort((a:any,b:any)=>new Date(b.submitted_at).getTime()-new Date(a.submitted_at).getTime()).slice(0,8).map((attempt:any,index:number)=>{
+                .sort((a:any,b:any)=>new Date(b.submitted_at).getTime()-new Date(a.submitted_at).getTime()).slice(0,8).map((attempt:any)=>{
                   const answered=(attempt.responses||[]).filter((answer:any)=>answer.id&&answer.answer!==null&&answer.answer!=='').length
                   const total=(attempt.responses||[]).length
                   const rankedIndex=rankedApplicants.findIndex((candidate:any)=>candidate.id===attempt.applicant_id)
