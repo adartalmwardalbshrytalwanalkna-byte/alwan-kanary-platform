@@ -218,3 +218,14 @@ button:disabled { opacity: .62; cursor: not-allowed; }
 .answers-list article strong { color:var(--green-dark); font-size:13px; }
 .answers-list article p { color:var(--ink); font-size:13px; line-height:1.8; overflow-wrap:anywhere; }
 .answers-list article small,.empty-answer { color:var(--muted); font-size:11px; }
+
+.attempt-summary { display:flex; flex-wrap:wrap; gap:12px 24px; padding:14px 18px; background:#f6f8f6; color:var(--ink); font-size:13px; }
+.attempt-summary b { color:var(--green-dark); }
+.manual-review { display:grid; grid-template-columns:minmax(130px, .35fr) minmax(200px,1fr) auto; align-items:end; gap:10px; margin-top:14px; padding-top:12px; border-top:1px solid var(--line); }
+.manual-review label,.admin-upload label { display:flex; flex-direction:column; gap:6px; font-size:12px; color:var(--muted); }
+.manual-review input,.manual-review textarea,.admin-upload input,.admin-upload select { border:1px solid var(--line); border-radius:7px; padding:9px 10px; font:inherit; color:var(--ink); background:#fff; min-width:0; }
+.manual-review textarea { resize:vertical; }
+.admin-upload { padding:16px 18px 20px; border-top:1px solid var(--line); }
+.admin-upload label { max-width:440px; }
+.admin-upload input[type=file] { height:auto; }
+@media(max-width:700px) { .manual-review { grid-template-columns:1fr; } .attempt-summary { flex-direction:column; gap:7px; } }
