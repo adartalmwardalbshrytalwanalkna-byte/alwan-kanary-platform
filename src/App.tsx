@@ -4,7 +4,7 @@ import { questions } from './data/questions'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 import './App.css'
 
-type Screen = 'register' | 'exam' | 'result' | 'dashboard'
+type Screen = 'register' | 'exam' | 'result' | 'login' | 'dashboard'
 
 function App() {
   const [screen, setScreen] = useState<Screen>('register')
@@ -15,6 +15,45 @@ function App() {
   const [current, setCurrent] = useState(0)
   const [answers, setAnswers] = useState<Record<number, number | string>>({})
   const [secondsLeft, setSecondsLeft] = useState(3600)
+  const [adminEmail, setAdminEmail] = useState('')
+  const [adminPassword, setAdminPassword] = useState('')
+  const [adminAuthorized, setAdminAuthorized] = useState(false)
+  const [adminError, setAdminError] = useState('')
+  const [adminLoading, setAdminLoading] = useState(false)
+
+  useEffect(() => {
+    if (!supabase) return
+    supabase.auth.getSession().then(({ data }) => {
+      setAdminAuthorized(data.session?.user.app_metadata?.role === 'admin')
+    })
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      const isAdmin = session?.user.app_metadata?.role === 'admin'
+      setAdminAuthorized(isAdmin)
+      if (!session) setScreen((current) => current === 'dashboard' ? 'login' : current)
+    })
+    return () => listener.subscription.unsubscribe()
+  }, [])
+
+  const signInAdmin = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (!supabase) {
+      setAdminError('الاتصال بقاعدة البيانات غير مكتمل. يرجى مراجعة إعدادات Supabase.')
+      return
+    }
+    setAdminLoading(true)
+    setAdminError('')
+    const { data, error } = await supabase.auth.signInWithPassword({ email: adminEmail.trim(), password: adminPassword })
+    if (error || data.user?.app_metadata?.role !== 'admin') {
+      if (data.session) await supabase.auth.signOut()
+      setAdminAuthorized(false)
+      setAdminError(error ? 'تعذر تسجيل الدخول. تحقق من البريد وكلمة المرور.' : 'هذا الحساب لا يملك صلاحية مدير المنصة.')
+    } else {
+      setAdminAuthorized(true)
+      setScreen('dashboard')
+      setAdminPassword('')
+    }
+    setAdminLoading(false)
+  }
 
   useEffect(() => {
     if (screen !== 'exam') return
@@ -64,7 +103,25 @@ function App() {
     setScreen('result')
   }
 
-  if (screen === 'dashboard') {
+  if (screen === 'login') {
+    return (
+      <div className="result-shell" dir="rtl">
+        <form className="result-card" onSubmit={signInAdmin}>
+          <div className="result-icon"><ShieldCheck size={38} /></div>
+          <span className="eyebrow">دخول آمن</span>
+          <h1>مدير منصة ألوان الكناري</h1>
+          <p>الدخول مخصص لحسابات الإدارة المعتمدة فقط.</p>
+          <label>البريد الإلكتروني<input type="email" autoComplete="username" value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} required /></label>
+          <label>كلمة المرور<input type="password" autoComplete="current-password" value={adminPassword} onChange={(e) => setAdminPassword(e.target.value)} required /></label>
+          {adminError && <p role="alert" className="setup-note">{adminError}</p>}
+          <button className="primary-btn" type="submit" disabled={adminLoading}>{adminLoading ? 'جارٍ التحقق...' : 'تسجيل الدخول'}</button>
+          <button className="secondary-btn" type="button" onClick={() => { setScreen('register'); setAdminError('') }}>العودة لصفحة المتقدمين</button>
+        </form>
+      </div>
+    )
+  }
+
+  if (screen === 'dashboard' && adminAuthorized) {
     return (
       <div className="app-shell dashboard-shell" dir="rtl">
         <aside className="sidebar">
@@ -74,24 +131,22 @@ function App() {
             <button className="nav-item"><UserRound size={19} /> المتقدمون</button>
             <button className="nav-item"><FileText size={19} /> الاختبارات</button>
           </nav>
-          <button className="nav-item logout" onClick={() => setScreen('register')}><LogOut size={19} /> خروج</button>
+          <button className="nav-item logout" onClick={async () => { await supabase?.auth.signOut(); setAdminAuthorized(false); setScreen('register') }}><LogOut size={19} /> خروج</button>
         </aside>
         <main className="dashboard-main">
           <header className="dashboard-header"><div><span>مرحباً بك</span><h1>لوحة الموارد البشرية</h1></div><div className="avatar">HR</div></header>
           <section className="stats-grid">
-            <article><span>إجمالي المتقدمين</span><strong>128</strong><small>+12 هذا الأسبوع</small></article>
-            <article><span>اختبارات مكتملة</span><strong>96</strong><small>75% من الإجمالي</small></article>
-            <article><span>تحتاج تصحيحاً</span><strong>18</strong><small>أسئلة مقالية</small></article>
-            <article><span>مقبولون</span><strong>24</strong><small>نسبة القبول 25%</small></article>
+            <article><span>إجمالي المتقدمين</span><strong>—</strong><small>بانتظار ربط بيانات قاعدة البيانات</small></article>
+            <article><span>اختبارات مكتملة</span><strong>—</strong><small>بانتظار ربط بيانات قاعدة البيانات</small></article>
+            <article><span>تحتاج تصحيحاً</span><strong>—</strong><small>بانتظار ربط بيانات قاعدة البيانات</small></article>
+            <article><span>مقبولون</span><strong>—</strong><small>بانتظار ربط بيانات قاعدة البيانات</small></article>
           </section>
           <section className="table-card">
             <div className="table-title"><div><h2>أحدث المتقدمين</h2><p>متابعة نتائج الاختبارات وحالة التصحيح</p></div><button>عرض الكل</button></div>
             <table>
               <thead><tr><th>المتقدم</th><th>الوظيفة</th><th>الدرجة</th><th>الحالة</th><th>التاريخ</th></tr></thead>
               <tbody>
-                <tr><td><div className="person"><span>م أ</span><b>محمد أحمد علي</b></div></td><td>محاسب</td><td><b>86 / 100</b></td><td><span className="status success">مقبول</span></td><td>12 ديسمبر 2026</td></tr>
-                <tr><td><div className="person"><span>س م</span><b>سارة محمد حسن</b></div></td><td>محاسبة تكاليف</td><td><b>78 / 100</b></td><td><span className="status review">تحت المراجعة</span></td><td>12 ديسمبر 2026</td></tr>
-                <tr><td><div className="person"><span>ع ح</span><b>عبدالله خالد</b></div></td><td>محاسب مبيعات</td><td><b>91 / 100</b></td><td><span className="status success">مقبول</span></td><td>11 ديسمبر 2026</td></tr>
+                <tr><td colSpan={5} style={{ textAlign: 'center', padding: 28 }}>لم يتم ربط سجلات المتقدمين بعد. لن نعرض بيانات تجريبية على أنها بيانات حقيقية.</td></tr>
               </tbody>
             </table>
           </section>
@@ -109,7 +164,7 @@ function App() {
           <h1>شكراً لك يا {name}</h1>
           <p>تم حفظ إجاباتك بنجاح. الأسئلة المقالية تحتاج تصحيحاً من قسم الموارد البشرية.</p>
           <div className="score-box"><span>الدرجة الآلية</span><strong>{objectiveScore}<small> / 80</small></strong></div>
-          <button className="primary-btn" onClick={() => setScreen('dashboard')}>عرض لوحة الموارد البشرية</button>
+          <p>يمكنك إغلاق هذه الصفحة الآن.</p>
         </div>
       </div>
     )
@@ -166,7 +221,7 @@ function App() {
     <div className="register-shell" dir="rtl">
       <header className="register-header">
         <div className="brand"><div className="brand-mark">أك</div><div><strong>ألوان الكناري</strong><span>للصناعات الغذائية</span></div></div>
-        <button className="hr-link" onClick={() => setScreen('dashboard')}>دخول الموارد البشرية</button>
+        <button className="hr-link" onClick={() => setScreen('login')}>دخول الموارد البشرية</button>
       </header>
       <main className="register-main">
         <section className="register-visual">
