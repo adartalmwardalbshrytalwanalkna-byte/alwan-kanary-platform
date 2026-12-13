@@ -914,7 +914,7 @@ function App() {
               {testQuestions.map((item, index) => (
                 <span key={item.id} className={`${index === current ? 'current' : ''} ${answers[item.id] !== undefined ? 'answered' : ''}`}>{index + 1}</span>
               ))}
-            </div>      </div>
+            </div>
           </aside>
           <section className="question-card">
             <div className="question-meta"><span>السؤال {current + 1} من {testQuestions.length}</span><span>الوقت المتبقي للسؤال: {String(Math.floor(questionSecondsLeft / 60)).padStart(2, '0')}:{String(questionSecondsLeft % 60).padStart(2, '0')}</span><span className={question.type === 'essay' ? 'essay-tag' : ''}>{question.type === 'essay' ? 'مقالي • تصحيح يدوي' : 'موضوعي'}</span></div>
