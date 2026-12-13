@@ -20,6 +20,9 @@ function App() {
   const [email, setEmail] = useState('')
   const [registrationNotice, setRegistrationNotice] = useState('')
   const [registrationLoading, setRegistrationLoading] = useState(false)
+  const [profile, setProfile] = useState({ date_of_birth:'', gender:'', marital_status:'', city:'', address:'', qualification:'', major:'', university:'', graduation_year:'', experience_years:'', previous_employer:'', skills:'', languages:'', expected_salary:'', availability_date:'', application_notes:'' })
+  const [applicantFiles, setApplicantFiles] = useState<Record<string, File | null>>({})
+  const [selectedApplicantId, setSelectedApplicantId] = useState('')
   const [testLink, setTestLink] = useState('')
   const [position, setPosition] = useState('محاسب')
   const [current, setCurrent] = useState(0)
@@ -219,16 +222,28 @@ function App() {
     setRegistrationLoading(true)
     setRegistrationNotice('جارٍ تسجيل بياناتك وإنشاء رابط الاختبار...')
     try {
-      const { data, error } = await supabase.rpc('register_applicant_and_create_test_link', {
-        p_full_name: name.trim(),
-        p_national_id: nationalId,
-        p_phone: phone,
-        p_email: email.trim(),
-        p_job_title: position,
+      const { data, error } = await supabase.rpc('register_applicant_and_create_test_link_v2', {
+        p_full_name: name.trim(), p_national_id: nationalId, p_phone: phone,
+        p_email: email.trim(), p_job_title: position, p_profile: profile,
       })
-      if (error || !data?.access_token) {
-        setRegistrationNotice('تعذر إكمال التسجيل. تحقق من البيانات واتصال الإنترنت ثم حاول مجدداً.')
+      if (error || !data?.access_token || !data?.applicant_id) {
+        setRegistrationNotice('تعذر إكمال التسجيل. تحقق من البيانات وحاول مجدداً.')
         return
+      }
+      const documentRows: any[] = []
+      for (const [documentType, file] of Object.entries(applicantFiles)) {
+        if (!file) continue
+        const path = `applicants/${data.applicant_id}/${crypto.randomUUID()}-${file.name.replace(/[^\p{L}\p{N}._-]/gu, '_')}`
+        const { error: uploadError } = await supabase.storage.from('applicant-files').upload(path, file, { upsert: false, contentType: file.type })
+        if (uploadError) {
+          setRegistrationNotice(`تم حفظ الطلب، لكن تعذر رفع الملف ${file.name}. يمكنك إعادة التقديم لاحقاً أو التواصل مع الموارد البشرية.`)
+          continue
+        }
+        documentRows.push({ document_type: documentType, file_name: file.name, file_path: path, mime_type: file.type, size_bytes: file.size })
+      }
+      if (documentRows.length) {
+        const { error: saveError } = await supabase.rpc('save_applicant_documents', { p_applicant_id: data.applicant_id, p_documents: documentRows })
+        if (saveError) setRegistrationNotice('تم حفظ الطلب، لكن تعذر ربط بعض المرفقات. يرجى التواصل مع الموارد البشرية.')
       }
       const testUrl = `${window.location.origin}/?token=${data.access_token}`
       setTestLink(testUrl)
@@ -323,9 +338,9 @@ function App() {
           <section className="table-card" id="applicants-table">
             <div className="table-title"><div><h2>أحدث المتقدمين</h2><p>متابعة نتائج الاختبارات وحالة التصحيح</p></div><button type="button" disabled={dashboardLoading} onClick={async () => { if (!supabase) return; setDashboardLoading(true); const { data, error } = await supabase.rpc("get_admin_dashboard_data"); if (error) setDashboardError("تعذر تحديث البيانات: " + error.message); else { setDashboardData(data); setDashboardError(""); } setDashboardLoading(false); }}>{dashboardLoading ? "جارٍ التحديث..." : "تحديث البيانات"}</button></div>
             <table>
-              <thead><tr><th>المتقدم</th><th>الوظيفة</th><th>الدرجة</th><th>الحالة</th><th>التاريخ</th></tr></thead>
+              <thead><tr><th>المتقدم</th><th>الوظيفة</th><th>الدرجة</th><th>الحالة</th><th>التاريخ</th><th>الملف</th></tr></thead>
               <tbody>
-                {dashboardLoading ? <tr><td colSpan={5} style={{textAlign:"center",padding:28}}>جارٍ تحميل المتقدمين…</td></tr> :
+                {dashboardLoading ? <tr><td colSpan={6} style={{textAlign:"center",padding:28}}>جارٍ تحميل المتقدمين…</td></tr> :
                   dashboardData?.applicants?.length ? dashboardData.applicants.map((applicant: any) => (
                     <tr key={applicant.id}>
                       <td><div className="person"><span>{applicant.full_name?.slice(0,1) || "؟"}</span>{applicant.full_name}</div></td>
@@ -338,6 +353,14 @@ function App() {
               </tbody>
             </table>
           </section>
+          {(() => { const person = dashboardData?.applicants?.find((x:any)=>x.id===selectedApplicantId); if(!person) return null; return <section className="table-card applicant-detail">
+            <div className="table-title"><div><h2>ملف المتقدم: {person.full_name}</h2><p>البيانات الشخصية والمؤهلات والمستندات المرفقة</p></div><button type="button" onClick={()=>setSelectedApplicantId('')}>إغلاق الملف</button></div>
+            <div className="applicant-detail-grid">
+              {([['رقم الهوية',person.national_id],['الجوال',person.phone],['البريد',person.email],['المدينة',person.city],['العنوان',person.address],['الميلاد',person.date_of_birth],['الجنس',person.gender],['الحالة الاجتماعية',person.marital_status],['المؤهل',person.qualification],['التخصص',person.major],['الجامعة',person.university],['سنة التخرج',person.graduation_year],['سنوات الخبرة',person.experience_years],['جهة العمل السابقة',person.previous_employer],['المهارات',person.skills],['اللغات',person.languages],['الراتب المتوقع',person.expected_salary],['المباشرة',person.availability_date],['ملاحظات',person.application_notes]] as any[]).map(([label,value])=><div key={label}><small>{label}</small><strong>{value||'—'}</strong></div>)}
+            </div>
+            <div className="table-title"><div><h2>المستندات المرفقة</h2><p>{person.documents?.length||0} ملف محفوظ</p></div></div>
+            <div className="document-list">{(person.documents||[]).map((doc:any)=><div key={doc.id}><span><b>{({cv:'السيرة الذاتية',national_id:'الهوية',qualification:'المؤهل',experience:'الخبرة',courses:'الدورات',photo:'الصورة الشخصية',other:'مرفق إضافي'} as any)[doc.document_type]||doc.document_type}</b><small>{doc.file_name}</small></span><button type="button" className="secondary-btn" onClick={async()=>{const {data,error}=await supabase!.storage.from('applicant-files').createSignedUrl(doc.file_path,60);if(error||!data?.signedUrl){setDashboardError('تعذر فتح المستند.');return;}window.open(data.signedUrl,'_blank','noopener,noreferrer')}}>فتح / تنزيل</button></div>)}</div>
+          </section> })()}
         </main>
       </div>
     )
@@ -439,11 +462,31 @@ function App() {
         <section className="register-form-section">
           <form className="register-form" onSubmit={startExam}>
             <div className="form-heading"><span>تسجيل المتقدم</span><h1>أدخل بياناتك للبدء</h1><p>يرجى التأكد من صحة البيانات قبل بدء الاختبار</p></div>
-            <label>الاسم الكامل<input value={name} onChange={(e) => setName(e.target.value)} placeholder="مثال: محمد أحمد علي" required /></label>
-            <label>رقم الهوية الوطنية<input value={nationalId} onChange={(e) => setNationalId(e.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="أدخل 10 أرقام" minLength={10} required /></label>
-            <label>البريد الإلكتروني (اختياري)<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" /></label>
+            <div className="form-section-title">البيانات الشخصية ووسائل التواصل</div>
+            <label>الاسم الرباعي الكامل<input value={name} onChange={(e) => setName(e.target.value)} placeholder="الاسم كما في الهوية" required /></label>
+            <label>رقم الهوية الوطنية<input value={nationalId} onChange={(e) => setNationalId(e.target.value.replace(/\D/g, '').slice(0, 20))} placeholder="رقم الهوية" minLength={6} required /></label>
+            <label>تاريخ الميلاد<input type="date" value={profile.date_of_birth} onChange={e=>setProfile({...profile,date_of_birth:e.target.value})} /></label>
+            <label>الجنس<select value={profile.gender} onChange={e=>setProfile({...profile,gender:e.target.value})}><option value="">اختر</option><option>ذكر</option><option>أنثى</option></select></label>
+            <label>الحالة الاجتماعية<select value={profile.marital_status} onChange={e=>setProfile({...profile,marital_status:e.target.value})}><option value="">اختر</option><option>أعزب</option><option>متزوج</option><option>أخرى</option></select></label>
+            <label>البريد الإلكتروني<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" /></label>
             <label>رقم الجوال<div className="phone-input"><span>+967</span><input value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 9))} placeholder="7xxxxxxxx" minLength={9} maxLength={9} required /></div></label>
-            <label>الوظيفة المتقدم إليها<select value={position} onChange={(e) => setPosition(e.target.value)}><option>محاسب</option><option>محاسب تكاليف</option><option>محاسب مبيعات</option><option>مدقق مالي</option></select></label>
+            <label>المدينة / المحافظة<input value={profile.city} onChange={e=>setProfile({...profile,city:e.target.value})} placeholder="مثال: إب" /></label>
+            <label>العنوان التفصيلي<input value={profile.address} onChange={e=>setProfile({...profile,address:e.target.value})} /></label>
+            <div className="form-section-title">المؤهلات والخبرات</div>
+            <label>الوظيفة المتقدم إليها<select value={position} onChange={(e) => setPosition(e.target.value)}><option>محاسب</option><option>محاسب تكاليف</option><option>محاسب مبيعات</option><option>مدقق مالي</option><option>مراقب جودة</option><option>فني صيانة</option><option>عامل إنتاج</option><option>مندوب مبيعات</option><option>أمين مستودع</option><option>أخرى</option></select></label>
+            <label>المؤهل العلمي<input value={profile.qualification} onChange={e=>setProfile({...profile,qualification:e.target.value})} placeholder="ثانوي / دبلوم / بكالوريوس..." /></label>
+            <label>التخصص<input value={profile.major} onChange={e=>setProfile({...profile,major:e.target.value})} /></label>
+            <label>الجامعة أو المعهد<input value={profile.university} onChange={e=>setProfile({...profile,university:e.target.value})} /></label>
+            <label>سنة التخرج<input type="number" min="1950" max="2100" value={profile.graduation_year} onChange={e=>setProfile({...profile,graduation_year:e.target.value})} /></label>
+            <label>سنوات الخبرة<input type="number" min="0" step="0.5" value={profile.experience_years} onChange={e=>setProfile({...profile,experience_years:e.target.value})} /></label>
+            <label>جهة العمل السابقة<input value={profile.previous_employer} onChange={e=>setProfile({...profile,previous_employer:e.target.value})} /></label>
+            <label>المهارات<input value={profile.skills} onChange={e=>setProfile({...profile,skills:e.target.value})} placeholder="افصل بين المهارات بفواصل" /></label>
+            <label>اللغات<input value={profile.languages} onChange={e=>setProfile({...profile,languages:e.target.value})} /></label>
+            <label>الراتب المتوقع<input type="number" min="0" value={profile.expected_salary} onChange={e=>setProfile({...profile,expected_salary:e.target.value})} /></label>
+            <label>تاريخ إمكانية المباشرة<input type="date" value={profile.availability_date} onChange={e=>setProfile({...profile,availability_date:e.target.value})} /></label>
+            <div className="form-section-title">إرفاق المستندات (PDF أو Word أو صور، حتى 10 ميجابايت لكل ملف)</div>
+            {([{key:'cv',label:'السيرة الذاتية'},{key:'national_id',label:'صورة الهوية'},{key:'qualification',label:'المؤهل العلمي'},{key:'experience',label:'شهادات الخبرة'},{key:'courses',label:'الدورات التدريبية'},{key:'photo',label:'الصورة الشخصية'},{key:'other',label:'مرفقات إضافية'}] as const).map(item=><label key={item.key}>{item.label}<input type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp" onChange={e=>{const f=e.target.files?.[0]||null;if(f&&f.size>10*1024*1024){setRegistrationNotice('حجم الملف يتجاوز 10 ميجابايت.');e.target.value='';return;}setApplicantFiles({...applicantFiles,[item.key]:f})}} /></label>)}
+            <label>ملاحظات إضافية<textarea rows={3} value={profile.application_notes} onChange={e=>setProfile({...profile,application_notes:e.target.value})} /></label>
             <div className="exam-info"><div><Clock3 size={20}/><span><b>60 دقيقة</b><small>مدة الاختبار</small></span></div><div><ShieldCheck size={20}/><span><b>100 درجة</b><small>50 سؤالاً</small></span></div></div>
             {registrationNotice && <p className="setup-note" role="status">{registrationNotice}</p>}
             {!isSupabaseConfigured && <p className="setup-note">الوضع التجريبي نشط: أضف متغيرات Supabase لربط التسجيلات بقاعدة البيانات.</p>}
