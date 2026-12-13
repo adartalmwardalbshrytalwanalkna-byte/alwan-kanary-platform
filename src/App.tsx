@@ -454,12 +454,11 @@ function App() {
         <aside className="sidebar">
           <div className="brand"><div className="brand-mark">أك</div><div><strong>ألوان الكناري</strong><span>بوابة التوظيف</span></div></div>
           <nav>
-            <button className="nav-item active" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}><LayoutDashboard size={19} /> لوحة التحكم</button>
-            <button className="nav-item" onClick={() => document.getElementById("applicants-table")?.scrollIntoView({ behavior: "smooth" })}><UserRound size={19} /> المتقدمون</button>
+            <button className={adminView==='overview'?'nav-item active':'nav-item'} onClick={() => {setAdminView('overview');window.scrollTo({top:0,behavior:'smooth'})}}><LayoutDashboard size={19}/> لوحة التحكم</button>
+            <button className="nav-item" onClick={() => {setAdminView('overview');window.setTimeout(()=>document.getElementById("applicants-table")?.scrollIntoView({behavior:"smooth"}),50)}}><UserRound size={19}/> ملفات المتقدمين</button>
             <button className={adminView==='ranking'?'nav-item active':'nav-item'} onClick={()=>setAdminView('ranking')}><FileText size={19}/> ترتيب المتقدمين</button>
-            <button className={adminView==='overview'?'nav-item active':'nav-item'} onClick={()=>setAdminView('overview')}><LayoutDashboard size={19}/> نظرة عامة</button>
-            <button className="nav-item" onClick={() => document.getElementById("stats-grid")?.scrollIntoView({ behavior: "smooth" })}><FileText size={19} /> ملخص الاختبارات</button>
-            <button className="nav-item" onClick={() => document.getElementById("question-bank")?.scrollIntoView({ behavior: "smooth" })}><FileText size={19} /> نماذج الإجابة</button>
+            <button className="nav-item" onClick={() => {setAdminView('overview');window.setTimeout(()=>document.getElementById("stats-grid")?.scrollIntoView({behavior:"smooth"}),50)}}><FileText size={19}/> الاختبارات والإحصائيات</button>
+            <button className="nav-item" onClick={() => {setAdminView('overview');window.setTimeout(()=>document.getElementById("question-bank")?.scrollIntoView({behavior:"smooth"}),50)}}><FileText size={19}/> بنك الأسئلة والإجابات</button>
           </nav>
           <button className="nav-item logout" onClick={async () => { await supabase?.auth.signOut(); setAdminAuthorized(false); setScreen('register') }}><LogOut size={19} /> خروج</button>
         </aside>
