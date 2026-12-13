@@ -1,4 +1,4 @@
-const CACHE_NAME = 'alwan-kanary-shell-v1'
+const CACHE_NAME = 'alwan-kanary-shell-v2'
 const APP_SHELL = ['/', '/index.html', '/favicon.svg', '/manifest.webmanifest', '/icons/icon-192.svg', '/icons/icon-512.svg']
 
 self.addEventListener('install', (event) => {
