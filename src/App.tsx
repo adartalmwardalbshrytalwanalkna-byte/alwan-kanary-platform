@@ -1,10 +1,16 @@
 import { useEffect, useState } from 'react'
 import { ArrowLeft, CheckCircle2, Clock3, FileText, LayoutDashboard, LogOut, ShieldCheck, UserRound } from 'lucide-react'
-import { questions } from './data/questions'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 import './App.css'
 
 type Screen = 'register' | 'exam' | 'result' | 'login' | 'reset' | 'dashboard' | 'link'
+type ExamQuestion = {
+  id: string
+  type: 'objective' | 'essay'
+  text: string
+  options?: string[]
+  points: number
+}
 
 function App() {
   const [screen, setScreen] = useState<Screen>('register')
@@ -16,7 +22,12 @@ function App() {
   const [testLink, setTestLink] = useState('')
   const [position, setPosition] = useState('محاسب')
   const [current, setCurrent] = useState(0)
-  const [answers, setAnswers] = useState<Record<number, number | string>>({})
+  const [answers, setAnswers] = useState<Record<string, string>>({})
+  const [testQuestions, setTestQuestions] = useState<ExamQuestion[]>([])
+  const [testToken, setTestToken] = useState('')
+  const [attemptId, setAttemptId] = useState('')
+  const [finalObjectiveScore, setFinalObjectiveScore] = useState(0)
+  const [examError, setExamError] = useState('')
   const [secondsLeft, setSecondsLeft] = useState(3600)
   const [adminEmail, setAdminEmail] = useState('adartalmwardalbshrytalwanalkna@gmail.com')
   const [adminPassword, setAdminPassword] = useState('')
@@ -26,6 +37,26 @@ function App() {
   const [resetPassword, setResetPassword] = useState('')
   const [resetConfirm, setResetConfirm] = useState('')
   const [resetNotice, setResetNotice] = useState('')
+
+  async function loadExamByToken(token: string) {
+    if (!supabase) {
+      setRegistrationNotice('تعذر الاتصال بقاعدة البيانات.')
+      return
+    }
+    const { data, error } = await supabase.rpc('start_exam_by_test_token', { p_token: token })
+    if (error || !data?.attempt_id || !Array.isArray(data.questions)) {
+      setRegistrationNotice(error?.message || 'تعذر بدء الاختبار بهذا الرابط.')
+      return
+    }
+    setTestToken(token)
+    setAttemptId(data.attempt_id)
+    setTestQuestions(data.questions as ExamQuestion[])
+    setCurrent(0)
+    setAnswers({})
+    const deadline = data.deadline_at ? new Date(data.deadline_at).getTime() : Date.now() + 3600000
+    setSecondsLeft(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)))
+    setScreen('exam')
+  }
 
   useEffect(() => {
     if (!supabase) return
@@ -39,7 +70,7 @@ function App() {
           setName(data.full_name || '')
           setPosition(data.job_title || 'محاسب')
           setEmail(data.email || '')
-          setScreen('exam')
+          void loadExamByToken(token)
         } else {
           setRegistrationNotice('رابط الاختبار غير صالح أو انتهت صلاحيته.')
         }
@@ -145,11 +176,9 @@ function App() {
     return () => window.clearInterval(timer)
   }, [screen])
 
-  const objectiveScore = questions.reduce((total, question) =>
-    question.type !== 'objective' ? total :
-      total + (answers[question.id] === question.answer ? question.points : 0), 0)
+  const objectiveScore = finalObjectiveScore
   const answeredCount = Object.keys(answers).length
-  const progress = (answeredCount / questions.length) * 100
+  const progress = testQuestions.length ? (answeredCount / testQuestions.length) * 100 : 0
   const minutes = Math.floor(secondsLeft / 60)
   const seconds = secondsLeft % 60
 
@@ -180,18 +209,21 @@ function App() {
   }
 
   const submitExam = async () => {
-    if (isSupabaseConfigured && supabase) {
-      await supabase.from('submissions').insert({
-        applicant_name: name,
-        national_id: nationalId,
-        position,
-        objective_score: objectiveScore,
-        essay_score: 0,
-        total_score: objectiveScore,
-        status: 'pending_manual_review',
-        answers,
-      })
+    if (!supabase || !testToken || !attemptId) {
+      setExamError('تعذر التحقق من محاولة الاختبار. لا تغلق الصفحة، وأعد فتح رابط الاختبار.')
+      return
     }
+    setExamError('')
+    const { data, error } = await supabase.rpc('submit_exam_by_test_token', {
+      p_token: testToken,
+      p_attempt_id: attemptId,
+      p_answers: answers,
+    })
+    if (error) {
+      setExamError('تعذر حفظ الإجابات: ' + error.message)
+      return
+    }
+    setFinalObjectiveScore(Number(data?.objective_score || 0))
     setScreen('result')
   }
 
@@ -280,7 +312,7 @@ function App() {
           <label>رابط الاختبار<input readOnly value={testLink} onFocus={(event) => event.currentTarget.select()} /></label>
           <button className="primary-btn" type="button" onClick={() => navigator.clipboard?.writeText(testLink)}>نسخ الرابط</button>
           <button className="secondary-btn" type="button" onClick={() => window.open(`https://wa.me/?text=${whatsappMessage}`, '_blank', 'noopener,noreferrer')}>إرسال الرابط عبر واتساب</button>
-          <button className="secondary-btn" type="button" onClick={() => setScreen('exam')}>بدء الاختبار الآن</button>
+          <button className="secondary-btn" type="button" onClick={() => { const token = new URLSearchParams(window.location.search).get('token'); if (token) void loadExamByToken(token); }}>بدء الاختبار الآن</button>
         </div>
       </div>
     )
@@ -293,7 +325,7 @@ function App() {
           <div className="result-icon"><CheckCircle2 size={38} /></div>
           <span className="eyebrow">تم تسليم الاختبار</span>
           <h1>شكراً لك يا {name}</h1>
-          <p>تم حفظ إجاباتك بنجاح. الأسئلة المقالية تحتاج تصحيحاً من قسم الموارد البشرية.</p>
+          <p>تم حفظ إجاباتك في قاعدة البيانات. الأسئلة المقالية بانتظار مراجعة قسم الموارد البشرية.</p>
           <div className="score-box"><span>الدرجة الآلية</span><strong>{objectiveScore}<small> / 80</small></strong></div>
           <p>يمكنك إغلاق هذه الصفحة الآن.</p>
         </div>
@@ -315,28 +347,29 @@ function App() {
             <div className="progress-label"><span>تقدم الاختبار</span><b>{answeredCount} / 50</b></div>
             <div className="progress-track"><div style={{ width: `${progress}%` }} /></div>
             <div className="question-grid">
-              {questions.map((item, index) => (
+              {testQuestions.map((item, index) => (
                 <button key={item.id} className={`${index === current ? 'current' : ''} ${answers[item.id] !== undefined ? 'answered' : ''}`} onClick={() => setCurrent(index)}>{index + 1}</button>
               ))}
             </div>
           </aside>
           <section className="question-card">
-            <div className="question-meta"><span>السؤال {current + 1} من 50</span><span className={question.type === 'essay' ? 'essay-tag' : ''}>{question.type === 'essay' ? 'مقالى • تصحيح يدوي' : 'موضوعي • درجتان'}</span></div>
+            <div className="question-meta"><span>السؤال {current + 1} من {testQuestions.length}</span><span className={question.type === 'essay' ? 'essay-tag' : ''}>{question.type === 'essay' ? 'مقالى • تصحيح يدوي' : 'موضوعي • درجتان'}</span></div>
             <h1>{question.text}</h1>
             {question.type === 'objective' ? (
               <div className="options">
                 {question.options?.map((option, index) => (
-                  <button key={option} className={answers[question.id] === index ? 'selected' : ''} onClick={() => setAnswers({ ...answers, [question.id]: index })}>
+                  <button key={option} className={answers[question.id] === option ? 'selected' : ''} onClick={() => setAnswers({ ...answers, [question.id]: option })}>
                     <span>{String.fromCharCode(1571 + index)}</span>{option}
                   </button>
                 ))}
               </div>
             ) : (
-              <textarea value={typeof answers[question.id] === 'string' ? answers[question.id] as string : ''} onChange={(event) => setAnswers({ ...answers, [question.id]: event.target.value })} placeholder="اكتب إجابتك هنا..." />
+              <textarea value={answers[question.id] || ''} onChange={(event) => setAnswers({ ...answers, [question.id]: event.target.value })} placeholder="اكتب إجابتك هنا..." />
             )}
+            {examError && <p role="alert" className="setup-note">{examError}</p>}
             <footer className="question-footer">
               <button className="secondary-btn" disabled={current === 0} onClick={() => setCurrent(current - 1)}>السابق</button>
-              {current < questions.length - 1 ? (
+              {current < testQuestions.length - 1 ? (
                 <button className="primary-btn" onClick={() => setCurrent(current + 1)}>السؤال التالي <ArrowLeft size={18} /></button>
               ) : (
                 <button className="submit-btn" onClick={submitExam}>تسليم الاختبار</button>
