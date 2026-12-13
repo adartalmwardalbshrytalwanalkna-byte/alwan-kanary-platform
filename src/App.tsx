@@ -215,6 +215,10 @@ function App() {
       setRegistrationNotice('يرجى استكمال الاسم ورقم الهوية ورقم الجوال بشكل صحيح.')
       return
     }
+    if (!applicantFiles.cv) {
+      setRegistrationNotice('يرجى إرفاق السيرة الذاتية قبل إرسال الطلب.')
+      return
+    }
     if (!supabase) {
       setRegistrationNotice('تعذر الاتصال بقاعدة البيانات. يرجى المحاولة لاحقاً.')
       return
@@ -236,22 +240,21 @@ function App() {
         const path = `applicants/${data.applicant_id}/${crypto.randomUUID()}-${file.name.replace(/[^\p{L}\p{N}._-]/gu, '_')}`
         const { error: uploadError } = await supabase.storage.from('applicant-files').upload(path, file, { upsert: false, contentType: file.type })
         if (uploadError) {
-          setRegistrationNotice(`تم حفظ الطلب، لكن تعذر رفع الملف ${file.name}. يمكنك إعادة التقديم لاحقاً أو التواصل مع الموارد البشرية.`)
-          continue
+          throw new Error(`تعذر رفع الملف ${file.name}: ${uploadError.message}`)
         }
         documentRows.push({ document_type: documentType, file_name: file.name, file_path: path, mime_type: file.type, size_bytes: file.size })
       }
       if (documentRows.length) {
         const { error: saveError } = await supabase.rpc('save_applicant_documents', { p_applicant_id: data.applicant_id, p_documents: documentRows })
-        if (saveError) setRegistrationNotice('تم حفظ الطلب، لكن تعذر ربط بعض المرفقات. يرجى التواصل مع الموارد البشرية.')
+        if (saveError) throw new Error('تعذر حفظ بيانات المرفقات: '+saveError.message)
       }
       const testUrl = `${window.location.origin}/?token=${data.access_token}`
       setTestLink(testUrl)
       setRegistrationNotice('تم تسجيل البيانات وإنشاء الرابط الفردي بنجاح.')
       await navigator.clipboard?.writeText(testUrl).catch(() => undefined)
       setScreen('link')
-    } catch {
-      setRegistrationNotice('حدث خلل مؤقت أثناء التسجيل. يرجى المحاولة مرة أخرى.')
+    } catch (error) {
+      setRegistrationNotice(error instanceof Error ? error.message : 'حدث خلل مؤقت أثناء التسجيل. يرجى المحاولة مرة أخرى.')
     } finally {
       setRegistrationLoading(false)
     }
@@ -348,8 +351,9 @@ function App() {
                       <td>{applicant.total_score ?? "—"} / {applicant.total_points ?? 100}</td>
                       <td><span className={"status " + (applicant.attempt_status === "completed" ? "success" : "review")}>{applicant.attempt_status === "completed" ? "مكتمل" : applicant.attempt_status === "pending_manual_review" ? "بانتظار التصحيح" : applicant.attempt_status === "in_progress" ? "قيد الاختبار" : "لم يبدأ"}</span></td>
                       <td>{new Date(applicant.created_at).toLocaleDateString("ar")}</td>
+                      <td><button type="button" className="secondary-btn" onClick={()=>setSelectedApplicantId(applicant.id)}>فتح الملف الكامل</button></td>
                     </tr>
-                  )) : <tr><td colSpan={5} style={{textAlign:"center",padding:28}}>{dashboardError || "لا يوجد متقدمون مسجلون حتى الآن."}</td></tr>}
+                  )) : <tr><td colSpan={6} style={{textAlign:"center",padding:28}}>{dashboardError || "لا يوجد متقدمون مسجلون حتى الآن."}</td></tr>}
               </tbody>
             </table>
           </section>
@@ -358,6 +362,12 @@ function App() {
             <div className="applicant-detail-grid">
               {([['رقم الهوية',person.national_id],['الجوال',person.phone],['البريد',person.email],['المدينة',person.city],['العنوان',person.address],['الميلاد',person.date_of_birth],['الجنس',person.gender],['الحالة الاجتماعية',person.marital_status],['المؤهل',person.qualification],['التخصص',person.major],['الجامعة',person.university],['سنة التخرج',person.graduation_year],['سنوات الخبرة',person.experience_years],['جهة العمل السابقة',person.previous_employer],['المهارات',person.skills],['اللغات',person.languages],['الراتب المتوقع',person.expected_salary],['المباشرة',person.availability_date],['ملاحظات',person.application_notes]] as any[]).map(([label,value])=><div key={label}><small>{label}</small><strong>{value||'—'}</strong></div>)}
             </div>
+            <div className="table-title"><div><h2>الاختبار والإجابات</h2><p>الإجابات المسجلة لكل سؤال ونتيجة التصحيح</p></div></div>
+            <div className="answers-list">{(person.responses||[]).length ? person.responses.map((answer:any,index:number)=><article key={answer.question_id||index}>
+              <strong>{index+1}. {answer.question_text||'السؤال'}</strong>
+              <p><b>إجابة المتقدم:</b> {typeof answer.answer==='string'?answer.answer:JSON.stringify(answer.answer??'—')}</p>
+              <small>الدرجة: {answer.awarded_points??0} {answer.grading_status==='pending'?'• بانتظار التصحيح اليدوي':answer.is_correct===true?'• صحيحة':answer.is_correct===false?'• غير صحيحة':''}</small>
+            </article>) : <p className="empty-answer">لا توجد إجابات محفوظة لهذه المحاولة حتى الآن.</p>}</div>
             <div className="table-title"><div><h2>المستندات المرفقة</h2><p>{person.documents?.length||0} ملف محفوظ</p></div></div>
             <div className="document-list">{(person.documents||[]).map((doc:any)=><div key={doc.id}><span><b>{({cv:'السيرة الذاتية',national_id:'الهوية',qualification:'المؤهل',experience:'الخبرة',courses:'الدورات',photo:'الصورة الشخصية',other:'مرفق إضافي'} as any)[doc.document_type]||doc.document_type}</b><small>{doc.file_name}</small></span><button type="button" className="secondary-btn" onClick={async()=>{const {data,error}=await supabase!.storage.from('applicant-files').createSignedUrl(doc.file_path,60);if(error||!data?.signedUrl){setDashboardError('تعذر فتح المستند.');return;}window.open(data.signedUrl,'_blank','noopener,noreferrer')}}>فتح / تنزيل</button></div>)}</div>
           </section> })()}
@@ -485,7 +495,7 @@ function App() {
             <label>الراتب المتوقع<input type="number" min="0" value={profile.expected_salary} onChange={e=>setProfile({...profile,expected_salary:e.target.value})} /></label>
             <label>تاريخ إمكانية المباشرة<input type="date" value={profile.availability_date} onChange={e=>setProfile({...profile,availability_date:e.target.value})} /></label>
             <div className="form-section-title">إرفاق المستندات (PDF أو Word أو صور، حتى 10 ميجابايت لكل ملف)</div>
-            {([{key:'cv',label:'السيرة الذاتية'},{key:'national_id',label:'صورة الهوية'},{key:'qualification',label:'المؤهل العلمي'},{key:'experience',label:'شهادات الخبرة'},{key:'courses',label:'الدورات التدريبية'},{key:'photo',label:'الصورة الشخصية'},{key:'other',label:'مرفقات إضافية'}] as const).map(item=><label key={item.key}>{item.label}<input type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp" onChange={e=>{const f=e.target.files?.[0]||null;if(f&&f.size>10*1024*1024){setRegistrationNotice('حجم الملف يتجاوز 10 ميجابايت.');e.target.value='';return;}setApplicantFiles({...applicantFiles,[item.key]:f})}} /></label>)}
+            {([{key:'cv',label:'السيرة الذاتية (إلزامي)'},{key:'national_id',label:'صورة الهوية'},{key:'qualification',label:'المؤهل العلمي'},{key:'experience',label:'شهادات الخبرة'},{key:'courses',label:'الدورات التدريبية'},{key:'photo',label:'الصورة الشخصية'},{key:'other',label:'مرفقات إضافية'}] as const).map(item=><label key={item.key}>{item.label}<input type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp" required={item.key==='cv'} onChange={e=>{const f=e.target.files?.[0]||null;if(f&&f.size>10*1024*1024){setRegistrationNotice('حجم الملف يتجاوز 10 ميجابايت.');e.target.value='';return;}setApplicantFiles({...applicantFiles,[item.key]:f})}} /></label>)}
             <label>ملاحظات إضافية<textarea rows={3} value={profile.application_notes} onChange={e=>setProfile({...profile,application_notes:e.target.value})} /></label>
             <div className="exam-info"><div><Clock3 size={20}/><span><b>60 دقيقة</b><small>مدة الاختبار</small></span></div><div><ShieldCheck size={20}/><span><b>100 درجة</b><small>50 سؤالاً</small></span></div></div>
             {registrationNotice && <p className="setup-note" role="status">{registrationNotice}</p>}
