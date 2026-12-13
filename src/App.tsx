@@ -55,7 +55,7 @@ function App() {
   const [questionBankError, setQuestionBankError] = useState('')
   const [adminSearch, setAdminSearch] = useState('')
   const [adminStatusFilter, setAdminStatusFilter] = useState('all')
-  const [adminView, setAdminView] = useState<'overview'|'ranking'|'employees'|'operations'>('overview')
+  const [adminView, setAdminView] = useState<'overview'|'ranking'|'employees'|'operations'|'contracts'|'cases'|'departments'>('overview')
   const [employeeRows, setEmployeeRows] = useState<any[]>([])
   const [employeeLoading, setEmployeeLoading] = useState(false)
   const [employeeError, setEmployeeError] = useState('')
@@ -66,6 +66,12 @@ function App() {
   const [operationsLoading,setOperationsLoading]=useState(false)
   const [operationsError,setOperationsError]=useState('')
   const [attendanceForm,setAttendanceForm]=useState({employee_id:'',status:'present',notes:''})
+  const [contractRows,setContractRows]=useState<any[]>([])
+  const [caseRows,setCaseRows]=useState<any[]>([])
+  const [departmentRows,setDepartmentRows]=useState<any[]>([])
+  const [hrForm,setHrForm]=useState({employee_id:'',contract_type:'fixed_term',start_date:'',end_date:'',salary:'',case_type:'complaint',subject:'',details:'',department_name:'',department_code:'',manager_name:''})
+  const [hrModuleError,setHrModuleError]=useState('')
+  const [hrModuleBusy,setHrModuleBusy]=useState(false)
   const [rankingJobFilter, setRankingJobFilter] = useState('all')
   const [rankingMinimum, setRankingMinimum] = useState('0')
   const [selectedApplicantIds, setSelectedApplicantIds] = useState<string[]>([])
@@ -343,6 +349,16 @@ function App() {
     return()=>{cancelled=true}
   },[screen,adminAuthorized,adminView])
 
+  useEffect(()=>{
+    if(screen!=='dashboard'||!adminAuthorized||!supabase||!['contracts','cases','departments'].includes(adminView))return
+    let cancelled=false
+    Promise.all([
+      supabase.from('hr_employee_contracts').select('id,contract_type,start_date,end_date,salary,hr_employees(employee_no,full_name)').order('created_at',{ascending:false}).limit(300),
+      supabase.from('hr_employee_cases').select('id,case_type,subject,details,case_date,status,hr_employees(employee_no,full_name)').order('created_at',{ascending:false}).limit(300),
+      supabase.from('hr_departments').select('id,name,code,manager_name,is_active').order('name')
+    ]).then(([contracts,cases,depts])=>{if(cancelled)return;if(contracts.error||cases.error||depts.error)setHrModuleError(contracts.error?.message||cases.error?.message||depts.error?.message||'تعذر التحميل');else{setContractRows(contracts.data||[]);setCaseRows(cases.data||[]);setDepartmentRows(depts.data||[]);}})
+    return()=>{cancelled=true}
+  },[screen,adminAuthorized,adminView])
   const rankedApplicants = adminApplicants
     .filter((p:any)=>p.attempt_status==='completed' && Number(p.total_points)>0 && p.total_score!==null && p.total_score!==undefined)
     .map((p:any)=>({...p,scorePercent:Math.round((Number(p.total_score)/Number(p.total_points))*10000)/100}))
@@ -497,6 +513,10 @@ function App() {
             <button className={adminView==='ranking'?'nav-item active':'nav-item'} onClick={()=>setAdminView('ranking')}><FileText size={19}/> ترتيب المتقدمين</button>
             <button className={adminView==='employees'?'nav-item active':'nav-item'} onClick={()=>setAdminView('employees')}><UserRound size={19}/> إدارة الموظفين</button>
             <button className={adminView==='operations'?'nav-item active':'nav-item'} onClick={()=>setAdminView('operations')}><Clock3 size={19}/> الحضور والإجازات</button>
+
+            <button className={adminView==='contracts'?'nav-item active':'nav-item'} onClick={()=>setAdminView('contracts')}><FileText size={19}/> العقود</button>
+            <button className={adminView==='cases'?'nav-item active':'nav-item'} onClick={()=>setAdminView('cases')}><ShieldCheck size={19}/> الشكاوى والتحقيقات</button>
+            <button className={adminView==='departments'?'nav-item active':'nav-item'} onClick={()=>setAdminView('departments')}><LayoutDashboard size={19}/> الإدارات والأقسام</button>
             <button className="nav-item" onClick={() => {setAdminView('overview');window.setTimeout(()=>document.getElementById("stats-grid")?.scrollIntoView({behavior:"smooth"}),50)}}><FileText size={19}/> الاختبارات والإحصائيات</button>
             <button className="nav-item" onClick={() => {setAdminView('overview');window.setTimeout(()=>document.getElementById("question-bank")?.scrollIntoView({behavior:"smooth"}),50)}}><FileText size={19}/> بنك الأسئلة والإجابات</button>
           </nav>
@@ -549,6 +569,35 @@ function App() {
               {leaveRows.map((l:any)=><tr key={l.id}><td>{l.hr_employees?.full_name||'—'}</td><td>{l.leave_type}</td><td>{l.start_date}</td><td>{l.end_date}</td><td>{l.reason||'—'}</td><td>{({pending:'قيد المراجعة',approved:'معتمدة',rejected:'مرفوضة',cancelled:'ملغاة'} as any)[l.status]||l.status}</td><td>{l.status==='pending'?<div className="row-actions"><button className="secondary-btn" type="button" onClick={async()=>{const {error}=await supabase!.from('hr_leave_requests').update({status:'approved',decided_at:new Date().toISOString()}).eq('id',l.id);if(error)setOperationsError(error.message);else setLeaveRows(rows=>rows.map(x=>x.id===l.id?{...x,status:'approved'}:x))}}>اعتماد</button><button className="secondary-btn" type="button" onClick={async()=>{const {error}=await supabase!.from('hr_leave_requests').update({status:'rejected',decided_at:new Date().toISOString()}).eq('id',l.id);if(error)setOperationsError(error.message);else setLeaveRows(rows=>rows.map(x=>x.id===l.id?{...x,status:'rejected'}:x))}}>رفض</button></div>:'—'}</td></tr>)}
               {!leaveRows.length&&<tr><td colSpan={7} className="ranking-empty">لا توجد طلبات إجازة.</td></tr>}
             </tbody></table></div>
+          </section>}
+          {(adminView==='contracts'||adminView==='cases'||adminView==='departments')&&<section className="ranking-workspace employee-workspace">
+            <div className="ranking-heading"><div><span className="eyebrow">إدارة الموارد البشرية</span><h2>{adminView==='contracts'?'إدارة العقود':adminView==='cases'?'الشكاوى والتحقيقات والجزاءات':'الإدارات والأقسام'}</h2><p>سجلات مرتبطة بملفات الموظفين.</p></div></div>
+            {hrModuleError&&<p className="setup-note">{hrModuleError}</p>}
+            {adminView==='contracts'&&<>
+              <div className="employee-form-grid">
+                <label>الموظف<select value={hrForm.employee_id} onChange={e=>setHrForm({...hrForm,employee_id:e.target.value})}><option value="">اختر الموظف</option>{employeeRows.map((e:any)=><option key={e.id} value={e.id}>{e.employee_no} — {e.full_name}</option>)}</select></label>
+                <label>نوع العقد<select value={hrForm.contract_type} onChange={e=>setHrForm({...hrForm,contract_type:e.target.value})}><option value="fixed_term">محدد المدة</option><option value="unlimited">غير محدد المدة</option><option value="temporary">مؤقت</option><option value="training">تدريب</option></select></label>
+                <label>بداية العقد<input type="date" value={hrForm.start_date} onChange={e=>setHrForm({...hrForm,start_date:e.target.value})}/></label>
+                <label>نهاية العقد<input type="date" value={hrForm.end_date} onChange={e=>setHrForm({...hrForm,end_date:e.target.value})}/></label>
+                <label>الراتب<input type="number" min="0" value={hrForm.salary} onChange={e=>setHrForm({...hrForm,salary:e.target.value})}/></label>
+                <button className="primary-btn" type="button" disabled={hrModuleBusy} onClick={async()=>{if(!supabase||!hrForm.employee_id||!hrForm.start_date){setHrModuleError('حدد الموظف وتاريخ بداية العقد.');return;}setHrModuleBusy(true);const {error}=await supabase.from('hr_employee_contracts').insert({employee_id:hrForm.employee_id,contract_type:hrForm.contract_type,start_date:hrForm.start_date,end_date:hrForm.end_date||null,salary:hrForm.salary?Number(hrForm.salary):null});if(error)setHrModuleError(error.message);else{setHrModuleError('تم حفظ العقد.');const {data}=await supabase.from('hr_employee_contracts').select('id,contract_type,start_date,end_date,salary,hr_employees(employee_no,full_name)').order('created_at',{ascending:false}).limit(300);setContractRows(data||[]);}setHrModuleBusy(false)}}>حفظ العقد</button>
+              </div>
+              <div className="ranking-table-wrap"><table className="ranking-table"><thead><tr><th>الموظف</th><th>نوع العقد</th><th>من</th><th>إلى</th><th>الراتب</th></tr></thead><tbody>{contractRows.map((r:any)=><tr key={r.id}><td>{r.hr_employees?.full_name||'—'}</td><td>{r.contract_type}</td><td>{r.start_date}</td><td>{r.end_date||'مفتوح'}</td><td>{r.salary??'—'}</td></tr>)}{!contractRows.length&&<tr><td colSpan={5} className="ranking-empty">لا توجد عقود مسجلة.</td></tr>}</tbody></table></div>
+            </>}
+            {adminView==='cases'&&<>
+              <div className="employee-form-grid">
+                <label>الموظف<select value={hrForm.employee_id} onChange={e=>setHrForm({...hrForm,employee_id:e.target.value})}><option value="">اختر الموظف</option>{employeeRows.map((e:any)=><option key={e.id} value={e.id}>{e.employee_no} — {e.full_name}</option>)}</select></label>
+                <label>نوع الحالة<select value={hrForm.case_type} onChange={e=>setHrForm({...hrForm,case_type:e.target.value})}><option value="complaint">شكوى</option><option value="investigation">تحقيق</option><option value="disciplinary">جزاء</option><option value="commendation">شكر وتقدير</option></select></label>
+                <label>عنوان الحالة<input value={hrForm.subject} onChange={e=>setHrForm({...hrForm,subject:e.target.value})}/></label>
+                <label>التفاصيل<textarea value={hrForm.details} onChange={e=>setHrForm({...hrForm,details:e.target.value})}/></label>
+                <button className="primary-btn" type="button" disabled={hrModuleBusy} onClick={async()=>{if(!supabase||!hrForm.employee_id||!hrForm.subject.trim()||!hrForm.details.trim()){setHrModuleError('أكمل الموظف والعنوان والتفاصيل.');return;}setHrModuleBusy(true);const {error}=await supabase.from('hr_employee_cases').insert({employee_id:hrForm.employee_id,case_type:hrForm.case_type,subject:hrForm.subject.trim(),details:hrForm.details.trim()});if(error)setHrModuleError(error.message);else{setHrModuleError('تم تسجيل الحالة بسرية.');const {data}=await supabase.from('hr_employee_cases').select('id,case_type,subject,details,case_date,status,outcome,hr_employees(employee_no,full_name)').order('created_at',{ascending:false}).limit(300);setCaseRows(data||[]);setHrForm({...hrForm,subject:'',details:''});}setHrModuleBusy(false)}}>تسجيل الحالة</button>
+              </div>
+              <div className="ranking-table-wrap"><table className="ranking-table"><thead><tr><th>الموظف</th><th>النوع</th><th>الموضوع</th><th>التاريخ</th><th>الحالة</th></tr></thead><tbody>{caseRows.map((r:any)=><tr key={r.id}><td>{r.hr_employees?.full_name||'—'}</td><td>{r.case_type}</td><td>{r.subject}</td><td>{r.case_date}</td><td>{r.status}</td></tr>)}{!caseRows.length&&<tr><td colSpan={5} className="ranking-empty">لا توجد حالات مسجلة.</td></tr>}</tbody></table></div>
+            </>}
+            {adminView==='departments'&&<>
+              <div className="employee-form-grid"><label>اسم الإدارة أو القسم<input value={hrForm.department_name} onChange={e=>setHrForm({...hrForm,department_name:e.target.value})}/></label><label>الرمز<input value={hrForm.department_code} onChange={e=>setHrForm({...hrForm,department_code:e.target.value})}/></label><label>المسؤول<input value={hrForm.manager_name} onChange={e=>setHrForm({...hrForm,manager_name:e.target.value})}/></label><button className="primary-btn" type="button" onClick={async()=>{if(!supabase||!hrForm.department_name.trim()){setHrModuleError('أدخل اسم الإدارة أو القسم.');return;}setHrModuleBusy(true);const {error}=await supabase.from('hr_departments').insert({name:hrForm.department_name.trim(),code:hrForm.department_code.trim()||null,manager_name:hrForm.manager_name.trim()||null});if(error)setHrModuleError(error.message);else{setHrModuleError('تمت الإضافة.');const {data}=await supabase.from('hr_departments').select('id,name,code,manager_name,is_active').order('name');setDepartmentRows(data||[]);}setHrModuleBusy(false)}}>إضافة قسم</button></div>
+              <div className="ranking-table-wrap"><table className="ranking-table"><thead><tr><th>الإدارة / القسم</th><th>الرمز</th><th>المسؤول</th><th>الحالة</th></tr></thead><tbody>{departmentRows.map((r:any)=><tr key={r.id}><td>{r.name}</td><td>{r.code||'—'}</td><td>{r.manager_name||'—'}</td><td>{r.is_active?'نشط':'غير نشط'}</td></tr>)}{!departmentRows.length&&<tr><td colSpan={4} className="ranking-empty">لا توجد أقسام مسجلة.</td></tr>}</tbody></table></div>
+            </>}
           </section>}
           {adminView==='employees' && <section className="ranking-workspace employee-workspace">
             <div className="ranking-heading"><div><span className="eyebrow">شؤون الموظفين</span><h2>سجل الموظفين</h2><p>إضافة الموظفين والبحث في السجل الوظيفي.</p></div><span className="admin-live-status">{employeeRows.length} موظف</span></div>
