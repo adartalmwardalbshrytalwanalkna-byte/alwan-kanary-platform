@@ -555,11 +555,11 @@ function App() {
                 return <article key={answer.id||index}>
                   <strong>{index+1}. {answer.question_text||'السؤال'}</strong>
                   <p><b>نوع السؤال:</b> {answer.question_type==='essay'?'مقالي':answer.question_type==='objective'?'موضوعي':answer.question_type||'—'} · <b>الدرجة الكاملة:</b> {answer.question_points??0}</p>
-                  {Array.isArray(answer.options)&&answer.options.length>0&&<p><b>خيارات السؤال:</b> {answer.options.map((option:any,i:number)=>`${i+1}) ${typeof option==='string'?option:JSON.stringify(option)}`).join(' | ')}</p>
+                  {Array.isArray(answer.options)&&answer.options.length>0&&<p><b>خيارات السؤال:</b> {answer.options.map((option:any,i:number)=>`${i+1}) ${typeof option==='string'?option:JSON.stringify(option)}`).join(' | ')}</p>}
                   <p><b>إجابة المتقدم:</b> {answer.id ? (typeof answer.answer==='string'?answer.answer:JSON.stringify(answer.answer??'—')) : 'لم يقدم إجابة عن هذا السؤال'}</p>
                   <p><b>الإجابة الصحيحة / النموذجية:</b> {typeof answer.correct_answer==='string'?answer.correct_answer:JSON.stringify(answer.correct_answer??'—')}</p>
                   {answer.grading_rubric&&<p><b>معايير التصحيح:</b> {answer.grading_rubric}</p>}
-                  {answer.time_spent_seconds!=null&&<p><b>الوقت المستغرق:</b> {Math.floor(answer.time_spent_seconds/60)} دقيقة و{answer.time_spent_seconds%60} ثانية</p>
+                  {answer.time_spent_seconds!=null&&<p><b>الوقت المستغرق:</b> {Math.floor(answer.time_spent_seconds/60)} دقيقة و{answer.time_spent_seconds%60} ثانية</p>}
                   <div className="answer-result-row">
                     <span className={manual?'answer-pending':answer.is_correct===true?'answer-correct':answer.is_correct===false?'answer-wrong':'answer-pending'}>{manual?(answer.grading_status==='graded'?'تم التصحيح اليدوي':'بانتظار التصحيح اليدوي'):answer.is_correct===true?'إجابة صحيحة':answer.is_correct===false?'إجابة خاطئة':'لم تُصحح'}</span>
                     <span>درجة السؤال: <b>{answer.question_points??0}</b></span>
