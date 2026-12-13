@@ -590,7 +590,7 @@ function App() {
             <button className={adminView==='cases'?'nav-item active':'nav-item'} onClick={()=>setAdminView('cases')}><ShieldCheck size={19}/> الشكاوى والتحقيقات</button>
             <button className={adminView==='departments'?'nav-item active':'nav-item'} onClick={()=>setAdminView('departments')}><LayoutDashboard size={19}/> الإدارات والأقسام</button>
             <button className="nav-item" onClick={() => {setAdminView('overview');window.setTimeout(()=>document.getElementById("stats-grid")?.scrollIntoView({behavior:"smooth"}),50)}}><FileText size={19}/> الاختبارات والإحصائيات</button>
-            <button className="nav-item" onClick={() => {setAdminView('overview');window.setTimeout(()=>document.getElementById("question-bank")?.scrollIntoView({behavior:"smooth"}),50)}}><FileText size={19}/> بنك الأسئلة والإجابات</button>
+            <button className="nav-item" onClick={() => {setAdminView('overview');window.setTimeout(()=>document.getElementById("question-bank")?.scrollIntoView({behavior:"smooth"}),50)}}><FileText size={19}/> نماذج الاختبارات المتعددة</button>
           </nav>
           <button className="nav-item logout" onClick={async () => { await supabase?.auth.signOut(); setAdminAuthorized(false); setScreen('register') }}><LogOut size={19} /> خروج</button>
         </aside>
@@ -751,10 +751,10 @@ function App() {
             <article><span>حالة الربط</span><strong>{dashboardLoading ? '…' : dashboardError ? '!' : 'متصل'}</strong><small>{dashboardError || 'قاعدة البيانات تعمل'}</small></article>
           </section>
           <section className="table-card question-bank" id="question-bank">
-            <div className="table-title"><div><h2>نماذج الاختبارات والإجابات النموذجية</h2><p>عرض جميع الأسئلة والإجابات الصحيحة ومعايير تصحيح الأسئلة المقالية لكل نموذج</p></div><button type="button" disabled={questionBankLoading} onClick={async()=>{setQuestionBankLoading(true);const {data,error}=await supabase!.rpc('get_admin_question_bank');if(error)setQuestionBankError(error.message);else{setQuestionBank(data||[]);setQuestionBankError('')}setQuestionBankLoading(false)}}>{questionBankLoading?'جارٍ التحميل...':'تحديث النماذج'}</button></div>
+            <div className="table-title"><div><h2>إدارة نماذج الاختبارات المتعددة</h2><p>أربعة نماذج مستقلة لكل تخصص، وتوزيع تلقائي متوازن على المتقدمين مع عرض عدد مرات التخصيص لكل نموذج.</p></div><button type="button" disabled={questionBankLoading} onClick={async()=>{setQuestionBankLoading(true);const {data,error}=await supabase!.rpc('get_admin_question_bank');if(error)setQuestionBankError(error.message);else{setQuestionBank(data||[]);setQuestionBankError('')}setQuestionBankLoading(false)}}>{questionBankLoading?'جارٍ التحميل...':'تحديث النماذج'}</button></div>
             {questionBankError && <p className="setup-note">{questionBankError}</p>}
             {questionBankLoading ? <p className="empty-answer">جارٍ تحميل بنك الأسئلة...</p> : questionBank.length ? questionBank.map((model:any,modelIndex:number)=><div className="question-model" key={model.test_id}>
-              <h3>نموذج {modelIndex+1} — {model.title} <small>{model.questions?.length||0} سؤال</small></h3>
+              <h3>النموذج {model.variant_number ? String.fromCharCode(64 + model.variant_number) : modelIndex+1} — {model.title} <small>{model.questions?.length||0} سؤال · خُصص لـ {model.assigned_applicants ?? 0} متقدم</small></h3>
               {(model.questions||[]).map((q:any,index:number)=>{
                 const draft=questionDrafts[q.id]||{answer:typeof q.correct_answer==='string'?q.correct_answer:JSON.stringify(q.correct_answer??''),rubric:q.grading_rubric||''};
                 return <article className="model-question" key={q.id}>
