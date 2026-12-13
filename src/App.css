@@ -657,3 +657,27 @@ button:disabled { opacity: .62; cursor: not-allowed; }
 @media(prefers-reduced-motion:reduce) {
   .dashboard-shell *, .dashboard-shell *::before, .dashboard-shell *::after {scroll-behavior:auto!important;transition:none!important;animation:none!important}
 }
+
+
+/* Live in-platform HR notifications */
+.dashboard-shell .hr-notifications { margin:0 0 20px; overflow:hidden; }
+.dashboard-shell .hr-notifications .table-title { min-height:70px; }
+.dashboard-shell .hr-notification-list { display:grid; gap:0; }
+.dashboard-shell .hr-notification-list article {
+  display:grid; grid-template-columns:minmax(150px,1.5fr) auto auto auto auto;
+  align-items:center; gap:12px; padding:13px 18px;
+  border-bottom:1px solid #edf1ee; font-size:12px;
+}
+.dashboard-shell .hr-notification-list article:last-child { border-bottom:0; }
+.dashboard-shell .hr-notification-list article > div { display:flex; flex-direction:column; gap:4px; min-width:0; }
+.dashboard-shell .hr-notification-list article b { color:#234b37; }
+.dashboard-shell .hr-notification-list article small,
+.dashboard-shell .hr-notification-list article span { color:#78867d; font-size:11px; }
+.dashboard-shell .hr-notification-list article > strong { color:#20563d; white-space:nowrap; font-size:15px; }
+.dashboard-shell .hr-notifications .admin-health-note { margin:10px 16px; display:flex; justify-content:space-between; align-items:center; gap:10px; }
+@media(max-width:800px) {
+ .dashboard-shell .hr-notification-list article { grid-template-columns:1fr auto; gap:7px 10px; padding:12px; }
+ .dashboard-shell .hr-notification-list article > div { grid-column:1/-1; }
+ .dashboard-shell .hr-notification-list article > strong { justify-self:start; }
+ .dashboard-shell .hr-notification-list article button { grid-column:1/-1; width:100%; }
+}
