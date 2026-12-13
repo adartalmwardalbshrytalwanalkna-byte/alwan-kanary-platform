@@ -4,7 +4,7 @@ import { questions } from './data/questions'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 import './App.css'
 
-type Screen = 'register' | 'exam' | 'result' | 'login' | 'reset' | 'dashboard'
+type Screen = 'register' | 'exam' | 'result' | 'login' | 'reset' | 'dashboard' | 'link'
 
 function App() {
   const [screen, setScreen] = useState<Screen>('register')
