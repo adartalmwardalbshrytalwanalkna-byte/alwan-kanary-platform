@@ -53,6 +53,9 @@ function App() {
   const [questionBankError, setQuestionBankError] = useState('')
   const [adminSearch, setAdminSearch] = useState('')
   const [adminStatusFilter, setAdminStatusFilter] = useState('all')
+  const [adminView, setAdminView] = useState<'overview'|'ranking'>('overview')
+  const [rankingJobFilter, setRankingJobFilter] = useState('all')
+  const [rankingMinimum, setRankingMinimum] = useState('0')
 
   async function loadExamByToken(token: string) {
     if (!supabase) {
@@ -238,7 +241,22 @@ function App() {
     const matchesStatus=adminStatusFilter==='all' || (adminStatusFilter==='not_started' ? !person.attempt_id : adminStatusFilter.startsWith('hiring:') ? person.hiring_status===adminStatusFilter.slice(7) : status===adminStatusFilter)
     return matchesQuery && matchesStatus
   })
-  const hiringStatusLabels:Record<string,string>={new:'جديد',under_review:'قيد المراجعة',shortlisted:'مرشح',on_hold:'معلّق',rejected:'مرفوض',hired:'تم التوظيف'}
+  const rankedApplicants = adminApplicants
+    .filter((p:any)=>p.attempt_id && Number(p.total_points)>0 && p.total_score!==null && p.total_score!==undefined)
+    .map((p:any)=>({...p,scorePercent:Math.round((Number(p.total_score)/Number(p.total_points))*10000)/100}))
+    .filter((p:any)=>rankingJobFilter==='all'||p.job_title===rankingJobFilter)
+    .filter((p:any)=>p.scorePercent>=Number(rankingMinimum))
+    .sort((a:any,b:any)=>b.scorePercent-a.scorePercent || Number(b.total_score)-Number(a.total_score))
+  const rankingAverage = rankedApplicants.length ? Math.round(rankedApplicants.reduce((sum:number,p:any)=>sum+p.scorePercent,0)/rankedApplicants.length*100)/100 : 0
+  const rankingJobs = [...new Set(adminApplicants.map((p:any)=>p.job_title).filter(Boolean))] as string[]
+  const exportRanking = () => {
+    const rows=[['الترتيب','اسم المتقدم','الوظيفة','الدرجة','الدرجة الكلية','النسبة المئوية','حالة الاختبار','قرار التوظيف'],
+      ...rankedApplicants.map((p:any,i:number)=>[i+1,p.full_name,p.job_title,p.total_score,p.total_points,p.scorePercent+'%',p.attempt_status,hiringStatusLabels[p.hiring_status]||'جديد'])]
+    const csv='\\uFEFF'+rows.map(row=>row.map((v:any)=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\\r\\n')
+    const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}))
+    const link=document.createElement('a');link.href=url;link.download='alwan-kanary-ranking.csv';link.click();URL.revokeObjectURL(url)
+  }
+\n  const hiringStatusLabels:Record<string,string>={new:'جديد',under_review:'قيد المراجعة',shortlisted:'مرشح',on_hold:'معلّق',rejected:'مرفوض',hired:'تم التوظيف'}
   const adminMetrics = {
     applicants:adminApplicants.length,
     attempts:adminApplicants.reduce((sum:number,p:any)=>sum+(p.attempts?.length||0),0),
@@ -373,6 +391,8 @@ function App() {
           <nav>
             <button className="nav-item active" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}><LayoutDashboard size={19} /> لوحة التحكم</button>
             <button className="nav-item" onClick={() => document.getElementById("applicants-table")?.scrollIntoView({ behavior: "smooth" })}><UserRound size={19} /> المتقدمون</button>
+            <button className={adminView==='ranking'?'nav-item active':'nav-item'} onClick={()=>setAdminView('ranking')}><FileText size={19}/> ترتيب المتقدمين</button>
+            <button className={adminView==='overview'?'nav-item active':'nav-item'} onClick={()=>setAdminView('overview')}><LayoutDashboard size={19}/> نظرة عامة</button>
             <button className="nav-item" onClick={() => document.getElementById("stats-grid")?.scrollIntoView({ behavior: "smooth" })}><FileText size={19} /> ملخص الاختبارات</button>
             <button className="nav-item" onClick={() => document.getElementById("question-bank")?.scrollIntoView({ behavior: "smooth" })}><FileText size={19} /> نماذج الإجابة</button>
           </nav>
@@ -380,6 +400,33 @@ function App() {
         </aside>
         <main className="dashboard-main">
           <header className="dashboard-header"><div><span>مرحباً بك</span><h1>لوحة الموارد البشرية</h1></div><div className="avatar">HR</div></header>
+          {adminView==='ranking' && <section className="ranking-workspace">
+            <div className="ranking-heading"><div><span className="eyebrow">تحليل المفاضلة الوظيفية</span><h2>ترتيب المتقدمين ومعدلاتهم</h2><p>مقارنة جميع المتقدمين الذين لديهم نتيجة اختبار محفوظة، مع ترتيب تنازلي حسب النسبة المئوية.</p></div><button className="secondary-btn" type="button" onClick={exportRanking}>تصدير الترتيب CSV</button></div>
+            <div className="ranking-filters">
+              <label>الوظيفة<select value={rankingJobFilter} onChange={e=>setRankingJobFilter(e.target.value)}><option value="all">كل الوظائف</option>{rankingJobs.map((job:string)=><option key={job} value={job}>{job}</option>)}</select></label>
+              <label>الحد الأدنى للمعدل<select value={rankingMinimum} onChange={e=>setRankingMinimum(e.target.value)}><option value="0">كل المعدلات</option><option value="50">50% فأعلى</option><option value="60">60% فأعلى</option><option value="70">70% فأعلى</option><option value="80">80% فأعلى</option><option value="90">90% فأعلى</option></select></label>
+            </div>
+            <div className="ranking-summary">
+              <article><span>عدد أصحاب النتائج</span><strong>{rankedApplicants.length}</strong></article>
+              <article><span>متوسط المعدلات</span><strong>{rankingAverage}%</strong></article>
+              <article><span>أعلى معدل</span><strong>{rankedApplicants[0]?.scorePercent??0}%</strong></article>
+              <article><span>المتقدم الأول</span><strong className="ranking-first-name">{rankedApplicants[0]?.full_name||'—'}</strong></article>
+            </div>
+            <div className="ranking-table-wrap"><table className="ranking-table">
+              <thead><tr><th>الترتيب</th><th>اسم المتقدم</th><th>الوظيفة</th><th>الدرجة</th><th>المعدل</th><th>حالة الاختبار</th><th>قرار التوظيف</th><th>الملف</th></tr></thead>
+              <tbody>{rankedApplicants.length?rankedApplicants.map((p:any,i:number)=><tr key={p.id}>
+                <td><span className={i===0?'rank-number first':i===1?'rank-number second':'rank-number'}>{i+1}</span></td>
+                <td><b>{p.full_name}</b></td><td>{p.job_title||'—'}</td><td>{p.total_score} / {p.total_points}</td>
+                <td><span className="rank-percent">{p.scorePercent.toFixed(2)}%</span></td>
+                <td>{p.attempt_status==='completed'?'مكتمل':p.attempt_status==='pending_manual_review'?'بانتظار التصحيح':'قيد الاختبار'}</td>
+                <td>{hiringStatusLabels[p.hiring_status]||'جديد'}</td>
+                <td><button className="secondary-btn" type="button" onClick={()=>{setSelectedApplicantId(p.id);setSelectedAttemptId('');setAdminView('overview')}}>فتح الملف</button></td>
+              </tr>):<tr><td colSpan={8} className="ranking-empty">لا توجد نتائج مطابقة. المتقدمون الذين لم يسلموا الاختبار أو لم تسجل لهم درجة لا يدخلون في الترتيب.</td></tr>}</tbody>
+            </table></div>
+            <p className="ranking-disclaimer">ملاحظة: المعدل محسوب من الدرجة المسجلة ÷ الدرجة الكلية × 100. النتائج التي لا تزال بانتظار التصحيح اليدوي تظهر وفق الدرجة المسجلة حالياً، لذلك راجع اكتمال التصحيح قبل اعتماد المفاضلة النهائية.</p>
+          </section>}
+          {adminView==='overview' && <>
+
           {dashboardError && <p className="setup-note" role="alert">{dashboardError}</p>}
           <section className="admin-health-panel">
             <div className="table-title"><div><h2>مؤشرات النقص والقصور</h2><p>مراجعة فورية لما يحتاج متابعة داخل ملفات التوظيف</p></div><span className="admin-live-status">{dashboardLoading?'جارٍ التحديث':'بيانات مباشرة'}</span></div>
@@ -530,6 +577,7 @@ function App() {
               </div>
             </section>
           })()}
+          </> }
         </main>
       </div>
     )
