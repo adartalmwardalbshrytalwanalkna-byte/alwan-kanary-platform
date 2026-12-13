@@ -13,6 +13,7 @@ function App() {
   const [phone, setPhone] = useState('')
   const [email, setEmail] = useState('')
   const [registrationNotice, setRegistrationNotice] = useState('')
+  const [testLink, setTestLink] = useState('')
   const [position, setPosition] = useState('محاسب')
   const [current, setCurrent] = useState(0)
   const [answers, setAnswers] = useState<Record<number, number | string>>({})
@@ -163,15 +164,10 @@ function App() {
       return
     }
     const testUrl = `${window.location.origin}/?token=${data.access_token}`
-    setRegistrationNotice('تم تسجيل بياناتك وإنشاء رابطك الفردي. جارٍ إرسال الرابط إلى بريدك...')
+    setTestLink(testUrl)
+    setRegistrationNotice('تم تسجيل البيانات وإنشاء الرابط الفردي بنجاح.')
     await navigator.clipboard?.writeText(testUrl).catch(() => undefined)
-    const { error: mailError } = await supabase.functions.invoke('send-applicant-email', {
-      body: { to: email.trim(), applicantName: name.trim(), testLink: testUrl },
-    })
-    setRegistrationNotice(mailError
-      ? `تم التسجيل وإنشاء الرابط، لكن تعذر إرسال البريد. احتفظ بهذا الرابط: ${testUrl}`
-      : 'تم التسجيل وإرسال رابط الاختبار إلى بريدك الإلكتروني. يمكنك بدء الاختبار الآن.')
-    setScreen('exam')
+    setScreen('link')
   }
 
   const submitExam = async () => {
@@ -263,6 +259,24 @@ function App() {
     )
   }
 
+  if (screen === 'link') {
+    const whatsappMessage = encodeURIComponent(`مرحباً، هذا رابط الاختبار الوظيفي الخاص بك لدى شركة ألوان الكناري للصناعات الغذائية: ${testLink}`)
+    return (
+      <div className="result-shell" dir="rtl">
+        <div className="result-card">
+          <div className="result-icon"><CheckCircle2 size={38} /></div>
+          <span className="eyebrow">تم إنشاء رابط الاختبار</span>
+          <h1>رابطك الفردي جاهز</h1>
+          <p>تم نسخ الرابط تلقائياً. يمكنك إرساله عبر واتساب أو نسخه ومشاركته مع المتقدم.</p>
+          <label>رابط الاختبار<input readOnly value={testLink} onFocus={(event) => event.currentTarget.select()} /></label>
+          <button className="primary-btn" type="button" onClick={() => navigator.clipboard?.writeText(testLink)}>نسخ الرابط</button>
+          <button className="secondary-btn" type="button" onClick={() => window.open(`https://wa.me/?text=${whatsappMessage}`, '_blank', 'noopener,noreferrer')}>إرسال الرابط عبر واتساب</button>
+          <button className="secondary-btn" type="button" onClick={() => setScreen('exam')}>بدء الاختبار الآن</button>
+        </div>
+      </div>
+    )
+  }
+
   if (screen === 'result') {
     return (
       <div className="app-shell result-shell" dir="rtl">
@@ -341,7 +355,7 @@ function App() {
             <div className="form-heading"><span>تسجيل المتقدم</span><h1>أدخل بياناتك للبدء</h1><p>يرجى التأكد من صحة البيانات قبل بدء الاختبار</p></div>
             <label>الاسم الكامل<input value={name} onChange={(e) => setName(e.target.value)} placeholder="مثال: محمد أحمد علي" required /></label>
             <label>رقم الهوية الوطنية<input value={nationalId} onChange={(e) => setNationalId(e.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="أدخل 10 أرقام" minLength={10} required /></label>
-            <label>البريد الإلكتروني<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" required /></label>
+            <label>البريد الإلكتروني (اختياري)<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" /></label>
             <label>رقم الجوال<div className="phone-input"><span>+966</span><input value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 9))} placeholder="5xxxxxxxx" minLength={9} required /></div></label>
             <label>الوظيفة المتقدم إليها<select value={position} onChange={(e) => setPosition(e.target.value)}><option>محاسب</option><option>محاسب تكاليف</option><option>محاسب مبيعات</option><option>مدقق مالي</option></select></label>
             <div className="exam-info"><div><Clock3 size={20}/><span><b>60 دقيقة</b><small>مدة الاختبار</small></span></div><div><ShieldCheck size={20}/><span><b>100 درجة</b><small>50 سؤالاً</small></span></div></div>
