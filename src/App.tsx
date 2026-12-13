@@ -61,6 +61,8 @@ function App() {
   const [selectedApplicantIds, setSelectedApplicantIds] = useState<string[]>([])
   const [bulkHiringStatus, setBulkHiringStatus] = useState('under_review')
   const [bulkActionBusy, setBulkActionBusy] = useState(false)
+  const [installPrompt, setInstallPrompt] = useState<any>(null)
+  const [appInstalled, setAppInstalled] = useState(false)
 
   async function loadExamByToken(token: string) {
     if (!supabase) {
@@ -80,6 +82,35 @@ function App() {
     const deadline = data.deadline_at ? new Date(data.deadline_at).getTime() : Date.now() + 3600000
     setSecondsLeft(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)))
     setScreen('exam')
+  }
+
+  useEffect(() => {
+    const installed = window.matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone === true
+    setAppInstalled(installed)
+    const onInstallPrompt = (event: Event) => {
+      event.preventDefault()
+      setInstallPrompt(event)
+    }
+    const onInstalled = () => {
+      setAppInstalled(true)
+      setInstallPrompt(null)
+    }
+    window.addEventListener('beforeinstallprompt', onInstallPrompt)
+    window.addEventListener('appinstalled', onInstalled)
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onInstallPrompt)
+      window.removeEventListener('appinstalled', onInstalled)
+    }
+  }, [])
+
+  const installApp = async () => {
+    if (!installPrompt) {
+      setRegistrationNotice('لتثبيت التطبيق: افتح قائمة المتصفح ثم اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».')
+      return
+    }
+    await installPrompt.prompt()
+    await installPrompt.userChoice
+    setInstallPrompt(null)
   }
 
   useEffect(() => {
@@ -433,7 +464,7 @@ function App() {
           <button className="nav-item logout" onClick={async () => { await supabase?.auth.signOut(); setAdminAuthorized(false); setScreen('register') }}><LogOut size={19} /> خروج</button>
         </aside>
         <main className="dashboard-main">
-          <header className="dashboard-header"><div><span>مرحباً بك</span><h1>لوحة الموارد البشرية</h1></div><div className="avatar">HR</div></header>
+          <header className="dashboard-header"><div><span>مرحباً بك</span><h1>لوحة الموارد البشرية</h1></div><div className="dashboard-header-actions">{!appInstalled && <button className="install-app-btn" type="button" onClick={installApp}>＋ تثبيت التطبيق</button>}<div className="avatar">HR</div></div></header>
           <section className="table-card hr-notifications" aria-live="polite">
             <div className="table-title"><div><h2>إشعارات الاختبارات والطلبات الجديدة</h2><p>تتحدث تلقائياً عند تسليم اختبار أو وصول مستند جديد، وتبقى تفاصيل كل متقدم داخل ملفه.</p></div><span className="admin-live-status">تحديث تلقائي كل 15 ثانية</span></div>
             {liveNotice && <div className="admin-health-note">{liveNotice}<button type="button" className="secondary-btn" onClick={()=>setLiveNotice('')}>إخفاء</button></div>}
@@ -750,7 +781,10 @@ function App() {
     <div className="register-shell" dir="rtl">
       <header className="register-header">
         <div className="brand"><div className="brand-mark">أك</div><div><strong>ألوان الكناري</strong><span>للصناعات الغذائية</span></div></div>
-        <button className="hr-link" onClick={() => { window.history.replaceState({}, '', '/?admin=1'); setScreen(adminAuthorized ? 'dashboard' : 'login') }}>دخول الموارد البشرية</button>
+        <div className="register-header-actions">
+          {!appInstalled && <button className="install-app-btn" type="button" onClick={installApp}><span>＋</span> تثبيت التطبيق</button>}
+          <button className="hr-link" onClick={() => { window.history.replaceState({}, '', '/?admin=1'); setScreen(adminAuthorized ? 'dashboard' : 'login') }}>دخول الموارد البشرية</button>
+        </div>
       </header>
       <main className="register-main">
         <section className="register-visual">
