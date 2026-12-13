@@ -334,7 +334,7 @@ function App() {
   }
 
   if (screen === 'exam') {
-    const question = questions[current]
+    const question = testQuestions[current]
     return (
       <div className="exam-shell" dir="rtl">
         <header className="exam-header">
@@ -344,7 +344,7 @@ function App() {
         </header>
         <main className="exam-main">
           <aside className="question-nav">
-            <div className="progress-label"><span>تقدم الاختبار</span><b>{answeredCount} / 50</b></div>
+            <div className="progress-label"><span>تقدم الاختبار</span><b>{answeredCount} / {testQuestions.length}</b></div>
             <div className="progress-track"><div style={{ width: `${progress}%` }} /></div>
             <div className="question-grid">
               {testQuestions.map((item, index) => (
