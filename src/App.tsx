@@ -37,6 +37,9 @@ function App() {
   const [resetPassword, setResetPassword] = useState('')
   const [resetConfirm, setResetConfirm] = useState('')
   const [resetNotice, setResetNotice] = useState('')
+  const [dashboardData, setDashboardData] = useState<any>(null)
+  const [dashboardLoading, setDashboardLoading] = useState(false)
+  const [dashboardError, setDashboardError] = useState('')
 
   async function loadExamByToken(token: string) {
     if (!supabase) {
@@ -162,12 +165,26 @@ function App() {
   }
 
   useEffect(() => {
+    if (screen !== 'dashboard' || !adminAuthorized || !supabase) return
+    let cancelled = false
+    setDashboardLoading(true)
+    setDashboardError('')
+    supabase.rpc('get_admin_dashboard_data').then(({data,error}) => {
+      if (cancelled) return
+      if (error) setDashboardError('تعذر تحميل بيانات لوحة المدير: '+error.message)
+      else setDashboardData(data)
+      setDashboardLoading(false)
+    })
+    return () => { cancelled = true }
+  }, [screen,adminAuthorized])
+
+  useEffect(() => {
     if (screen !== 'exam') return
     const timer = window.setInterval(() => {
       setSecondsLeft((value) => {
         if (value <= 1) {
           window.clearInterval(timer)
-          setScreen('result')
+          void submitExam()
           return 0
         }
         return value - 1
@@ -281,17 +298,26 @@ function App() {
         <main className="dashboard-main">
           <header className="dashboard-header"><div><span>مرحباً بك</span><h1>لوحة الموارد البشرية</h1></div><div className="avatar">HR</div></header>
           <section className="stats-grid">
-            <article><span>إجمالي المتقدمين</span><strong>—</strong><small>بانتظار ربط بيانات قاعدة البيانات</small></article>
-            <article><span>اختبارات مكتملة</span><strong>—</strong><small>بانتظار ربط بيانات قاعدة البيانات</small></article>
-            <article><span>تحتاج تصحيحاً</span><strong>—</strong><small>بانتظار ربط بيانات قاعدة البيانات</small></article>
-            <article><span>مقبولون</span><strong>—</strong><small>بانتظار ربط بيانات قاعدة البيانات</small></article>
+            <article><span>إجمالي المتقدمين</span><strong>{dashboardLoading ? '…' : dashboardData?.total_applicants ?? 0}</strong><small>جميع طلبات التوظيف</small></article>
+            <article><span>اختبارات مسلّمة</span><strong>{dashboardLoading ? '…' : dashboardData?.completed_tests ?? 0}</strong><small>محاولات تم تسليمها</small></article>
+            <article><span>تحتاج تصحيحاً</span><strong>{dashboardLoading ? '…' : dashboardData?.pending_review ?? 0}</strong><small>إجابات مقالية معلقة</small></article>
+            <article><span>حالة الربط</span><strong>{dashboardLoading ? '…' : dashboardError ? '!' : 'متصل'}</strong><small>{dashboardError || 'قاعدة البيانات تعمل'}</small></article>
           </section>
           <section className="table-card">
             <div className="table-title"><div><h2>أحدث المتقدمين</h2><p>متابعة نتائج الاختبارات وحالة التصحيح</p></div><button>عرض الكل</button></div>
             <table>
               <thead><tr><th>المتقدم</th><th>الوظيفة</th><th>الدرجة</th><th>الحالة</th><th>التاريخ</th></tr></thead>
               <tbody>
-                <tr><td colSpan={5} style={{ textAlign: 'center', padding: 28 }}>لم يتم ربط سجلات المتقدمين بعد. لن نعرض بيانات تجريبية على أنها بيانات حقيقية.</td></tr>
+                {dashboardLoading ? <tr><td colSpan={5} style={{textAlign:"center",padding:28}}>جارٍ تحميل المتقدمين…</td></tr> :
+                  dashboardData?.applicants?.length ? dashboardData.applicants.map((applicant: any) => (
+                    <tr key={applicant.id}>
+                      <td><div className="person"><span>{applicant.full_name?.slice(0,1) || "؟"}</span>{applicant.full_name}</div></td>
+                      <td>{applicant.job_title || "—"}</td>
+                      <td>{applicant.total_score ?? "—"} / {applicant.total_points ?? 100}</td>
+                      <td><span className={"status " + (applicant.attempt_status === "completed" ? "success" : "review")}>{applicant.attempt_status === "completed" ? "مكتمل" : applicant.attempt_status === "pending_manual_review" ? "بانتظار التصحيح" : applicant.attempt_status === "in_progress" ? "قيد الاختبار" : "لم يبدأ"}</span></td>
+                      <td>{new Date(applicant.created_at).toLocaleDateString("ar")}</td>
+                    </tr>
+                  )) : <tr><td colSpan={5} style={{textAlign:"center",padding:28}}>{dashboardError || "لا يوجد متقدمون مسجلون حتى الآن."}</td></tr>}
               </tbody>
             </table>
           </section>
@@ -335,6 +361,7 @@ function App() {
 
   if (screen === 'exam') {
     const question = testQuestions[current]
+    if (!question) return <div className="result-shell" dir="rtl"><div className="result-card"><h1>جارٍ تحميل الاختبار</h1><p>يرجى الانتظار أو إعادة فتح رابط الاختبار.</p></div></div>
     return (
       <div className="exam-shell" dir="rtl">
         <header className="exam-header">
