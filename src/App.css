@@ -713,3 +713,32 @@ button:disabled { opacity: .62; cursor: not-allowed; }
 .progress-track div { background:#c9152b; }
 .options button.selected { border-color:#c9152b; background:#fff4f5; color:#a10f25; }
 .options button.selected > span { background:#c9152b; border-color:#c9152b; }
+
+/* Final company identity overrides, including legacy admin shell */
+:root { --green:#c9152b; --green-dark:#941126; --mint:#fff0f1; --gold:#c9a85e; --ink:#281d20; --muted:#807278; --line:#eadfe1; }
+.dashboard-shell .sidebar { background:linear-gradient(180deg,#a91026 0%,#c9152b 58%,#850d20 100%) !important; }
+.dashboard-shell .brand-mark { color:#b70f26 !important; background:linear-gradient(145deg,#fff,#fff0f1) !important; }
+.dashboard-shell .sidebar .brand strong { color:#fff !important; }
+.dashboard-shell .sidebar .brand span { color:#ffe0e4 !important; }
+.dashboard-shell .sidebar .nav-item.active { background:rgba(255,255,255,.18) !important; box-shadow:inset -3px 0 #f0c86b; }
+.dashboard-shell .sidebar .nav-item:hover { background:rgba(255,255,255,.12) !important; }
+.dashboard-shell .dashboard-main { min-width:0; }
+.dashboard-shell .stats-grid article strong,.dashboard-shell .admin-health-grid article b,
+.dashboard-shell .ranking-summary article strong,.dashboard-shell .rank-percent,
+.dashboard-shell .attempt-history-top b,.dashboard-shell .applicant-decision-panel h3 { color:#b70f26; }
+.dashboard-shell .admin-health-panel,.dashboard-shell .ranking-workspace,.dashboard-shell .table-card { border-color:#f0dfe2; }
+.dashboard-shell .admin-live-status { background:#fff0f1; color:#a91026; }
+.dashboard-shell .nav-item { color:#fff; }
+.dashboard-shell .nav-item.active { color:#fff; }
+.dashboard-shell .bulk-applicant-actions input[type="checkbox"], .dashboard-shell .applicants-table input[type="checkbox"] { accent-color:#c9152b; }
+.dashboard-shell .sidebar .nav-item { min-height:44px; }
+.register-form input:focus,.register-form select:focus { border-color:#c9152b; box-shadow:0 0 0 3px rgba(201,21,43,.08); }
+@media(max-width:700px) {
+ .dashboard-shell .sidebar { background:linear-gradient(90deg,#a91026,#c9152b) !important; }
+ .dashboard-shell .sidebar nav { overflow-x:auto; scrollbar-width:none; }
+ .dashboard-shell .sidebar .nav-item { min-width:64px; }
+ .dashboard-shell .dashboard-main { padding-inline:10px; }
+ .dashboard-shell .dashboard-header { gap:8px; }
+ .dashboard-shell .dashboard-header-actions { gap:6px; }
+ .dashboard-shell .hr-notification-list article { min-width:0; }
+}
