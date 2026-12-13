@@ -300,3 +300,9 @@ button:disabled { opacity: .62; cursor: not-allowed; }
  .admin-toolbar select { min-width:0; max-width:none; }
  .admin-toolbar button { width:100%; }
 }
+
+.applicant-decision-panel { margin:14px 0; padding:14px 16px; border:1px solid var(--line); border-radius:10px; background:#f8fbf9; }
+.applicant-decision-panel h3 { margin:0 0 10px; color:var(--green-dark); font-size:14px; }
+.applicant-decision-panel .admin-toolbar { align-items:stretch; }
+.applicant-decision-panel .admin-toolbar input { flex:1; max-width:none; }
+.hiring-status { display:inline-block; padding:5px 9px; border-radius:18px; background:#eef4f1; color:var(--green-dark); font-size:11px; white-space:nowrap; }
