@@ -27,8 +27,9 @@ function App() {
       setAdminAuthorized(data.session?.user.app_metadata?.role === 'admin')
     })
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      setAdminAuthorized(session?.user.app_metadata?.role === 'admin')
-      if (!session) setScreen('login')
+      const isAdmin = session?.user.app_metadata?.role === 'admin'
+      setAdminAuthorized(isAdmin)
+      if (!session) setScreen((current) => current === 'dashboard' ? 'login' : current)
     })
     return () => listener.subscription.unsubscribe()
   }, [])
