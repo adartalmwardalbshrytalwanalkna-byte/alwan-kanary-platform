@@ -354,7 +354,7 @@ function App() {
                       <td>{applicant.total_score ?? "—"} / {applicant.total_points ?? 100}</td>
                       <td><span className={"status " + (applicant.attempt_status === "completed" ? "success" : "review")}>{applicant.attempt_status === "completed" ? "مكتمل" : applicant.attempt_status === "pending_manual_review" ? "بانتظار التصحيح" : applicant.attempt_status === "in_progress" ? "قيد الاختبار" : "لم يبدأ"}</span></td>
                       <td>{new Date(applicant.created_at).toLocaleDateString("ar")}</td>
-                      <td><button type="button" className="secondary-btn" onClick={()=>setSelectedApplicantId(applicant.id)}>فتح الملف الكامل</button></td>
+                      <td><button type="button" className="secondary-btn" onClick={()=>{setSelectedApplicantId(applicant.id);setSelectedAttemptId('');window.setTimeout(()=>document.getElementById('selected-applicant-file')?.scrollIntoView({behavior:'smooth',block:'start'}),120)}}>فتح الملف الكامل</button></td>
                     </tr>
                   )) : <tr><td colSpan={6} style={{textAlign:"center",padding:28}}>{dashboardError || "لا يوجد متقدمون مسجلون حتى الآن."}</td></tr>}
               </tbody>
