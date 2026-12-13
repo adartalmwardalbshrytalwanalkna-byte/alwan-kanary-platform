@@ -431,7 +431,7 @@ function App() {
             <table>
               <thead><tr><th>المتقدم</th><th>الوظيفة</th><th>الدرجة</th><th>حالة الاختبار</th><th>قرار التوظيف</th><th>التاريخ</th><th>الملف</th></tr></thead>
               <tbody>
-                {dashboardLoading ? <tr><td colSpan={6} style={{textAlign:"center",padding:28}}>جارٍ تحميل المتقدمين…</td></tr> :
+                {dashboardLoading ? <tr><td colSpan={7} style={{textAlign:"center",padding:28}}>جارٍ تحميل المتقدمين…</td></tr> :
                   filteredAdminApplicants.length ? filteredAdminApplicants.map((applicant: any) => (
                     <tr key={applicant.id}>
                       <td><div className="person"><span>{applicant.full_name?.slice(0,1) || "؟"}</span>{applicant.full_name}</div></td>
@@ -442,7 +442,7 @@ function App() {
                       <td>{new Date(applicant.created_at).toLocaleDateString("ar")}</td>
                       <td><button type="button" className="secondary-btn" onClick={()=>{setSelectedApplicantId(applicant.id);setSelectedAttemptId('')}}>فتح الملف الكامل ومراجعة الاختبار</button></td>
                     </tr>
-                  )) : <tr><td colSpan={6} style={{textAlign:"center",padding:28}}>{dashboardError || (adminApplicants.length ? "لا توجد نتائج تطابق البحث والتصفية." : "لا يوجد متقدمون مسجلون حتى الآن.")}</td></tr>}
+                  )) : <tr><td colSpan={7} style={{textAlign:"center",padding:28}}>{dashboardError || (adminApplicants.length ? "لا توجد نتائج تطابق البحث والتصفية." : "لا يوجد متقدمون مسجلون حتى الآن.")}</td></tr>}
               </tbody>
             </table>
           </section>
