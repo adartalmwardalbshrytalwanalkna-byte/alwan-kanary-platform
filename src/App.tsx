@@ -97,9 +97,13 @@ function App() {
     setTestToken(token)
     setAttemptId(data.attempt_id)
     setTestQuestions(data.questions as ExamQuestion[])
-    setCurrent(0)
+    const savedKey = `alwan-exam-progress:${token}`
+    let saved: { attemptId?: string; current?: number; answers?: Record<string, string> } | null = null
+    try { saved = JSON.parse(localStorage.getItem(savedKey) || 'null') } catch { saved = null }
+    const canResume = saved?.attemptId === data.attempt_id
+    setCurrent(canResume ? Math.min(Number(saved?.current || 0), Math.max(0, data.questions.length - 1)) : 0)
     setQuestionSecondsLeft(60)
-    setAnswers({})
+    setAnswers(canResume && saved?.answers ? saved.answers : {})
     const deadline = data.deadline_at ? new Date(data.deadline_at).getTime() : Date.now() + 3600000
     setSecondsLeft(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)))
     setScreen('exam')
@@ -329,6 +333,21 @@ function App() {
     return () => window.clearInterval(questionTimer)
   }, [screen, current, testQuestions.length])
 
+  useEffect(() => {
+    if (screen !== 'exam' || !testToken || !attemptId) return
+    try { localStorage.setItem(`alwan-exam-progress:${testToken}`, JSON.stringify({ attemptId, current, answers })) } catch { /* تظل الإجابات الحالية محفوظة في الذاكرة */ }
+  }, [screen, testToken, attemptId, current, answers])
+
+  useEffect(() => {
+    let wasHidden = document.visibilityState === 'hidden'
+    const refreshOnReturn = () => {
+      if (document.visibilityState === 'hidden') { wasHidden = true; return }
+      if (wasHidden) { wasHidden = false; window.location.reload() }
+    }
+    document.addEventListener('visibilitychange', refreshOnReturn)
+    return () => document.removeEventListener('visibilitychange', refreshOnReturn)
+  }, [])
+
   const objectiveScore = finalObjectiveScore
   const answeredCount = Object.keys(answers).length
   const progress = testQuestions.length ? (answeredCount / testQuestions.length) * 100 : 0
@@ -479,6 +498,7 @@ function App() {
     }
     setFinalObjectiveScore(Number(data?.objective_score || 0))
     setFinalObjectiveTotal(Number(data?.total_points || testQuestions.reduce((sum, question) => sum + Number(question.points || 0), 0) || 100))
+    try { localStorage.removeItem(`alwan-exam-progress:${testToken}`) } catch { /* لا يؤثر على تسليم الاختبار */ }
     setScreen('result')
   }
 
