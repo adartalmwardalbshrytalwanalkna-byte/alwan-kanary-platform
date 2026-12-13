@@ -55,12 +55,17 @@ function App() {
   const [questionBankError, setQuestionBankError] = useState('')
   const [adminSearch, setAdminSearch] = useState('')
   const [adminStatusFilter, setAdminStatusFilter] = useState('all')
-  const [adminView, setAdminView] = useState<'overview'|'ranking'|'employees'>('overview')
+  const [adminView, setAdminView] = useState<'overview'|'ranking'|'employees'|'operations'>('overview')
   const [employeeRows, setEmployeeRows] = useState<any[]>([])
   const [employeeLoading, setEmployeeLoading] = useState(false)
   const [employeeError, setEmployeeError] = useState('')
   const [employeeForm, setEmployeeForm] = useState({employee_no:'',full_name:'',phone:'',job_title:'',department_name:'',hire_date:''})
   const [employeeSearch, setEmployeeSearch] = useState('')
+  const [attendanceRows,setAttendanceRows]=useState<any[]>([])
+  const [leaveRows,setLeaveRows]=useState<any[]>([])
+  const [operationsLoading,setOperationsLoading]=useState(false)
+  const [operationsError,setOperationsError]=useState('')
+  const [attendanceForm,setAttendanceForm]=useState({employee_id:'',status:'present',notes:''})
   const [rankingJobFilter, setRankingJobFilter] = useState('all')
   const [rankingMinimum, setRankingMinimum] = useState('0')
   const [selectedApplicantIds, setSelectedApplicantIds] = useState<string[]>([])
@@ -310,6 +315,34 @@ function App() {
     const matchesStatus=adminStatusFilter==='all' || (adminStatusFilter==='not_started' ? !person.attempt_id : adminStatusFilter.startsWith('hiring:') ? person.hiring_status===adminStatusFilter.slice(7) : status===adminStatusFilter)
     return matchesQuery && matchesStatus
   })
+  useEffect(() => {
+    if (screen !== 'dashboard' || !adminAuthorized || (adminView !== 'employees' && adminView !== 'operations') || !supabase) return
+    let cancelled=false
+    setEmployeeLoading(true)
+    supabase.from('hr_employees').select('id,employee_no,full_name,phone,job_title,employment_status,hire_date,hr_departments(name)').order('created_at',{ascending:false}).limit(500).then(({data,error})=>{
+      if(cancelled)return
+      if(error)setEmployeeError(error.message);else{setEmployeeRows(data||[]);setEmployeeError('')}
+      setEmployeeLoading(false)
+    })
+    return()=>{cancelled=true}
+  },[screen,adminAuthorized,adminView])
+
+  useEffect(() => {
+    if (screen !== 'dashboard' || !adminAuthorized || adminView !== 'operations' || !supabase) return
+    let cancelled=false
+    setOperationsLoading(true)
+    Promise.all([
+      supabase.from('hr_attendance').select('id,attendance_date,check_in,check_out,status,notes,hr_employees(employee_no,full_name)').order('attendance_date',{ascending:false}).limit(300),
+      supabase.from('hr_leave_requests').select('id,leave_type,start_date,end_date,reason,status,hr_employees(employee_no,full_name)').order('created_at',{ascending:false}).limit(300)
+    ]).then(([a,l])=>{
+      if(cancelled)return
+      if(a.error||l.error)setOperationsError(a.error?.message||l.error?.message||'تعذر تحميل البيانات')
+      else{setAttendanceRows(a.data||[]);setLeaveRows(l.data||[]);setOperationsError('')}
+      setOperationsLoading(false)
+    })
+    return()=>{cancelled=true}
+  },[screen,adminAuthorized,adminView])
+
   const rankedApplicants = adminApplicants
     .filter((p:any)=>p.attempt_status==='completed' && Number(p.total_points)>0 && p.total_score!==null && p.total_score!==undefined)
     .map((p:any)=>({...p,scorePercent:Math.round((Number(p.total_score)/Number(p.total_points))*10000)/100}))
@@ -463,6 +496,7 @@ function App() {
             <button className="nav-item" onClick={() => {setAdminView('overview');window.setTimeout(()=>document.getElementById("applicants-table")?.scrollIntoView({behavior:"smooth"}),50)}}><UserRound size={19}/> ملفات المتقدمين</button>
             <button className={adminView==='ranking'?'nav-item active':'nav-item'} onClick={()=>setAdminView('ranking')}><FileText size={19}/> ترتيب المتقدمين</button>
             <button className={adminView==='employees'?'nav-item active':'nav-item'} onClick={()=>setAdminView('employees')}><UserRound size={19}/> إدارة الموظفين</button>
+            <button className={adminView==='operations'?'nav-item active':'nav-item'} onClick={()=>setAdminView('operations')}><Clock3 size={19}/> الحضور والإجازات</button>
             <button className="nav-item" onClick={() => {setAdminView('overview');window.setTimeout(()=>document.getElementById("stats-grid")?.scrollIntoView({behavior:"smooth"}),50)}}><FileText size={19}/> الاختبارات والإحصائيات</button>
             <button className="nav-item" onClick={() => {setAdminView('overview');window.setTimeout(()=>document.getElementById("question-bank")?.scrollIntoView({behavior:"smooth"}),50)}}><FileText size={19}/> بنك الأسئلة والإجابات</button>
           </nav>
@@ -490,6 +524,32 @@ function App() {
                 })}</div>
               : <p className="empty-answer">لا توجد اختبارات مسلّمة حتى الآن. ستظهر هنا فور تسليم المتقدم للاختبار.</p>}
           </section>
+          {adminView==='operations' && <section className="ranking-workspace employee-workspace">
+            <div className="ranking-heading"><div><span className="eyebrow">إدارة الدوام</span><h2>الحضور والانصراف والإجازات</h2><p>تسجيل حالة الدوام ومراجعة طلبات الإجازة.</p></div><span className="admin-live-status">{leaveRows.filter((l:any)=>l.status==='pending').length} طلبات معلقة</span></div>
+            <div className="employee-form-grid">
+              <label>الموظف<select value={attendanceForm.employee_id} onChange={e=>setAttendanceForm({...attendanceForm,employee_id:e.target.value})}><option value="">اختر الموظف</option>{employeeRows.map((e:any)=><option key={e.id} value={e.id}>{e.employee_no} — {e.full_name}</option>)}</select></label>
+              <label>حالة الدوام<select value={attendanceForm.status} onChange={e=>setAttendanceForm({...attendanceForm,status:e.target.value})}><option value="present">حاضر</option><option value="late">متأخر</option><option value="absent">غائب</option><option value="permission">استئذان</option><option value="remote">عمل عن بُعد</option></select></label>
+              <label>ملاحظات<input value={attendanceForm.notes} onChange={e=>setAttendanceForm({...attendanceForm,notes:e.target.value})}/></label>
+              <button type="button" className="primary-btn" disabled={operationsLoading} onClick={async()=>{
+                if(!supabase||!attendanceForm.employee_id){setOperationsError('اختر الموظف أولاً.');return;}
+                setOperationsLoading(true);const localDate=new Intl.DateTimeFormat('en-CA').format(new Date());
+                const {error}=await supabase.from('hr_attendance').upsert({employee_id:attendanceForm.employee_id,attendance_date:localDate,status:attendanceForm.status,check_in:attendanceForm.status==='present'||attendanceForm.status==='late'?new Date().toISOString():null,notes:attendanceForm.notes.trim()||null},{onConflict:'employee_id,attendance_date'});
+                if(error)setOperationsError(error.message);else{setOperationsError('تم حفظ حالة الدوام لهذا اليوم.');const {data}=await supabase.from('hr_attendance').select('id,attendance_date,check_in,check_out,status,notes,hr_employees(employee_no,full_name)').order('attendance_date',{ascending:false}).limit(300);setAttendanceRows(data||[]);}
+                setOperationsLoading(false);
+              }}>{operationsLoading?'جارٍ الحفظ...':'حفظ الدوام اليومي'}</button>
+            </div>
+            {operationsError&&<p className="setup-note" role="status">{operationsError}</p>}
+            <div className="table-title"><div><h2>سجل الحضور</h2><p>أحدث السجلات</p></div></div>
+            <div className="ranking-table-wrap"><table className="ranking-table"><thead><tr><th>التاريخ</th><th>رقم الموظف</th><th>الموظف</th><th>الحالة</th><th>وقت الدخول</th><th>ملاحظات</th></tr></thead><tbody>
+              {attendanceRows.map((r:any)=><tr key={r.id}><td>{r.attendance_date}</td><td>{r.hr_employees?.employee_no||'—'}</td><td>{r.hr_employees?.full_name||'—'}</td><td>{({present:'حاضر',late:'متأخر',absent:'غائب',permission:'استئذان',remote:'عن بُعد'} as any)[r.status]||r.status}</td><td>{r.check_in?new Date(r.check_in).toLocaleTimeString('ar',{hour:'2-digit',minute:'2-digit'}):'—'}</td><td>{r.notes||'—'}</td></tr>)}
+              {!attendanceRows.length&&<tr><td colSpan={6} className="ranking-empty">{operationsLoading?'جارٍ التحميل...':'لا توجد سجلات حضور.'}</td></tr>}
+            </tbody></table></div>
+            <div className="table-title"><div><h2>طلبات الإجازات</h2><p>اعتماد الطلبات أو رفضها</p></div></div>
+            <div className="ranking-table-wrap"><table className="ranking-table"><thead><tr><th>الموظف</th><th>النوع</th><th>من</th><th>إلى</th><th>السبب</th><th>الحالة</th><th>قرار</th></tr></thead><tbody>
+              {leaveRows.map((l:any)=><tr key={l.id}><td>{l.hr_employees?.full_name||'—'}</td><td>{l.leave_type}</td><td>{l.start_date}</td><td>{l.end_date}</td><td>{l.reason||'—'}</td><td>{({pending:'قيد المراجعة',approved:'معتمدة',rejected:'مرفوضة',cancelled:'ملغاة'} as any)[l.status]||l.status}</td><td>{l.status==='pending'?<div className="row-actions"><button className="secondary-btn" type="button" onClick={async()=>{const {error}=await supabase!.from('hr_leave_requests').update({status:'approved',decided_at:new Date().toISOString()}).eq('id',l.id);if(error)setOperationsError(error.message);else setLeaveRows(rows=>rows.map(x=>x.id===l.id?{...x,status:'approved'}:x))}}>اعتماد</button><button className="secondary-btn" type="button" onClick={async()=>{const {error}=await supabase!.from('hr_leave_requests').update({status:'rejected',decided_at:new Date().toISOString()}).eq('id',l.id);if(error)setOperationsError(error.message);else setLeaveRows(rows=>rows.map(x=>x.id===l.id?{...x,status:'rejected'}:x))}}>رفض</button></div>:'—'}</td></tr>)}
+              {!leaveRows.length&&<tr><td colSpan={7} className="ranking-empty">لا توجد طلبات إجازة.</td></tr>}
+            </tbody></table></div>
+          </section>}
           {adminView==='employees' && <section className="ranking-workspace employee-workspace">
             <div className="ranking-heading"><div><span className="eyebrow">شؤون الموظفين</span><h2>سجل الموظفين</h2><p>إضافة الموظفين والبحث في السجل الوظيفي.</p></div><span className="admin-live-status">{employeeRows.length} موظف</span></div>
             <div className="employee-form-grid">
