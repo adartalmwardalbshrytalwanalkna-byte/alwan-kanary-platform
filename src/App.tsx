@@ -327,8 +327,6 @@ function App() {
     return () => window.clearInterval(questionTimer)
   }, [screen, current, testQuestions.length])
 
-  submitExamRef.current = submitExam
-
   const objectiveScore = finalObjectiveScore
   const answeredCount = Object.keys(answers).length
   const progress = testQuestions.length ? (answeredCount / testQuestions.length) * 100 : 0
@@ -485,6 +483,7 @@ function App() {
     setScreen('result')
   }
 
+  submitExamRef.current = submitExam
 
   if (screen === 'reset') {
     return (
