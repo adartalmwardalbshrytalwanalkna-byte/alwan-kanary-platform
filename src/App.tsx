@@ -4,7 +4,7 @@ import { questions } from './data/questions'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 import './App.css'
 
-type Screen = 'register' | 'exam' | 'result' | 'login' | 'dashboard'
+type Screen = 'register' | 'exam' | 'result' | 'login' | 'reset' | 'dashboard'
 
 function App() {
   const [screen, setScreen] = useState<Screen>('register')
@@ -20,19 +20,69 @@ function App() {
   const [adminAuthorized, setAdminAuthorized] = useState(false)
   const [adminError, setAdminError] = useState('')
   const [adminLoading, setAdminLoading] = useState(false)
+  const [resetPassword, setResetPassword] = useState('')
+  const [resetConfirm, setResetConfirm] = useState('')
+  const [resetNotice, setResetNotice] = useState('')
 
   useEffect(() => {
     if (!supabase) return
     supabase.auth.getSession().then(({ data }) => {
       setAdminAuthorized(data.session?.user.app_metadata?.role === 'admin')
     })
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY') setScreen('reset')
       const isAdmin = session?.user.app_metadata?.role === 'admin'
       setAdminAuthorized(isAdmin)
       if (!session) setScreen((current) => current === 'dashboard' ? 'login' : current)
     })
     return () => listener.subscription.unsubscribe()
   }, [])
+
+
+  const requestPasswordReset = async () => {
+    if (!supabase) {
+      setAdminError('الاتصال بقاعدة البيانات غير مكتمل. يرجى مراجعة إعدادات Supabase.')
+      return
+    }
+    if (!adminEmail.trim()) {
+      setAdminError('أدخل البريد الإلكتروني أولاً ثم اضغط نسيت كلمة المرور؟')
+      return
+    }
+    setAdminLoading(true)
+    setAdminError('')
+    setResetNotice('')
+    const { error } = await supabase.auth.resetPasswordForEmail(adminEmail.trim(), {
+      redirectTo: window.location.origin,
+    })
+    setAdminLoading(false)
+    if (error) setAdminError('تعذر إرسال رابط الاستعادة. تحقق من إعدادات البريد في Supabase ثم حاول مجدداً.')
+    else setResetNotice('إذا كان البريد مسجلاً، فسيصلك رابط إعادة تعيين كلمة المرور. تحقق من الوارد والرسائل غير المرغوب فيها.')
+  }
+
+  const saveNewPassword = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (!supabase) return
+    if (resetPassword.length < 8) {
+      setAdminError('يجب أن تتكون كلمة المرور من 8 أحرف على الأقل.')
+      return
+    }
+    if (resetPassword !== resetConfirm) {
+      setAdminError('كلمتا المرور غير متطابقتين.')
+      return
+    }
+    setAdminLoading(true)
+    setAdminError('')
+    const { error } = await supabase.auth.updateUser({ password: resetPassword })
+    setAdminLoading(false)
+    if (error) setAdminError('تعذر تحديث كلمة المرور. افتح رابط الاستعادة الأحدث من بريدك وحاول مجدداً.')
+    else {
+      setResetNotice('تم تحديث كلمة المرور بنجاح. يمكنك الآن تسجيل الدخول.')
+      setAdminPassword('')
+      setResetPassword('')
+      setResetConfirm('')
+      setScreen('login')
+    }
+  }
 
   const signInAdmin = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -103,6 +153,25 @@ function App() {
     setScreen('result')
   }
 
+
+  if (screen === 'reset') {
+    return (
+      <div className="result-shell" dir="rtl">
+        <form className="result-card" onSubmit={saveNewPassword}>
+          <div className="result-icon"><ShieldCheck size={38} /></div>
+          <span className="eyebrow">استعادة الحساب</span>
+          <h1>تعيين كلمة مرور جديدة</h1>
+          <p>أدخل كلمة مرور جديدة لحساب مدير منصة ألوان الكناري.</p>
+          <label>كلمة المرور الجديدة<input type="password" autoComplete="new-password" value={resetPassword} onChange={(e) => setResetPassword(e.target.value)} minLength={8} required /></label>
+          <label>تأكيد كلمة المرور<input type="password" autoComplete="new-password" value={resetConfirm} onChange={(e) => setResetConfirm(e.target.value)} minLength={8} required /></label>
+          {adminError && <p role="alert" className="setup-note">{adminError}</p>}
+          {resetNotice && <p role="status" className="setup-note">{resetNotice}</p>}
+          <button className="primary-btn" type="submit" disabled={adminLoading}>{adminLoading ? 'جارٍ الحفظ...' : 'حفظ كلمة المرور الجديدة'}</button>
+        </form>
+      </div>
+    )
+  }
+
   if (screen === 'login') {
     return (
       <div className="result-shell" dir="rtl">
@@ -113,6 +182,8 @@ function App() {
           <p>الدخول مخصص لحسابات الإدارة المعتمدة فقط.</p>
           <label>البريد الإلكتروني<input type="email" autoComplete="username" value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} required /></label>
           <label>كلمة المرور<input type="password" autoComplete="current-password" value={adminPassword} onChange={(e) => setAdminPassword(e.target.value)} required /></label>
+          <button className="forgot-password" type="button" onClick={requestPasswordReset} disabled={adminLoading}>نسيت كلمة المرور؟</button>
+          {resetNotice && <p role="status" className="setup-note">{resetNotice}</p>}
           {adminError && <p role="alert" className="setup-note">{adminError}</p>}
           <button className="primary-btn" type="submit" disabled={adminLoading}>{adminLoading ? 'جارٍ التحقق...' : 'تسجيل الدخول'}</button>
           <button className="secondary-btn" type="button" onClick={() => { setScreen('register'); setAdminError('') }}>العودة لصفحة المتقدمين</button>
