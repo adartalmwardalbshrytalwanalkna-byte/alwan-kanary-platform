@@ -11,6 +11,8 @@ function App() {
   const [name, setName] = useState('')
   const [nationalId, setNationalId] = useState('')
   const [phone, setPhone] = useState('')
+  const [email, setEmail] = useState('')
+  const [registrationNotice, setRegistrationNotice] = useState('')
   const [position, setPosition] = useState('محاسب')
   const [current, setCurrent] = useState(0)
   const [answers, setAnswers] = useState<Record<number, number | string>>({})
@@ -131,9 +133,25 @@ function App() {
   const startExam = async (event: React.FormEvent) => {
     event.preventDefault()
     if (!name.trim() || nationalId.length < 10 || phone.length < 9) return
-    if (isSupabaseConfigured && supabase) {
-      await supabase.from('applicants').insert({ full_name: name, national_id: nationalId, phone, position })
+    if (!supabase) {
+      setRegistrationNotice('تعذر الاتصال بقاعدة البيانات. يرجى المحاولة لاحقاً.')
+      return
     }
+    setRegistrationNotice('جارٍ تسجيل بياناتك وإنشاء رابط الاختبار...')
+    const { data, error } = await supabase.rpc('register_applicant_and_create_test_link', {
+      p_full_name: name.trim(),
+      p_national_id: nationalId,
+      p_phone: phone,
+      p_email: email.trim(),
+      p_job_title: position,
+    })
+    if (error || !data?.access_token) {
+      setRegistrationNotice('تعذر إكمال التسجيل. تحقق من البريد الإلكتروني وحاول مجدداً.')
+      return
+    }
+    const testUrl = `${window.location.origin}/?token=${data.access_token}`
+    setRegistrationNotice(`تم تسجيلك. احتفظ برابط الاختبار: ${testUrl}`)
+    await navigator.clipboard?.writeText(testUrl).catch(() => undefined)
     setScreen('exam')
   }
 
@@ -304,9 +322,11 @@ function App() {
             <div className="form-heading"><span>تسجيل المتقدم</span><h1>أدخل بياناتك للبدء</h1><p>يرجى التأكد من صحة البيانات قبل بدء الاختبار</p></div>
             <label>الاسم الكامل<input value={name} onChange={(e) => setName(e.target.value)} placeholder="مثال: محمد أحمد علي" required /></label>
             <label>رقم الهوية الوطنية<input value={nationalId} onChange={(e) => setNationalId(e.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="أدخل 10 أرقام" minLength={10} required /></label>
+            <label>البريد الإلكتروني<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" required /></label>
             <label>رقم الجوال<div className="phone-input"><span>+966</span><input value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 9))} placeholder="5xxxxxxxx" minLength={9} required /></div></label>
             <label>الوظيفة المتقدم إليها<select value={position} onChange={(e) => setPosition(e.target.value)}><option>محاسب</option><option>محاسب تكاليف</option><option>محاسب مبيعات</option><option>مدقق مالي</option></select></label>
             <div className="exam-info"><div><Clock3 size={20}/><span><b>60 دقيقة</b><small>مدة الاختبار</small></span></div><div><ShieldCheck size={20}/><span><b>100 درجة</b><small>50 سؤالاً</small></span></div></div>
+            {registrationNotice && <p className="setup-note" role="status">{registrationNotice}</p>}
             {!isSupabaseConfigured && <p className="setup-note">الوضع التجريبي نشط: أضف متغيرات Supabase لربط التسجيلات بقاعدة البيانات.</p>}
             <button className="primary-btn start-btn" type="submit">بدء الاختبار <ArrowLeft size={19} /></button>
           </form>
