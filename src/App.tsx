@@ -37,6 +37,7 @@ function App() {
   const [examError, setExamError] = useState('')
   const [secondsLeft, setSecondsLeft] = useState(3600)
   const [questionSecondsLeft, setQuestionSecondsLeft] = useState(60)
+  const submitExamRef = useRef<() => Promise<void>>(async () => {})
   const [adminEmail, setAdminEmail] = useState('adartalmwardalbshrytalwanalkna@gmail.com')
   const [adminPassword, setAdminPassword] = useState('')
   const [adminAuthorized, setAdminAuthorized] = useState(false)
@@ -316,7 +317,7 @@ function App() {
       setQuestionSecondsLeft((remaining) => {
         if (remaining <= 1) {
           window.clearInterval(questionTimer)
-          if (current >= testQuestions.length - 1) void submitExam()
+          if (current >= testQuestions.length - 1) void submitExamRef.current()
           else setCurrent((index) => index + 1)
           return 0
         }
@@ -325,6 +326,8 @@ function App() {
     }, 1000)
     return () => window.clearInterval(questionTimer)
   }, [screen, current, testQuestions.length])
+
+  submitExamRef.current = submitExam
 
   const objectiveScore = finalObjectiveScore
   const answeredCount = Object.keys(answers).length
@@ -907,11 +910,11 @@ function App() {
           <aside className="question-nav">
             <div className="progress-label"><span>تقدم الاختبار</span><b>{answeredCount} / {testQuestions.length}</b></div>
             <div className="progress-track"><div style={{ width: `${progress}%` }} /></div>
-            <div className="question-grid">
+            <div className="question-grid" aria-label="ترقيم الأسئلة — لا يمكن الرجوع للسؤال السابق">
               {testQuestions.map((item, index) => (
-                <button key={item.id} className={`${index === current ? 'current' : ''} ${answers[item.id] !== undefined ? 'answered' : ''}`} onClick={() => setCurrent(index)}>{index + 1}</button>
+                <span key={item.id} className={`${index === current ? 'current' : ''} ${answers[item.id] !== undefined ? 'answered' : ''}`}>{index + 1}</span>
               ))}
-            </div>
+            </div>      </div>
           </aside>
           <section className="question-card">
             <div className="question-meta"><span>السؤال {current + 1} من {testQuestions.length}</span><span>الوقت المتبقي للسؤال: {String(Math.floor(questionSecondsLeft / 60)).padStart(2, '0')}:{String(questionSecondsLeft % 60).padStart(2, '0')}</span><span className={question.type === 'essay' ? 'essay-tag' : ''}>{question.type === 'essay' ? 'مقالي • تصحيح يدوي' : 'موضوعي'}</span></div>
@@ -929,7 +932,6 @@ function App() {
             )}
             {examError && <p role="alert" className="setup-note">{examError}</p>}
             <footer className="question-footer">
-              <button className="secondary-btn" disabled={current === 0} onClick={() => setCurrent(current - 1)}>السابق</button>
               {current < testQuestions.length - 1 ? (
                 <button className="primary-btn" onClick={() => setCurrent(current + 1)}>السؤال التالي <ArrowLeft size={18} /></button>
               ) : (
