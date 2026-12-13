@@ -306,22 +306,22 @@ function App() {
         <aside className="sidebar">
           <div className="brand"><div className="brand-mark">أك</div><div><strong>ألوان الكناري</strong><span>بوابة التوظيف</span></div></div>
           <nav>
-            <button className="nav-item active"><LayoutDashboard size={19} /> لوحة التحكم</button>
-            <button className="nav-item"><UserRound size={19} /> المتقدمون</button>
-            <button className="nav-item"><FileText size={19} /> الاختبارات</button>
+            <button className="nav-item active" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}><LayoutDashboard size={19} /> لوحة التحكم</button>
+            <button className="nav-item" onClick={() => document.getElementById("applicants-table")?.scrollIntoView({ behavior: "smooth" })}><UserRound size={19} /> المتقدمون</button>
+            <button className="nav-item" onClick={() => document.getElementById("stats-grid")?.scrollIntoView({ behavior: "smooth" })}><FileText size={19} /> ملخص الاختبارات</button>
           </nav>
           <button className="nav-item logout" onClick={async () => { await supabase?.auth.signOut(); setAdminAuthorized(false); setScreen('register') }}><LogOut size={19} /> خروج</button>
         </aside>
         <main className="dashboard-main">
           <header className="dashboard-header"><div><span>مرحباً بك</span><h1>لوحة الموارد البشرية</h1></div><div className="avatar">HR</div></header>
-          <section className="stats-grid">
+          <section className="stats-grid" id="stats-grid">
             <article><span>إجمالي المتقدمين</span><strong>{dashboardLoading ? '…' : dashboardData?.total_applicants ?? 0}</strong><small>جميع طلبات التوظيف</small></article>
             <article><span>اختبارات مسلّمة</span><strong>{dashboardLoading ? '…' : dashboardData?.completed_tests ?? 0}</strong><small>محاولات تم تسليمها</small></article>
             <article><span>تحتاج تصحيحاً</span><strong>{dashboardLoading ? '…' : dashboardData?.pending_review ?? 0}</strong><small>إجابات مقالية معلقة</small></article>
             <article><span>حالة الربط</span><strong>{dashboardLoading ? '…' : dashboardError ? '!' : 'متصل'}</strong><small>{dashboardError || 'قاعدة البيانات تعمل'}</small></article>
           </section>
-          <section className="table-card">
-            <div className="table-title"><div><h2>أحدث المتقدمين</h2><p>متابعة نتائج الاختبارات وحالة التصحيح</p></div><button>عرض الكل</button></div>
+          <section className="table-card" id="applicants-table">
+            <div className="table-title"><div><h2>أحدث المتقدمين</h2><p>متابعة نتائج الاختبارات وحالة التصحيح</p></div><button type="button" disabled={dashboardLoading} onClick={async () => { if (!supabase) return; setDashboardLoading(true); const { data, error } = await supabase.rpc("get_admin_dashboard_data"); if (error) setDashboardError("تعذر تحديث البيانات: " + error.message); else { setDashboardData(data); setDashboardError(""); } setDashboardLoading(false); }}>{dashboardLoading ? "جارٍ التحديث..." : "تحديث البيانات"}</button></div>
             <table>
               <thead><tr><th>المتقدم</th><th>الوظيفة</th><th>الدرجة</th><th>الحالة</th><th>التاريخ</th></tr></thead>
               <tbody>
