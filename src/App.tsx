@@ -100,25 +100,34 @@ function App() {
     }
   }
 
-  const signInAdmin = async (event: React.FormEvent) => {
-    event.preventDefault()
+  const signInAdmin = async () => {
+    if (adminLoading) return
     if (!supabase) {
       setAdminError('الاتصال بقاعدة البيانات غير مكتمل. يرجى مراجعة إعدادات Supabase.')
       return
     }
     setAdminLoading(true)
-    setAdminError('')
-    const { data, error } = await supabase.auth.signInWithPassword({ email: adminEmail.trim(), password: adminPassword })
-    if (error || data.user?.app_metadata?.role !== 'admin') {
-      if (data.session) await supabase.auth.signOut()
-      setAdminAuthorized(false)
-      setAdminError(error ? 'تعذر تسجيل الدخول. تحقق من البريد وكلمة المرور.' : 'هذا الحساب لا يملك صلاحية مدير المنصة.')
-    } else {
+    setAdminError('جارٍ الاتصال والتحقق من بيانات المدير...')
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: adminEmail.trim(),
+        password: adminPassword,
+      })
+      if (error || data.user?.app_metadata?.role !== 'admin') {
+        if (data.session) await supabase.auth.signOut()
+        setAdminAuthorized(false)
+        setAdminError(error ? 'فشل تسجيل الدخول: تحقق من البريد وكلمة المرور واتصال الإنترنت.' : 'الحساب لا يحمل صلاحية مدير المنصة.')
+        return
+      }
       setAdminAuthorized(true)
-      setScreen('dashboard')
       setAdminPassword('')
+      setAdminError('')
+      setScreen('dashboard')
+    } catch {
+      setAdminError('تعذر الاتصال بالخادم. تحقق من الإنترنت ثم أعد المحاولة.')
+    } finally {
+      setAdminLoading(false)
     }
-    setAdminLoading(false)
   }
 
   useEffect(() => {
@@ -208,7 +217,7 @@ function App() {
   if (screen === 'login') {
     return (
       <div className="result-shell" dir="rtl">
-        <form className="result-card" onSubmit={signInAdmin}>
+        <form className="result-card" onSubmit={(event) => { event.preventDefault(); void signInAdmin() }}>
           <div className="result-icon"><ShieldCheck size={38} /></div>
           <span className="eyebrow">دخول آمن</span>
           <h1>مدير منصة ألوان الكناري</h1>
@@ -218,7 +227,7 @@ function App() {
           <button className="forgot-password" type="button" onClick={requestPasswordReset} disabled={adminLoading}>نسيت كلمة المرور؟</button>
           {resetNotice && <p role="status" className="setup-note">{resetNotice}</p>}
           {adminError && <p role="alert" className="setup-note">{adminError}</p>}
-          <button className="primary-btn" type="submit" disabled={adminLoading}>{adminLoading ? 'جارٍ التحقق...' : 'تسجيل الدخول'}</button>
+          <button className="primary-btn" type="button" onClick={() => { void signInAdmin() }} disabled={adminLoading}>{adminLoading ? 'جارٍ التحقق...' : 'تسجيل الدخول'}</button>
           <button className="secondary-btn" type="button" onClick={() => { setScreen('register'); setAdminError('') }}>العودة لصفحة المتقدمين</button>
         </form>
       </div>
