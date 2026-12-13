@@ -55,7 +55,12 @@ function App() {
   const [questionBankError, setQuestionBankError] = useState('')
   const [adminSearch, setAdminSearch] = useState('')
   const [adminStatusFilter, setAdminStatusFilter] = useState('all')
-  const [adminView, setAdminView] = useState<'overview'|'ranking'>('overview')
+  const [adminView, setAdminView] = useState<'overview'|'ranking'|'employees'>('overview')
+  const [employeeRows, setEmployeeRows] = useState<any[]>([])
+  const [employeeLoading, setEmployeeLoading] = useState(false)
+  const [employeeError, setEmployeeError] = useState('')
+  const [employeeForm, setEmployeeForm] = useState({employee_no:'',full_name:'',phone:'',job_title:'',department_name:'',hire_date:''})
+  const [employeeSearch, setEmployeeSearch] = useState('')
   const [rankingJobFilter, setRankingJobFilter] = useState('all')
   const [rankingMinimum, setRankingMinimum] = useState('0')
   const [selectedApplicantIds, setSelectedApplicantIds] = useState<string[]>([])
@@ -457,6 +462,7 @@ function App() {
             <button className={adminView==='overview'?'nav-item active':'nav-item'} onClick={() => {setAdminView('overview');window.scrollTo({top:0,behavior:'smooth'})}}><LayoutDashboard size={19}/> لوحة التحكم</button>
             <button className="nav-item" onClick={() => {setAdminView('overview');window.setTimeout(()=>document.getElementById("applicants-table")?.scrollIntoView({behavior:"smooth"}),50)}}><UserRound size={19}/> ملفات المتقدمين</button>
             <button className={adminView==='ranking'?'nav-item active':'nav-item'} onClick={()=>setAdminView('ranking')}><FileText size={19}/> ترتيب المتقدمين</button>
+            <button className={adminView==='employees'?'nav-item active':'nav-item'} onClick={()=>setAdminView('employees')}><UserRound size={19}/> إدارة الموظفين</button>
             <button className="nav-item" onClick={() => {setAdminView('overview');window.setTimeout(()=>document.getElementById("stats-grid")?.scrollIntoView({behavior:"smooth"}),50)}}><FileText size={19}/> الاختبارات والإحصائيات</button>
             <button className="nav-item" onClick={() => {setAdminView('overview');window.setTimeout(()=>document.getElementById("question-bank")?.scrollIntoView({behavior:"smooth"}),50)}}><FileText size={19}/> بنك الأسئلة والإجابات</button>
           </nav>
@@ -484,6 +490,38 @@ function App() {
                 })}</div>
               : <p className="empty-answer">لا توجد اختبارات مسلّمة حتى الآن. ستظهر هنا فور تسليم المتقدم للاختبار.</p>}
           </section>
+          {adminView==='employees' && <section className="ranking-workspace employee-workspace">
+            <div className="ranking-heading"><div><span className="eyebrow">شؤون الموظفين</span><h2>سجل الموظفين</h2><p>إضافة الموظفين والبحث في السجل الوظيفي.</p></div><span className="admin-live-status">{employeeRows.length} موظف</span></div>
+            <div className="employee-form-grid">
+              <label>الرقم الوظيفي<input value={employeeForm.employee_no} onChange={e=>setEmployeeForm({...employeeForm,employee_no:e.target.value})}/></label>
+              <label>اسم الموظف<input value={employeeForm.full_name} onChange={e=>setEmployeeForm({...employeeForm,full_name:e.target.value})}/></label>
+              <label>المسمى الوظيفي<input value={employeeForm.job_title} onChange={e=>setEmployeeForm({...employeeForm,job_title:e.target.value})}/></label>
+              <label>الإدارة / القسم<input value={employeeForm.department_name} onChange={e=>setEmployeeForm({...employeeForm,department_name:e.target.value})}/></label>
+              <label>رقم الجوال<input value={employeeForm.phone} onChange={e=>setEmployeeForm({...employeeForm,phone:e.target.value})}/></label>
+              <label>تاريخ التعيين<input type="date" value={employeeForm.hire_date} onChange={e=>setEmployeeForm({...employeeForm,hire_date:e.target.value})}/></label>
+              <button type="button" className="primary-btn" disabled={employeeLoading} onClick={async()=>{
+                if(!supabase||!employeeForm.employee_no.trim()||!employeeForm.full_name.trim()||!employeeForm.job_title.trim()){setEmployeeError('أدخل الرقم الوظيفي والاسم والمسمى الوظيفي.');return;}
+                setEmployeeLoading(true);setEmployeeError('');
+                let departmentId:string|null=null;
+                if(employeeForm.department_name.trim()){
+                  const {data:dept,error:deptRead}=await supabase.from('hr_departments').select('id').eq('name',employeeForm.department_name.trim()).maybeSingle();
+                  if(deptRead){setEmployeeError(deptRead.message);setEmployeeLoading(false);return;}
+                  if(dept)departmentId=dept.id;
+                  else{const {data:newDept,error:newDeptError}=await supabase.from('hr_departments').insert({name:employeeForm.department_name.trim()}).select('id').single();if(newDeptError){setEmployeeError(newDeptError.message);setEmployeeLoading(false);return;}departmentId=newDept.id;}
+                }
+                const {error}=await supabase.from('hr_employees').insert({employee_no:employeeForm.employee_no.trim(),full_name:employeeForm.full_name.trim(),job_title:employeeForm.job_title.trim(),phone:employeeForm.phone.trim()||null,hire_date:employeeForm.hire_date||null,department_id:departmentId});
+                if(error)setEmployeeError(error.message);
+                else{setEmployeeForm({employee_no:'',full_name:'',phone:'',job_title:'',department_name:'',hire_date:''});setEmployeeError('تم حفظ الموظف.');}
+                const {data}=await supabase.from('hr_employees').select('id,employee_no,full_name,phone,job_title,employment_status,hire_date,hr_departments(name)').order('created_at',{ascending:false}).limit(500);setEmployeeRows(data||[]);setEmployeeLoading(false);
+              }}>{employeeLoading?'جارٍ الحفظ...':'إضافة موظف'}</button>
+            </div>
+            {employeeError&&<p className="setup-note" role="status">{employeeError}</p>}
+            <div className="employee-list-toolbar"><input placeholder="بحث بالاسم أو الرقم أو المسمى..." value={employeeSearch} onChange={e=>setEmployeeSearch(e.target.value)}/><button className="secondary-btn" type="button" onClick={async()=>{if(!supabase)return;setEmployeeLoading(true);const {data,error}=await supabase.from('hr_employees').select('id,employee_no,full_name,phone,job_title,employment_status,hire_date,hr_departments(name)').order('created_at',{ascending:false}).limit(500);if(error)setEmployeeError(error.message);else setEmployeeRows(data||[]);setEmployeeLoading(false)}}>تحميل / تحديث</button></div>
+            <div className="ranking-table-wrap"><table className="ranking-table"><thead><tr><th>الرقم</th><th>الموظف</th><th>المسمى</th><th>القسم</th><th>الجوال</th><th>التعيين</th><th>الحالة</th></tr></thead><tbody>
+              {employeeRows.filter((e:any)=>[e.employee_no,e.full_name,e.job_title,e.hr_departments?.name].some(v=>String(v||'').toLocaleLowerCase('ar').includes(employeeSearch.trim().toLocaleLowerCase('ar')))).map((e:any)=><tr key={e.id}><td>{e.employee_no}</td><td><b>{e.full_name}</b></td><td>{e.job_title}</td><td>{e.hr_departments?.name||'—'}</td><td>{e.phone||'—'}</td><td>{e.hire_date||'—'}</td><td>{({active:'على رأس العمل',on_leave:'إجازة',suspended:'موقوف',terminated:'منتهي الخدمة'} as any)[e.employment_status]||e.employment_status}</td></tr>)}
+              {!employeeRows.length&&<tr><td colSpan={7} className="ranking-empty">{employeeLoading?'جارٍ التحميل...':'لا يوجد موظفون مسجلون بعد.'}</td></tr>}
+            </tbody></table></div>
+          </section>}
           {adminView==='ranking' && <section className="ranking-workspace">
             <div className="ranking-heading"><div><span className="eyebrow">تحليل المفاضلة الوظيفية</span><h2>ترتيب المتقدمين ومعدلاتهم</h2><p>مقارنة جميع المتقدمين الذين لديهم نتيجة اختبار محفوظة، مع ترتيب تنازلي حسب النسبة المئوية.</p></div><button className="secondary-btn" type="button" onClick={exportRanking}>تصدير الترتيب CSV</button></div>
             <div className="ranking-filters">
