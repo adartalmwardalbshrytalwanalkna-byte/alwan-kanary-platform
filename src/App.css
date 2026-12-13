@@ -356,3 +356,41 @@ button:disabled { opacity: .62; cursor: not-allowed; }
  .bulk-applicant-actions .select-all-candidates { grid-column:1/-1; }
  .bulk-applicant-actions button { grid-column:1/-1; width:100%; }
 }
+
+
+/* سجل محاولات الاختبار داخل ملف المتقدم */
+.attempt-history-grid {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(210px,1fr));
+  gap:10px;
+  padding:14px 18px;
+}
+.attempt-history-card {
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  gap:8px;
+  min-width:0;
+  padding:13px;
+  text-align:right;
+  color:var(--ink);
+  background:#fff;
+  border:1px solid var(--line);
+  border-radius:10px;
+  cursor:pointer;
+  font:inherit;
+  transition:border-color .15s ease,background .15s ease;
+}
+.attempt-history-card:hover,
+.attempt-history-card.selected {
+  border-color:var(--green-dark);
+  background:#f4faf6;
+}
+.attempt-history-top {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.attempt-history-top b {font-size:13px;color:var(--green-dark)}
+.attempt-history-top small {font-size:11px;color:var(--muted)}
+.attempt-history-card > strong {font-size:21px;color:var(--ink)}
+.attempt-history-date {font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+@media(max-width:600px) {
+  .attempt-history-grid {grid-template-columns:1fr;padding:10px}
+}
