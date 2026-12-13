@@ -1,4 +1,4 @@
-:root { --green:#1f5a43; --green-dark:#174735; --mint:#eef5f0; --gold:#c9a85e; --ink:#1d2922; --muted:#738078; --line:#dde5df; }
+:root { --green:#c9152b; --green-dark:#941126; --mint:#fff0f1; --gold:#c9a85e; --ink:#281d20; --muted:#807278; --line:#eadfe1; }
 .app-shell { min-height:100vh; }
 .brand { display:flex; align-items:center; gap:10px; }
 .brand-mark { width:44px; height:44px; display:grid; place-items:center; border-radius:50%; background:var(--green); color:white; font-weight:800; font-size:17px; }
@@ -9,9 +9,9 @@
 .register-header { height:76px; display:flex; align-items:center; justify-content:space-between; padding:0 5.5%; border-bottom:1px solid #edf0ed; }
 .hr-link { border:0; background:transparent; color:var(--green); font-weight:700; }
 .register-main { min-height:calc(100vh - 76px); display:grid; grid-template-columns:46% 54%; }
-.register-visual { position:relative; min-height:620px; background:linear-gradient(135deg,#b4c3b8 0%,#66796d 100%); overflow:hidden; }
-.register-visual::before { content:''; position:absolute; inset:-20%; background:radial-gradient(circle at 70% 24%,rgba(255,255,255,.35) 0 7%,transparent 8%),radial-gradient(circle at 30% 66%,rgba(215,198,150,.3) 0 12%,transparent 13%),linear-gradient(135deg,#b4c3b8 0%,#66796d 100%); transform:rotate(-4deg); }
-.visual-overlay { position:absolute; inset:0; z-index:1; background:linear-gradient(180deg,rgba(20,54,40,.08),rgba(20,54,40,.78)); }
+.register-visual { position:relative; min-height:620px; background:#fff url('/alwan-brand-background.svg') center/cover no-repeat; overflow:hidden; }
+.register-visual::before { content:''; position:absolute; inset:0; background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(115,0,18,.22)); }
+.visual-overlay { position:absolute; inset:0; z-index:1; background:linear-gradient(180deg,rgba(255,255,255,.02),rgba(105,0,15,.55)); }
 .visual-copy { position:absolute; z-index:2; right:9%; bottom:9%; max-width:450px; color:white; }
 .visual-copy > span { display:inline-block; border-right:3px solid var(--gold); padding-right:10px; font-size:14px; }
 .visual-copy h1 { margin:14px 0 8px; font-size:43px; line-height:1.35; }
@@ -701,3 +701,15 @@ button:disabled { opacity: .62; cursor: not-allowed; }
  .register-header-actions .hr-link { font-size:11px; }
  .dashboard-header-actions { gap:7px; }
 }
+
+
+/* Alwan Canary red-and-white brand refinement */
+.brand-mark { background:#c9152b; }
+.sidebar { background:#8f1022; }
+.sidebar .brand-mark { background:#fff; color:#c9152b; }
+.primary-btn { background:#c9152b; }
+.primary-btn:hover { background:#941126; }
+.question-grid button.current { background:#c9152b; border-color:#c9152b; }
+.progress-track div { background:#c9152b; }
+.options button.selected { border-color:#c9152b; background:#fff4f5; color:#a10f25; }
+.options button.selected > span { background:#c9152b; border-color:#c9152b; }
