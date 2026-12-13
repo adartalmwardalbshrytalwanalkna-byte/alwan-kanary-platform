@@ -349,9 +349,9 @@ function App() {
       }
       const testUrl = `${window.location.origin}/?token=${data.access_token}`
       setTestLink(testUrl)
-      setRegistrationNotice('تم تسجيل البيانات وإنشاء الرابط الفردي بنجاح.')
-      await navigator.clipboard?.writeText(testUrl).catch(() => undefined)
-      setScreen('link')
+      setRegistrationNotice('تم حفظ بياناتك وملفاتك بنجاح. جارٍ فتح الاختبار الآن...')
+      window.history.replaceState({}, '', `/?token=${data.access_token}`)
+      await loadExamByToken(data.access_token)
     } catch (error) {
       setRegistrationNotice(error instanceof Error ? error.message : 'حدث خلل مؤقت أثناء التسجيل. يرجى المحاولة مرة أخرى.')
     } finally {
