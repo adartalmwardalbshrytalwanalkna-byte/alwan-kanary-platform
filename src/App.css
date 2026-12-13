@@ -345,3 +345,14 @@ button:disabled { opacity: .62; cursor: not-allowed; }
  .ranking-filters { display:grid; grid-template-columns:1fr 1fr; }
  .ranking-filters label { min-width:0; }
 }
+
+.bulk-applicant-actions { display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:12px 14px; margin:0 0 12px; border:1px solid var(--line); border-radius:9px; background:#f8fbf9; }
+.bulk-applicant-actions > span { color:var(--muted); font-size:12px; }
+.bulk-applicant-actions select { min-width:150px; border:1px solid var(--line); border-radius:8px; padding:9px; background:#fff; color:var(--ink); font:inherit; font-size:12px; }
+.select-all-candidates { display:flex; align-items:center; gap:7px; font-size:12px; color:var(--ink); }
+.bulk-applicant-actions input[type="checkbox"], .applicants-table input[type="checkbox"] { width:17px; height:17px; accent-color:var(--green-dark); }
+@media(max-width:640px) {
+ .bulk-applicant-actions { display:grid; grid-template-columns:1fr 1fr; }
+ .bulk-applicant-actions .select-all-candidates { grid-column:1/-1; }
+ .bulk-applicant-actions button { grid-column:1/-1; width:100%; }
+}
