@@ -51,6 +51,8 @@ function App() {
   const [questionDrafts, setQuestionDrafts] = useState<Record<string,{answer:string;rubric:string}>>({})
   const [questionBankLoading, setQuestionBankLoading] = useState(false)
   const [questionBankError, setQuestionBankError] = useState('')
+  const [adminSearch, setAdminSearch] = useState('')
+  const [adminStatusFilter, setAdminStatusFilter] = useState('all')
 
   async function loadExamByToken(token: string) {
     if (!supabase) {
@@ -228,6 +230,30 @@ function App() {
   const minutes = Math.floor(secondsLeft / 60)
   const seconds = secondsLeft % 60
 
+  const adminApplicants = dashboardData?.applicants || []
+  const filteredAdminApplicants = adminApplicants.filter((person:any) => {
+    const query=adminSearch.trim().toLocaleLowerCase('ar')
+    const matchesQuery=!query || [person.full_name,person.national_id,person.phone,person.email,person.job_title,person.city].some((value:any)=>String(value||'').toLocaleLowerCase('ar').includes(query))
+    const status=person.attempt_status||'not_started'
+    const matchesStatus=adminStatusFilter==='all' || (adminStatusFilter==='not_started' ? !person.attempt_id : status===adminStatusFilter)
+    return matchesQuery && matchesStatus
+  })
+  const adminMetrics = {
+    applicants:adminApplicants.length,
+    attempts:adminApplicants.reduce((sum:number,p:any)=>sum+(p.attempts?.length||0),0),
+    docs:adminApplicants.reduce((sum:number,p:any)=>sum+(p.documents?.length||0),0),
+    missingCv:adminApplicants.filter((p:any)=>!(p.documents||[]).some((d:any)=>d.document_type==='cv')).length,
+    pending:adminApplicants.reduce((sum:number,p:any)=>sum+(p.attempts||[]).reduce((n:number,t:any)=>n+(t.responses||[]).filter((r:any)=>r.requires_manual_grading && r.grading_status!=='graded').length,0),0),
+    unanswered:adminApplicants.reduce((sum:number,p:any)=>sum+(p.attempts||[]).reduce((n:number,t:any)=>n+(t.responses||[]).filter((r:any)=>!r.id || r.answer===null || r.answer==='').length,0),0)
+  }
+  const exportAdminApplicants = () => {
+    const rows=[['الاسم','الوظيفة','الهوية','الجوال','البريد','المدينة','الحالة','الدرجة','الدرجة الكلية','عدد الملفات','عدد المحاولات'],
+      ...filteredAdminApplicants.map((p:any)=>[p.full_name,p.job_title,p.national_id,p.phone,p.email,p.city,p.attempt_status,p.total_score,p.total_points,p.documents?.length||0,p.attempts?.length||0])]
+    const csv='\\uFEFF'+rows.map(row=>row.map((v:any)=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\\r\\n')
+    const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}))
+    const link=document.createElement('a');link.href=url;link.download='alwan-kanary-applicants.csv';link.click();URL.revokeObjectURL(url)
+  }
+
   const startExam = async (event: React.FormEvent) => {
     event.preventDefault()
     if (registrationLoading) return
@@ -353,6 +379,19 @@ function App() {
         </aside>
         <main className="dashboard-main">
           <header className="dashboard-header"><div><span>مرحباً بك</span><h1>لوحة الموارد البشرية</h1></div><div className="avatar">HR</div></header>
+          {dashboardError && <p className="setup-note" role="alert">{dashboardError}</p>}
+          <section className="admin-health-panel">
+            <div className="table-title"><div><h2>مؤشرات النقص والقصور</h2><p>مراجعة فورية لما يحتاج متابعة داخل ملفات التوظيف</p></div><span className="admin-live-status">{dashboardLoading?'جارٍ التحديث':'بيانات مباشرة'}</span></div>
+            <div className="admin-health-grid">
+              <article><b>{adminMetrics.missingCv}</b><span>ملفات بلا سيرة ذاتية</span></article>
+              <article><b>{adminMetrics.pending}</b><span>إجابات مقالية معلقة</span></article>
+              <article><b>{adminMetrics.unanswered}</b><span>أسئلة بلا إجابة</span></article>
+              <article><b>{adminMetrics.docs}</b><span>ملفات مرفوعة</span></article>
+              <article><b>{adminMetrics.attempts}</b><span>محاولات الاختبار</span></article>
+              <article><b>{questionBank.reduce((n:number,m:any)=>n+(m.questions||[]).filter((q:any)=>q.is_active).length,0)}</b><span>أسئلة نشطة</span></article>
+            </div>
+            <div className="admin-health-note">{adminMetrics.missingCv>0?'توجد ملفات متقدمين ينقصها إرفاق السيرة الذاتية. ':''}{adminMetrics.pending>0?'توجد إجابات مقالية تحتاج إلى تصحيح. ':''}{adminMetrics.unanswered>0?'توجد أسئلة لم يسجل لها جواب، تحقق هل المحاولة مكتملة أم لا. ':''}{adminMetrics.missingCv===0&&adminMetrics.pending===0&&adminMetrics.unanswered===0?'لا توجد نواقص ظاهرة في المؤشرات الحالية.':''}</div>
+          </section>
           <section className="stats-grid" id="stats-grid">
             <article><span>إجمالي المتقدمين</span><strong>{dashboardLoading ? '…' : dashboardData?.total_applicants ?? 0}</strong><small>جميع طلبات التوظيف</small></article>
             <article><span>اختبارات مسلّمة</span><strong>{dashboardLoading ? '…' : dashboardData?.completed_tests ?? 0}</strong><small>محاولات تم تسليمها</small></article>
@@ -387,12 +426,12 @@ function App() {
             </div>) : <p className="empty-answer">لا توجد نماذج اختبار في قاعدة البيانات.</p>}
           </section>
           <section className="table-card" id="applicants-table">
-            <div className="table-title"><div><h2>أحدث المتقدمين</h2><p>متابعة نتائج الاختبارات وحالة التصحيح</p></div><button type="button" disabled={dashboardLoading} onClick={async () => { if (!supabase) return; setDashboardLoading(true); const { data, error } = await supabase.rpc("get_admin_dashboard_data"); if (error) setDashboardError("تعذر تحديث البيانات: " + error.message); else { setDashboardData(data); setDashboardError(""); } setDashboardLoading(false); }}>{dashboardLoading ? "جارٍ التحديث..." : "تحديث البيانات"}</button></div>
+            <div className="table-title admin-applicant-tools"><div><h2>سجل المتقدمين والملفات</h2><p>{filteredAdminApplicants.length} من أصل {adminApplicants.length} متقدم</p></div><div className="admin-toolbar"><input aria-label="بحث في المتقدمين" value={adminSearch} onChange={e=>setAdminSearch(e.target.value)} placeholder="بحث بالاسم أو الهوية أو الجوال أو الوظيفة..." /><select aria-label="تصفية حسب حالة الاختبار" value={adminStatusFilter} onChange={e=>setAdminStatusFilter(e.target.value)}><option value="all">كل الحالات</option><option value="completed">اختبار مكتمل</option><option value="pending_manual_review">بانتظار التصحيح</option><option value="in_progress">قيد الاختبار</option><option value="not_started">لم يبدأ الاختبار</option></select><button type="button" className="secondary-btn" onClick={exportAdminApplicants}>تصدير CSV</button><button type="button" disabled={dashboardLoading} onClick={async()=>{setDashboardLoading(true);const {data,error}=await supabase!.rpc('get_admin_dashboard_data');if(error)setDashboardError(error.message);else{setDashboardData(data);setDashboardError('')}setDashboardLoading(false)}}>{dashboardLoading?'جارٍ التحديث...':'تحديث'}</button></div></div>
             <table>
               <thead><tr><th>المتقدم</th><th>الوظيفة</th><th>الدرجة</th><th>الحالة</th><th>التاريخ</th><th>الملف</th></tr></thead>
               <tbody>
                 {dashboardLoading ? <tr><td colSpan={6} style={{textAlign:"center",padding:28}}>جارٍ تحميل المتقدمين…</td></tr> :
-                  dashboardData?.applicants?.length ? dashboardData.applicants.map((applicant: any) => (
+                  filteredAdminApplicants.length ? filteredAdminApplicants.map((applicant: any) => (
                     <tr key={applicant.id}>
                       <td><div className="person"><span>{applicant.full_name?.slice(0,1) || "؟"}</span>{applicant.full_name}</div></td>
                       <td>{applicant.job_title || "—"}</td>
@@ -401,7 +440,7 @@ function App() {
                       <td>{new Date(applicant.created_at).toLocaleDateString("ar")}</td>
                       <td><button type="button" className="secondary-btn" onClick={()=>{setSelectedApplicantId(applicant.id);setSelectedAttemptId('')}}>فتح الملف الكامل ومراجعة الاختبار</button></td>
                     </tr>
-                  )) : <tr><td colSpan={6} style={{textAlign:"center",padding:28}}>{dashboardError || "لا يوجد متقدمون مسجلون حتى الآن."}</td></tr>}
+                  )) : <tr><td colSpan={6} style={{textAlign:"center",padding:28}}>{dashboardError || (adminApplicants.length ? "لا توجد نتائج تطابق البحث والتصفية." : "لا يوجد متقدمون مسجلون حتى الآن.")}</td></tr>}
               </tbody>
             </table>
           </section>
@@ -424,7 +463,7 @@ function App() {
                 const manual=answer.requires_manual_grading===true;
                 return <article key={answer.id||index}>
                   <strong>{index+1}. {answer.question_text||'السؤال'}</strong>
-                  <p><b>إجابة المتقدم:</b> {typeof answer.answer==='string'?answer.answer:JSON.stringify(answer.answer??'—')}</p>
+                  <p><b>إجابة المتقدم:</b> {answer.id ? (typeof answer.answer==='string'?answer.answer:JSON.stringify(answer.answer??'—')) : 'لم يقدم إجابة عن هذا السؤال'}</p>
                   <p><b>الإجابة الصحيحة / النموذجية:</b> {typeof answer.correct_answer==='string'?answer.correct_answer:JSON.stringify(answer.correct_answer??'—')}</p>
                   <div className="answer-result-row">
                     <span className={manual?'answer-pending':answer.is_correct===true?'answer-correct':answer.is_correct===false?'answer-wrong':'answer-pending'}>{manual?(answer.grading_status==='graded'?'تم التصحيح اليدوي':'بانتظار التصحيح اليدوي'):answer.is_correct===true?'إجابة صحيحة':answer.is_correct===false?'إجابة خاطئة':'لم تُصحح'}</span>
