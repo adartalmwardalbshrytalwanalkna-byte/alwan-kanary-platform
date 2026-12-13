@@ -56,6 +56,9 @@ function App() {
   const [adminView, setAdminView] = useState<'overview'|'ranking'>('overview')
   const [rankingJobFilter, setRankingJobFilter] = useState('all')
   const [rankingMinimum, setRankingMinimum] = useState('0')
+  const [selectedApplicantIds, setSelectedApplicantIds] = useState<string[]>([])
+  const [bulkHiringStatus, setBulkHiringStatus] = useState('under_review')
+  const [bulkActionBusy, setBulkActionBusy] = useState(false)
 
   async function loadExamByToken(token: string) {
     if (!supabase) {
@@ -242,11 +245,12 @@ function App() {
     return matchesQuery && matchesStatus
   })
   const rankedApplicants = adminApplicants
-    .filter((p:any)=>p.attempt_id && Number(p.total_points)>0 && p.total_score!==null && p.total_score!==undefined)
+    .filter((p:any)=>p.attempt_status==='completed' && Number(p.total_points)>0 && p.total_score!==null && p.total_score!==undefined)
     .map((p:any)=>({...p,scorePercent:Math.round((Number(p.total_score)/Number(p.total_points))*10000)/100}))
     .filter((p:any)=>rankingJobFilter==='all'||p.job_title===rankingJobFilter)
     .filter((p:any)=>p.scorePercent>=Number(rankingMinimum))
     .sort((a:any,b:any)=>b.scorePercent-a.scorePercent || Number(b.total_score)-Number(a.total_score))
+  const rankingPendingReview = adminApplicants.filter((p:any)=>p.attempt_status==='pending_manual_review').length
   const rankingAverage = rankedApplicants.length ? Math.round(rankedApplicants.reduce((sum:number,p:any)=>sum+p.scorePercent,0)/rankedApplicants.length*100)/100 : 0
   const rankingJobs = [...new Set(adminApplicants.map((p:any)=>p.job_title).filter(Boolean))] as string[]
   const exportRanking = () => {
@@ -410,7 +414,7 @@ function App() {
               <article><span>عدد أصحاب النتائج</span><strong>{rankedApplicants.length}</strong></article>
               <article><span>متوسط المعدلات</span><strong>{rankingAverage}%</strong></article>
               <article><span>أعلى معدل</span><strong>{rankedApplicants[0]?.scorePercent??0}%</strong></article>
-              <article><span>المتقدم الأول</span><strong className="ranking-first-name">{rankedApplicants[0]?.full_name||'—'}</strong></article>
+              <article><span>بانتظار التصحيح</span><strong>{rankingPendingReview}</strong></article>
             </div>
             <div className="ranking-table-wrap"><table className="ranking-table">
               <thead><tr><th>الترتيب</th><th>اسم المتقدم</th><th>الوظيفة</th><th>الدرجة</th><th>المعدل</th><th>حالة الاختبار</th><th>قرار التوظيف</th><th>الملف</th></tr></thead>
@@ -423,7 +427,7 @@ function App() {
                 <td><button className="secondary-btn" type="button" onClick={()=>{setSelectedApplicantId(p.id);setSelectedAttemptId('');setAdminView('overview')}}>فتح الملف</button></td>
               </tr>):<tr><td colSpan={8} className="ranking-empty">لا توجد نتائج مطابقة. المتقدمون الذين لم يسلموا الاختبار أو لم تسجل لهم درجة لا يدخلون في الترتيب.</td></tr>}</tbody>
             </table></div>
-            <p className="ranking-disclaimer">ملاحظة: المعدل محسوب من الدرجة المسجلة ÷ الدرجة الكلية × 100. النتائج التي لا تزال بانتظار التصحيح اليدوي تظهر وفق الدرجة المسجلة حالياً، لذلك راجع اكتمال التصحيح قبل اعتماد المفاضلة النهائية.</p>
+            <p className="ranking-disclaimer">ملاحظة: المعدل محسوب من الدرجة المسجلة ÷ الدرجة الكلية × 100. تم استبعاد المحاولات التي لم يكتمل تصحيحها من الترتيب؛ اعتمد المفاضلة بعد إنهاء التصحيح اليدوي لجميع المرشحين.</p>
           </section>}
           {adminView==='overview' && <>
 
@@ -475,13 +479,30 @@ function App() {
           </section>
           <section className="table-card" id="applicants-table">
             <div className="table-title admin-applicant-tools"><div><h2>سجل المتقدمين والملفات</h2><p>{filteredAdminApplicants.length} من أصل {adminApplicants.length} متقدم</p></div><div className="admin-toolbar"><input aria-label="بحث في المتقدمين" value={adminSearch} onChange={e=>setAdminSearch(e.target.value)} placeholder="بحث بالاسم أو الهوية أو الجوال أو الوظيفة..." /><select aria-label="تصفية حسب حالة الاختبار" value={adminStatusFilter} onChange={e=>setAdminStatusFilter(e.target.value)}><option value="all">كل الحالات</option><option value="completed">اختبار مكتمل</option><option value="pending_manual_review">بانتظار التصحيح</option><option value="in_progress">قيد الاختبار</option><option value="not_started">لم يبدأ الاختبار</option>{Object.entries(hiringStatusLabels).map(([value,label])=><option key={value} value={`hiring:${value}`}>التوظيف: {label}</option>)}</select><button type="button" className="secondary-btn" onClick={exportAdminApplicants}>تصدير CSV</button><button type="button" disabled={dashboardLoading} onClick={async()=>{setDashboardLoading(true);const {data,error}=await supabase!.rpc('get_admin_dashboard_data');if(error)setDashboardError(error.message);else{setDashboardData(data);setDashboardError('')}setDashboardLoading(false)}}>{dashboardLoading?'جارٍ التحديث...':'تحديث'}</button></div></div>
+            <div className="bulk-applicant-actions">
+              <label className="select-all-candidates"><input type="checkbox" checked={filteredAdminApplicants.length>0&&filteredAdminApplicants.every((p:any)=>selectedApplicantIds.includes(p.id))} onChange={e=>setSelectedApplicantIds(e.target.checked?[...new Set([...selectedApplicantIds,...filteredAdminApplicants.map((p:any)=>p.id)])]:selectedApplicantIds.filter(id=>!filteredAdminApplicants.some((p:any)=>p.id===id)))} /> تحديد جميع النتائج الظاهرة</label>
+              <span>تم تحديد {selectedApplicantIds.length} متقدم</span>
+              <select value={bulkHiringStatus} onChange={e=>setBulkHiringStatus(e.target.value)}><option value="under_review">قيد المراجعة</option><option value="shortlisted">مرشح</option><option value="on_hold">معلّق</option><option value="rejected">مرفوض</option><option value="hired">تم التوظيف</option><option value="new">جديد</option></select>
+              <button type="button" className="primary-btn" disabled={!selectedApplicantIds.length||bulkActionBusy} onClick={async()=>{
+                if(!supabase)return;
+                setBulkActionBusy(true);setDashboardError('');
+                const results=await Promise.all(selectedApplicantIds.map(id=>supabase!.rpc('update_admin_applicant_decision',{p_applicant_id:id,p_hiring_status:bulkHiringStatus,p_admin_notes:null})));
+                const failed=results.filter(r=>r.error);
+                const refreshed=await supabase.rpc('get_admin_dashboard_data');
+                if(refreshed.error)setDashboardError('تعذر تحديث القائمة: '+refreshed.error.message);
+                else setDashboardData(refreshed.data);
+                setDashboardError(failed.length?'تعذر تحديث '+failed.length+' من '+selectedApplicantIds.length+' متقدم.':'تم تحديث حالة '+selectedApplicantIds.length+' متقدم بنجاح.');
+                if(!failed.length)setSelectedApplicantIds([]);
+                setBulkActionBusy(false);
+              }}>{bulkActionBusy?'جارٍ تطبيق القرار...':'تطبيق على المحددين'}</button>
+            </div>
             <table>
-              <thead><tr><th>المتقدم</th><th>الوظيفة</th><th>الدرجة</th><th>حالة الاختبار</th><th>قرار التوظيف</th><th>التاريخ</th><th>الملف</th></tr></thead>
+              <thead><tr><th>تحديد</th><th>المتقدم</th><th>الوظيفة</th><th>الدرجة</th><th>حالة الاختبار</th><th>قرار التوظيف</th><th>التاريخ</th><th>الملف</th></tr></thead>
               <tbody>
-                {dashboardLoading ? <tr><td colSpan={7} style={{textAlign:"center",padding:28}}>جارٍ تحميل المتقدمين…</td></tr> :
+                {dashboardLoading ? <tr><td colSpan={8} style={{textAlign:"center",padding:28}}>جارٍ تحميل المتقدمين…</td></tr> :
                   filteredAdminApplicants.length ? filteredAdminApplicants.map((applicant: any) => (
                     <tr key={applicant.id}>
-                      <td><div className="person"><span>{applicant.full_name?.slice(0,1) || "؟"}</span>{applicant.full_name}</div></td>
+                      <td><input aria-label="تحديد المتقدم" type="checkbox" checked={selectedApplicantIds.includes(applicant.id)} onChange={e=>setSelectedApplicantIds(e.target.checked?[...selectedApplicantIds,applicant.id]:selectedApplicantIds.filter(id=>id!==applicant.id))} /></td><td><div className="person"><span>{applicant.full_name?.slice(0,1) || "؟"}</span>{applicant.full_name}</div></td>
                       <td>{applicant.job_title || "—"}</td>
                       <td>{applicant.total_score ?? "—"} / {applicant.total_points ?? 100}</td>
                       <td><span className={"status " + (applicant.attempt_status === "completed" ? "success" : "review")}>{applicant.attempt_status === "completed" ? "مكتمل" : applicant.attempt_status === "pending_manual_review" ? "بانتظار التصحيح" : applicant.attempt_status === "in_progress" ? "قيد الاختبار" : "لم يبدأ"}</span></td>
