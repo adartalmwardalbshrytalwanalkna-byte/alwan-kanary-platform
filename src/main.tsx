@@ -4,10 +4,24 @@ import './index.css'
 import App from './App.tsx'
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch((error) => {
-      console.error('تعذر تفعيل وضع التطبيق:', error)
-    })
+  let refreshing = false
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (refreshing) return
+    refreshing = true
+    window.location.reload()
+  })
+
+  window.addEventListener('load', async () => {
+    try {
+      const registration = await navigator.serviceWorker.register('/sw.js', {
+        scope: '/',
+        updateViaCache: 'none',
+      })
+      // Check for a newer app version whenever the app is opened.
+      await registration.update()
+    } catch (error) {
+      console.error('تعذر تفعيل تحديثات التطبيق:', error)
+    }
   })
 }
 
