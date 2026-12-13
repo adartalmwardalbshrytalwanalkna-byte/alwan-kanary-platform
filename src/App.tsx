@@ -47,6 +47,10 @@ function App() {
   const [dashboardData, setDashboardData] = useState<any>(null)
   const [dashboardLoading, setDashboardLoading] = useState(false)
   const [dashboardError, setDashboardError] = useState('')
+  const [questionBank, setQuestionBank] = useState<any[]>([])
+  const [questionDrafts, setQuestionDrafts] = useState<Record<string,{answer:string;rubric:string}>>({})
+  const [questionBankLoading, setQuestionBankLoading] = useState(false)
+  const [questionBankError, setQuestionBankError] = useState('')
 
   async function loadExamByToken(token: string) {
     if (!supabase) {
@@ -191,6 +195,19 @@ function App() {
   }, [screen,adminAuthorized])
 
   useEffect(() => {
+    if (screen !== 'dashboard' || !adminAuthorized || !supabase) return
+    let cancelled = false
+    setQuestionBankLoading(true)
+    supabase.rpc('get_admin_question_bank').then(({data,error}) => {
+      if (cancelled) return
+      if (error) setQuestionBankError('تعذر تحميل نماذج الإجابة: '+error.message)
+      else setQuestionBank(data || [])
+      setQuestionBankLoading(false)
+    })
+    return () => { cancelled = true }
+  }, [screen,adminAuthorized])
+
+  useEffect(() => {
     if (screen !== 'exam') return
     const timer = window.setInterval(() => {
       setSecondsLeft((value) => {
@@ -330,6 +347,7 @@ function App() {
             <button className="nav-item active" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}><LayoutDashboard size={19} /> لوحة التحكم</button>
             <button className="nav-item" onClick={() => document.getElementById("applicants-table")?.scrollIntoView({ behavior: "smooth" })}><UserRound size={19} /> المتقدمون</button>
             <button className="nav-item" onClick={() => document.getElementById("stats-grid")?.scrollIntoView({ behavior: "smooth" })}><FileText size={19} /> ملخص الاختبارات</button>
+            <button className="nav-item" onClick={() => document.getElementById("question-bank")?.scrollIntoView({ behavior: "smooth" })}><FileText size={19} /> نماذج الإجابة</button>
           </nav>
           <button className="nav-item logout" onClick={async () => { await supabase?.auth.signOut(); setAdminAuthorized(false); setScreen('register') }}><LogOut size={19} /> خروج</button>
         </aside>
@@ -340,6 +358,33 @@ function App() {
             <article><span>اختبارات مسلّمة</span><strong>{dashboardLoading ? '…' : dashboardData?.completed_tests ?? 0}</strong><small>محاولات تم تسليمها</small></article>
             <article><span>تحتاج تصحيحاً</span><strong>{dashboardLoading ? '…' : dashboardData?.pending_review ?? 0}</strong><small>إجابات مقالية معلقة</small></article>
             <article><span>حالة الربط</span><strong>{dashboardLoading ? '…' : dashboardError ? '!' : 'متصل'}</strong><small>{dashboardError || 'قاعدة البيانات تعمل'}</small></article>
+          </section>
+          <section className="table-card question-bank" id="question-bank">
+            <div className="table-title"><div><h2>نماذج الاختبارات والإجابات النموذجية</h2><p>عرض جميع الأسئلة والإجابات الصحيحة ومعايير تصحيح الأسئلة المقالية لكل نموذج</p></div><button type="button" disabled={questionBankLoading} onClick={async()=>{setQuestionBankLoading(true);const {data,error}=await supabase!.rpc('get_admin_question_bank');if(error)setQuestionBankError(error.message);else{setQuestionBank(data||[]);setQuestionBankError('')}setQuestionBankLoading(false)}}>{questionBankLoading?'جارٍ التحميل...':'تحديث النماذج'}</button></div>
+            {questionBankError && <p className="setup-note">{questionBankError}</p>}
+            {questionBankLoading ? <p className="empty-answer">جارٍ تحميل بنك الأسئلة...</p> : questionBank.length ? questionBank.map((model:any,modelIndex:number)=><div className="question-model" key={model.test_id}>
+              <h3>نموذج {modelIndex+1} — {model.title} <small>{model.questions?.length||0} سؤال</small></h3>
+              {(model.questions||[]).map((q:any,index:number)=>{
+                const draft=questionDrafts[q.id]||{answer:typeof q.correct_answer==='string'?q.correct_answer:JSON.stringify(q.correct_answer??''),rubric:q.grading_rubric||''};
+                return <article className="model-question" key={q.id}>
+                  <b>{index+1}. {q.question_text}</b>
+                  {Array.isArray(q.options)&&<ol>{q.options.map((opt:string,i:number)=><li key={i}>{opt}</li>)}</ol>}
+                  <div className="model-answer-editor">
+                    <label>الإجابة النموذجية<textarea rows={2} value={draft.answer} onChange={e=>setQuestionDrafts({...questionDrafts,[q.id]:{...draft,answer:e.target.value}})} /></label>
+                    {q.requires_manual_grading&&<label>معايير التصحيح والملاحظات<textarea rows={2} value={draft.rubric} onChange={e=>setQuestionDrafts({...questionDrafts,[q.id]:{...draft,rubric:e.target.value}})} placeholder="اكتب عناصر الإجابة والدرجات الجزئية..." /></label>}
+                    <button type="button" className="secondary-btn" onClick={async()=>{
+                      const answerValue=draft.answer.trim();
+                      if(!answerValue){setQuestionBankError('لا يمكن حفظ إجابة نموذجية فارغة.');return;}
+                      const {error}=await supabase!.rpc('update_admin_model_answer',{p_question_id:q.id,p_correct_answer:answerValue,p_grading_rubric:draft.rubric});
+                      if(error){setQuestionBankError('تعذر حفظ الإجابة: '+error.message);return;}
+                      setQuestionBankError('تم حفظ الإجابة النموذجية بنجاح.');
+                      const {data}=await supabase!.rpc('get_admin_question_bank');if(data)setQuestionBank(data);
+                    }}>حفظ الإجابة النموذجية</button>
+                  </div>
+                  <small>الدرجة: {q.points} • {q.requires_manual_grading?'مقالي – تصحيح يدوي':'موضوعي'} • {q.is_active?'نشط':'غير نشط'}</small>
+                </article>
+              })}
+            </div>) : <p className="empty-answer">لا توجد نماذج اختبار في قاعدة البيانات.</p>}
           </section>
           <section className="table-card" id="applicants-table">
             <div className="table-title"><div><h2>أحدث المتقدمين</h2><p>متابعة نتائج الاختبارات وحالة التصحيح</p></div><button type="button" disabled={dashboardLoading} onClick={async () => { if (!supabase) return; setDashboardLoading(true); const { data, error } = await supabase.rpc("get_admin_dashboard_data"); if (error) setDashboardError("تعذر تحديث البيانات: " + error.message); else { setDashboardData(data); setDashboardError(""); } setDashboardLoading(false); }}>{dashboardLoading ? "جارٍ التحديث..." : "تحديث البيانات"}</button></div>
