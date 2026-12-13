@@ -36,6 +36,7 @@ function App() {
   const [finalObjectiveScore, setFinalObjectiveScore] = useState(0)
   const [examError, setExamError] = useState('')
   const [secondsLeft, setSecondsLeft] = useState(3600)
+  const [questionSecondsLeft, setQuestionSecondsLeft] = useState(60)
   const [adminEmail, setAdminEmail] = useState('adartalmwardalbshrytalwanalkna@gmail.com')
   const [adminPassword, setAdminPassword] = useState('')
   const [adminAuthorized, setAdminAuthorized] = useState(false)
@@ -94,6 +95,7 @@ function App() {
     setAttemptId(data.attempt_id)
     setTestQuestions(data.questions as ExamQuestion[])
     setCurrent(0)
+    setQuestionSecondsLeft(60)
     setAnswers({})
     const deadline = data.deadline_at ? new Date(data.deadline_at).getTime() : Date.now() + 3600000
     setSecondsLeft(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)))
@@ -306,6 +308,23 @@ function App() {
     }, 1000)
     return () => window.clearInterval(timer)
   }, [screen])
+
+  useEffect(() => {
+    if (screen !== 'exam' || !testQuestions.length) return
+    setQuestionSecondsLeft(60)
+    const questionTimer = window.setInterval(() => {
+      setQuestionSecondsLeft((remaining) => {
+        if (remaining <= 1) {
+          window.clearInterval(questionTimer)
+          if (current >= testQuestions.length - 1) void submitExam()
+          else setCurrent((index) => index + 1)
+          return 0
+        }
+        return remaining - 1
+      })
+    }, 1000)
+    return () => window.clearInterval(questionTimer)
+  }, [screen, current, testQuestions.length])
 
   const objectiveScore = finalObjectiveScore
   const answeredCount = Object.keys(answers).length
@@ -895,7 +914,7 @@ function App() {
             </div>
           </aside>
           <section className="question-card">
-            <div className="question-meta"><span>السؤال {current + 1} من {testQuestions.length}</span><span className={question.type === 'essay' ? 'essay-tag' : ''}>{question.type === 'essay' ? 'مقالى • تصحيح يدوي' : 'موضوعي • درجتان'}</span></div>
+            <div className="question-meta"><span>السؤال {current + 1} من {testQuestions.length}</span><span>الوقت المتبقي للسؤال: {String(Math.floor(questionSecondsLeft / 60)).padStart(2, '0')}:{String(questionSecondsLeft % 60).padStart(2, '0')}</span><span className={question.type === 'essay' ? 'essay-tag' : ''}>{question.type === 'essay' ? 'مقالي • تصحيح يدوي' : 'موضوعي'}</span></div>
             <h1>{question.text}</h1>
             {question.type === 'objective' ? (
               <div className="options">
