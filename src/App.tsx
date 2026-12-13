@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, CheckCircle2, Clock3, FileText, LayoutDashboard, LogOut, ShieldCheck, UserRound } from 'lucide-react'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 import './App.css'
@@ -46,6 +46,8 @@ function App() {
   const [resetNotice, setResetNotice] = useState('')
   const [dashboardData, setDashboardData] = useState<any>(null)
   const [dashboardLoading, setDashboardLoading] = useState(false)
+  const [liveNotice, setLiveNotice] = useState('')
+  const seenAttemptIds = useRef<Set<string>>(new Set())
   const [dashboardError, setDashboardError] = useState('')
   const [questionBank, setQuestionBank] = useState<any[]>([])
   const [questionDrafts, setQuestionDrafts] = useState<Record<string,{answer:string;rubric:string}>>({})
@@ -191,16 +193,44 @@ function App() {
   useEffect(() => {
     if (screen !== 'dashboard' || !adminAuthorized || !supabase) return
     let cancelled = false
-    setDashboardLoading(true)
-    setDashboardError('')
-    supabase.rpc('get_admin_dashboard_data').then(({data,error}) => {
+    let firstLoad = true
+    const refreshDashboard = async () => {
+      const { data, error } = await supabase!.rpc('get_admin_dashboard_data')
       if (cancelled) return
-      if (error) setDashboardError('تعذر تحميل بيانات لوحة المدير: '+error.message)
-      else setDashboardData(data)
+      if (error) {
+        setDashboardError('تعذر تحميل بيانات لوحة المدير: ' + error.message)
+        setDashboardLoading(false)
+        return
+      }
+      const people = Array.isArray(data?.applicants) ? data.applicants : []
+      const attempts = people.flatMap((person: any) => (person.attempts || [])
+        .filter((attempt: any) => attempt.submitted_at)
+        .map((attempt: any) => ({ ...attempt, applicant_name: person.full_name, applicant_id: person.id, job_title: person.job_title })))
+      const currentIds = new Set<string>(attempts.map((attempt: any) => attempt.id))
+      if (!firstLoad) {
+        const fresh = attempts.find((attempt: any) => !seenAttemptIds.current.has(attempt.id))
+        if (fresh) setLiveNotice('تم استلام اختبار جديد من ' + fresh.applicant_name + ' — النتيجة محفوظة داخل ملفه.')
+      }
+      seenAttemptIds.current = currentIds
+      firstLoad = false
+      setDashboardData(data)
+      setDashboardError('')
       setDashboardLoading(false)
-    })
-    return () => { cancelled = true }
-  }, [screen,adminAuthorized])
+    }
+    setDashboardLoading(true)
+    void refreshDashboard()
+    const refreshTimer = window.setInterval(() => { void refreshDashboard() }, 15000)
+    const channel = supabase.channel('hr-admin-live-updates')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'test_attempts' }, () => { void refreshDashboard() })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'applicants' }, () => { void refreshDashboard() })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'applicant_documents' }, () => { void refreshDashboard() })
+      .subscribe()
+    return () => {
+      cancelled = true
+      window.clearInterval(refreshTimer)
+      void supabase!.removeChannel(channel)
+    }
+  }, [screen, adminAuthorized])
 
   useEffect(() => {
     if (screen !== 'dashboard' || !adminAuthorized || !supabase) return
@@ -266,7 +296,7 @@ function App() {
     attempts:adminApplicants.reduce((sum:number,p:any)=>sum+(p.attempts?.length||0),0),
     docs:adminApplicants.reduce((sum:number,p:any)=>sum+(p.documents?.length||0),0),
     missingCv:adminApplicants.filter((p:any)=>!(p.documents||[]).some((d:any)=>d.document_type==='cv')).length,
-    pending:adminApplicants.reduce((sum:number,p:any)=>sum+(p.attempts||[]).reduce((n:number,t:any)=>n+(t.responses||[]).filter((r:any)=>r.requires_manual_grading && r.grading_status!=='graded').length,0),0),
+    pending:adminApplicants.reduce((sum:number,p:any)=>sum+(p.attempts||[]).reduce((n:number,t:any)=>n+(t.responses||[]).filter((r:any)=>r.requires_manual_grading && r.id && r.answer!==null && r.answer!=='' && r.grading_status!=='graded').length,0),0),
     unanswered:adminApplicants.reduce((sum:number,p:any)=>sum+(p.attempts||[]).reduce((n:number,t:any)=>n+(t.responses||[]).filter((r:any)=>!r.id || r.answer===null || r.answer==='').length,0),0)
   }
   const exportAdminApplicants = () => {
@@ -404,6 +434,26 @@ function App() {
         </aside>
         <main className="dashboard-main">
           <header className="dashboard-header"><div><span>مرحباً بك</span><h1>لوحة الموارد البشرية</h1></div><div className="avatar">HR</div></header>
+          <section className="table-card hr-notifications" aria-live="polite">
+            <div className="table-title"><div><h2>إشعارات الاختبارات والطلبات الجديدة</h2><p>تتحدث تلقائياً عند تسليم اختبار أو وصول مستند جديد، وتبقى تفاصيل كل متقدم داخل ملفه.</p></div><span className="admin-live-status">تحديث تلقائي كل 15 ثانية</span></div>
+            {liveNotice && <div className="admin-health-note">{liveNotice}<button type="button" className="secondary-btn" onClick={()=>setLiveNotice('')}>إخفاء</button></div>}
+            {adminApplicants.flatMap((person:any)=>(person.attempts||[]).filter((attempt:any)=>attempt.submitted_at).map((attempt:any)=>({...attempt,applicant_name:person.full_name,applicant_id:person.id,job_title:person.job_title,documents:person.documents||[]})))
+              .sort((a:any,b:any)=>new Date(b.submitted_at).getTime()-new Date(a.submitted_at).getTime()).slice(0,8).length
+              ? <div className="hr-notification-list">{adminApplicants.flatMap((person:any)=>(person.attempts||[]).filter((attempt:any)=>attempt.submitted_at).map((attempt:any)=>({...attempt,applicant_name:person.full_name,applicant_id:person.id,job_title:person.job_title,documents:person.documents||[]})))
+                .sort((a:any,b:any)=>new Date(b.submitted_at).getTime()-new Date(a.submitted_at).getTime()).slice(0,8).map((attempt:any,index:number)=>{
+                  const answered=(attempt.responses||[]).filter((answer:any)=>answer.id&&answer.answer!==null&&answer.answer!=='').length
+                  const total=(attempt.responses||[]).length
+                  const rankedIndex=rankedApplicants.findIndex((candidate:any)=>candidate.id===attempt.applicant_id)
+                  return <article key={attempt.id}>
+                    <div><b>{attempt.applicant_name}</b><small>{attempt.job_title||'وظيفة غير محددة'} · {new Date(attempt.submitted_at).toLocaleString('ar')}</small></div>
+                    <strong>{attempt.total_score??0} / {attempt.total_points??100}</strong>
+                    <span>{answered} من {total} إجابة</span>
+                    <span>{attempt.status==='pending_manual_review'?'بانتظار التصحيح':rankedIndex>=0?'الترتيب '+(rankedIndex+1):'تم التسليم'}</span>
+                    <button type="button" className="secondary-btn" onClick={()=>{setSelectedApplicantId(attempt.applicant_id);setSelectedAttemptId(attempt.id);setAdminView('overview')}}>فتح الملف والنتيجة</button>
+                  </article>
+                })}</div>
+              : <p className="empty-answer">لا توجد اختبارات مسلّمة حتى الآن. ستظهر هنا فور تسليم المتقدم للاختبار.</p>}
+          </section>
           {adminView==='ranking' && <section className="ranking-workspace">
             <div className="ranking-heading"><div><span className="eyebrow">تحليل المفاضلة الوظيفية</span><h2>ترتيب المتقدمين ومعدلاتهم</h2><p>مقارنة جميع المتقدمين الذين لديهم نتيجة اختبار محفوظة، مع ترتيب تنازلي حسب النسبة المئوية.</p></div><button className="secondary-btn" type="button" onClick={exportRanking}>تصدير الترتيب CSV</button></div>
             <div className="ranking-filters">
@@ -639,8 +689,8 @@ function App() {
           <div className="result-icon"><CheckCircle2 size={38} /></div>
           <span className="eyebrow">تم تسليم الاختبار</span>
           <h1>شكراً لك يا {name}</h1>
-          <p>تم حفظ إجاباتك في قاعدة البيانات. الأسئلة المقالية بانتظار مراجعة قسم الموارد البشرية.</p>
-          <div className="score-box"><span>الدرجة الآلية</span><strong>{objectiveScore}<small> / 80</small></strong></div>
+          <p>تم حفظ إجاباتك في قاعدة البيانات، وأصبح طلبك ونتيجتك متاحين لقسم الموارد البشرية داخل المنصة. إذا وجدت إجابات مقالية فستُستكمل درجتها بعد المراجعة.</p>
+          <div className="score-box"><span>الدرجة الآلية الأولية</span><strong>{objectiveScore}<small> / 100</small></strong></div>
           <p>يمكنك إغلاق هذه الصفحة الآن.</p>
         </div>
       </div>
