@@ -35,6 +35,7 @@ function App() {
   const [testToken, setTestToken] = useState('')
   const [attemptId, setAttemptId] = useState('')
   const [finalObjectiveScore, setFinalObjectiveScore] = useState(0)
+  const [finalObjectiveTotal, setFinalObjectiveTotal] = useState(100)
   const [examError, setExamError] = useState('')
   const [secondsLeft, setSecondsLeft] = useState(3600)
   const [questionSecondsLeft, setQuestionSecondsLeft] = useState(60)
@@ -477,6 +478,7 @@ function App() {
       return
     }
     setFinalObjectiveScore(Number(data?.objective_score || 0))
+    setFinalObjectiveTotal(Number(data?.total_points || testQuestions.reduce((sum, question) => sum + Number(question.points || 0), 0) || 100))
     setScreen('result')
   }
 
@@ -885,7 +887,7 @@ function App() {
           <span className="eyebrow">تم تسليم الاختبار</span>
           <h1>شكراً لك يا {name}</h1>
           <p>تم حفظ إجاباتك في قاعدة البيانات، وأصبح طلبك ونتيجتك متاحين لقسم الموارد البشرية داخل المنصة. إذا وجدت إجابات مقالية فستُستكمل درجتها بعد المراجعة.</p>
-          <div className="score-box"><span>الدرجة الآلية الأولية</span><strong>{objectiveScore}<small> / 100</small></strong></div>
+          <div className="score-box"><span>الدرجة الآلية الأولية</span><strong>{objectiveScore}<small> / {finalObjectiveTotal} نقطة</small></strong><p>النسبة المئوية: {finalObjectiveTotal ? Math.round((objectiveScore / finalObjectiveTotal) * 10000) / 100 : 0}%</p></div>
           <p>يمكنك إغلاق هذه الصفحة الآن.</p>
         </div>
       </div>
@@ -982,7 +984,7 @@ function App() {
             <div className="form-section-title">إرفاق المستندات (PDF أو Word أو صور، حتى 10 ميجابايت لكل ملف)</div>
             {([{key:'cv',label:'السيرة الذاتية (اختياري)'},{key:'national_id',label:'صورة الهوية (اختياري)'},{key:'qualification',label:'المؤهل العلمي (اختياري)'},{key:'experience',label:'شهادات الخبرة (اختياري)'},{key:'courses',label:'الدورات التدريبية (اختياري)'},{key:'photo',label:'الصورة الشخصية (اختياري)'},{key:'other',label:'مرفقات إضافية (اختياري)'}] as const).map(item=><label key={item.key}>{item.label}<input type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp" onChange={e=>{const f=e.target.files?.[0]||null;if(f&&f.size>10*1024*1024){setRegistrationNotice('حجم الملف يتجاوز 10 ميجابايت.');e.target.value='';return;}setApplicantFiles({...applicantFiles,[item.key]:f})}} /></label>)}
             <label>ملاحظات إضافية<textarea rows={3} value={profile.application_notes} onChange={e=>setProfile({...profile,application_notes:e.target.value})} /></label>
-            <div className="exam-info"><div><Clock3 size={20}/><span><b>{isFoodEngineeringTrack ? '90 دقيقة' : '60 دقيقة'}</b><small>مدة الاختبار</small></span></div><div><ShieldCheck size={20}/><span><b>100 درجة</b><small>{isFoodEngineeringTrack ? '50 سؤالاً تخصصياً' : 'أسئلة تخصصية'}</small></span></div></div>
+            <div className="exam-info"><div><Clock3 size={20}/><span><b>90 دقيقة</b><small>مدة الاختبار</small></span></div><div><ShieldCheck size={20}/><span><b>{isFoodEngineeringTrack || /جودة|quality/i.test(position) ? '100 درجة' : '136 نقطة'}</b><small>مجموع نقاط الاختبار</small></span></div></div>
             {registrationNotice && <p className="setup-note" role="status">{registrationNotice}</p>}
             {!isSupabaseConfigured && <p className="setup-note">الوضع التجريبي نشط: أضف متغيرات Supabase لربط التسجيلات بقاعدة البيانات.</p>}
             <button className="primary-btn start-btn" type="submit" disabled={registrationLoading}>{registrationLoading ? "جارٍ تسجيل البيانات..." : "بدء الاختبار"} <ArrowLeft size={19} /></button>
