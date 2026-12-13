@@ -23,6 +23,9 @@ function App() {
   const [profile, setProfile] = useState({ date_of_birth:'', gender:'', marital_status:'', city:'', address:'', qualification:'', major:'', university:'', graduation_year:'', experience_years:'', previous_employer:'', skills:'', languages:'', expected_salary:'', availability_date:'', application_notes:'' })
   const [applicantFiles, setApplicantFiles] = useState<Record<string, File | null>>({})
   const [selectedApplicantId, setSelectedApplicantId] = useState('')
+  const [selectedAttemptId, setSelectedAttemptId] = useState('')
+  const [reviewDrafts, setReviewDrafts] = useState<Record<string, { score: string; feedback: string }>>({})
+  const [adminFileBusy, setAdminFileBusy] = useState(false)
   const [testLink, setTestLink] = useState('')
   const [position, setPosition] = useState('محاسب')
   const [current, setCurrent] = useState(0)
@@ -357,20 +360,70 @@ function App() {
               </tbody>
             </table>
           </section>
-          {(() => { const person = dashboardData?.applicants?.find((x:any)=>x.id===selectedApplicantId); if(!person) return null; return <section className="table-card applicant-detail">
-            <div className="table-title"><div><h2>ملف المتقدم: {person.full_name}</h2><p>البيانات الشخصية والمؤهلات والمستندات المرفقة</p></div><button type="button" onClick={()=>setSelectedApplicantId('')}>إغلاق الملف</button></div>
-            <div className="applicant-detail-grid">
-              {([['رقم الهوية',person.national_id],['الجوال',person.phone],['البريد',person.email],['المدينة',person.city],['العنوان',person.address],['الميلاد',person.date_of_birth],['الجنس',person.gender],['الحالة الاجتماعية',person.marital_status],['المؤهل',person.qualification],['التخصص',person.major],['الجامعة',person.university],['سنة التخرج',person.graduation_year],['سنوات الخبرة',person.experience_years],['جهة العمل السابقة',person.previous_employer],['المهارات',person.skills],['اللغات',person.languages],['الراتب المتوقع',person.expected_salary],['المباشرة',person.availability_date],['ملاحظات',person.application_notes]] as any[]).map(([label,value])=><div key={label}><small>{label}</small><strong>{value||'—'}</strong></div>)}
-            </div>
-            <div className="table-title"><div><h2>الاختبار والإجابات</h2><p>الإجابات المسجلة لكل سؤال ونتيجة التصحيح</p></div></div>
-            <div className="answers-list">{(person.responses||[]).length ? person.responses.map((answer:any,index:number)=><article key={answer.question_id||index}>
-              <strong>{index+1}. {answer.question_text||'السؤال'}</strong>
-              <p><b>إجابة المتقدم:</b> {typeof answer.answer==='string'?answer.answer:JSON.stringify(answer.answer??'—')}</p>
-              <small>الدرجة: {answer.awarded_points??0} {answer.grading_status==='pending'?'• بانتظار التصحيح اليدوي':answer.is_correct===true?'• صحيحة':answer.is_correct===false?'• غير صحيحة':''}</small>
-            </article>) : <p className="empty-answer">لا توجد إجابات محفوظة لهذه المحاولة حتى الآن.</p>}</div>
-            <div className="table-title"><div><h2>المستندات المرفقة</h2><p>{person.documents?.length||0} ملف محفوظ</p></div></div>
-            <div className="document-list">{(person.documents||[]).map((doc:any)=><div key={doc.id}><span><b>{({cv:'السيرة الذاتية',national_id:'الهوية',qualification:'المؤهل',experience:'الخبرة',courses:'الدورات',photo:'الصورة الشخصية',other:'مرفق إضافي'} as any)[doc.document_type]||doc.document_type}</b><small>{doc.file_name}</small></span><button type="button" className="secondary-btn" onClick={async()=>{const {data,error}=await supabase!.storage.from('applicant-files').createSignedUrl(doc.file_path,60);if(error||!data?.signedUrl){setDashboardError('تعذر فتح المستند.');return;}window.open(data.signedUrl,'_blank','noopener,noreferrer')}}>فتح / تنزيل</button></div>)}</div>
-          </section> })()}
+          {(() => {
+            const person = dashboardData?.applicants?.find((x:any)=>x.id===selectedApplicantId);
+            if(!person) return null;
+            const attempts = person.attempts || [];
+            const attempt = attempts.find((x:any)=>x.id===selectedAttemptId) || attempts[0];
+            return <section className="table-card applicant-detail" id="selected-applicant-file">
+              <div className="table-title"><div><h2>الملف الوظيفي الكامل: {person.full_name}</h2><p>الرقم التعريفي: {person.id}</p></div><button type="button" onClick={()=>{setSelectedApplicantId('');setSelectedAttemptId('')}}>إغلاق الملف</button></div>
+              <div className="applicant-detail-grid">
+                {([['رقم الهوية',person.national_id],['الجوال',person.phone],['البريد',person.email],['الوظيفة',person.job_title],['المدينة',person.city],['العنوان',person.address],['الميلاد',person.date_of_birth],['الجنس',person.gender],['الحالة الاجتماعية',person.marital_status],['المؤهل',person.qualification],['التخصص',person.major],['الجامعة',person.university],['سنة التخرج',person.graduation_year],['سنوات الخبرة',person.experience_years],['جهة العمل السابقة',person.previous_employer],['المهارات',person.skills],['اللغات',person.languages],['الراتب المتوقع',person.expected_salary],['المباشرة',person.availability_date],['ملاحظات',person.application_notes]] as any[]).map(([label,value])=><div key={label}><small>{label}</small><strong>{value||'—'}</strong></div>)}
+              </div>
+              <div className="table-title"><div><h2>الاختبارات والدرجات</h2><p>{attempts.length} محاولة اختبار مسجلة</p></div>
+                {attempts.length>0 && <select aria-label="اختر محاولة الاختبار" value={attempt?.id||''} onChange={e=>setSelectedAttemptId(e.target.value)}>{attempts.map((x:any,index:number)=><option key={x.id} value={x.id}>المحاولة {attempts.length-index} – {x.status==='completed'?'مكتمل':x.status==='pending_manual_review'?'بانتظار التصحيح':'قيد الاختبار'} – {x.total_score??0}/{x.total_points??100}</option>)}</select>}
+              </div>
+              {attempt ? <div className="attempt-summary"><span>الحالة: <b>{attempt.status==='completed'?'مكتمل':attempt.status==='pending_manual_review'?'بانتظار التصحيح اليدوي':'قيد الاختبار'}</b></span><span>الدرجة: <b>{attempt.total_score??0} / {attempt.total_points??100}</b></span><span>التسليم: <b>{attempt.submitted_at?new Date(attempt.submitted_at).toLocaleString('ar'): 'لم يسلّم'}</b></span></div> : <p className="empty-answer">لا توجد محاولة اختبار لهذا المتقدم.</p>}
+              <div className="answers-list">{(attempt?.responses||[]).length ? attempt.responses.map((answer:any,index:number)=>{
+                const draft=reviewDrafts[answer.id]||{score:String(answer.awarded_points??0),feedback:answer.reviewer_feedback||''};
+                const manual=answer.requires_manual_grading===true;
+                return <article key={answer.id||index}>
+                  <strong>{index+1}. {answer.question_text||'السؤال'}</strong>
+                  <p><b>إجابة المتقدم:</b> {typeof answer.answer==='string'?answer.answer:JSON.stringify(answer.answer??'—')}</p>
+                  {!manual && <p><b>الإجابة النموذجية:</b> {typeof answer.correct_answer==='string'?answer.correct_answer:JSON.stringify(answer.correct_answer??'—')}</p>}
+                  <small>درجة السؤال: {answer.question_points??0} • الدرجة الممنوحة: {answer.awarded_points??0} • {answer.grading_status==='pending'?'بانتظار التصحيح':answer.is_correct===true?'صحيحة':answer.is_correct===false?'غير صحيحة':'تمت المراجعة'}</small>
+                  {manual && <div className="manual-review">
+                    <label>درجة المتقدم (من {answer.question_points})<input type="number" min="0" max={answer.question_points} step="0.5" value={draft.score} onChange={e=>setReviewDrafts({...reviewDrafts,[answer.id]:{...draft,score:e.target.value}})} /></label>
+                    <label>ملاحظات المصحح<textarea rows={2} value={draft.feedback} onChange={e=>setReviewDrafts({...reviewDrafts,[answer.id]:{...draft,feedback:e.target.value}})} /></label>
+                    <button type="button" className="secondary-btn" onClick={async()=>{
+                      const score=Number(draft.score);
+                      if(!Number.isFinite(score)||score<0||score>Number(answer.question_points)){setDashboardError('الدرجة المدخلة خارج نطاق درجة السؤال.');return;}
+                      const {error}=await supabase!.rpc('review_test_response',{p_response_id:answer.id,p_awarded_points:score,p_feedback:draft.feedback});
+                      if(error){setDashboardError('تعذر حفظ التصحيح: '+error.message);return;}
+                      const {data,error:refreshError}=await supabase!.rpc('get_admin_dashboard_data');
+                      if(refreshError)setDashboardError(refreshError.message);else{setDashboardData(data);setDashboardError('تم حفظ التصحيح وتحديث الدرجة النهائية.');}
+                    }}>حفظ التصحيح</button>
+                  </div>}
+                </article>
+              }) : <p className="empty-answer">لا توجد إجابات محفوظة في هذه المحاولة.</p>}</div>
+              <div className="table-title"><div><h2>المستندات والملفات</h2><p>{person.documents?.length||0} ملف محفوظ</p></div></div>
+              <div className="document-list">
+                {(person.documents||[]).map((doc:any)=><div key={doc.id}><span><b>{({cv:'السيرة الذاتية',national_id:'الهوية',qualification:'المؤهل',experience:'الخبرة',courses:'الدورات',photo:'الصورة الشخصية',other:'مرفق إضافي'} as any)[doc.document_type]||doc.document_type}</b><small>{doc.file_name}</small></span><button type="button" className="secondary-btn" onClick={async()=>{const {data,error}=await supabase!.storage.from('applicant-files').createSignedUrl(doc.file_path,300);if(error||!data?.signedUrl){setDashboardError('تعذر فتح المستند: '+(error?.message||''));return;}window.open(data.signedUrl,'_blank','noopener,noreferrer')}}>فتح / تنزيل</button></div>)}
+              </div>
+              <div className="admin-upload">
+                <label>إضافة ملف إلى ملف المتقدم
+                  <select id="admin-document-type"><option value="cv">السيرة الذاتية</option><option value="national_id">الهوية</option><option value="qualification">المؤهل</option><option value="experience">شهادة خبرة</option><option value="courses">دورات</option><option value="photo">صورة شخصية</option><option value="other">مرفق آخر</option></select>
+                  <input type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp" disabled={adminFileBusy} onChange={async e=>{
+                    const file=e.target.files?.[0]; if(!file)return;
+                    if(file.size>10*1024*1024){setDashboardError('حجم الملف أكبر من 10 ميجابايت.');e.target.value='';return;}
+                    setAdminFileBusy(true);setDashboardError('');
+                    try{
+                      const type=(document.getElementById('admin-document-type') as HTMLSelectElement)?.value||'other';
+                      const path=`applicants/${person.id}/${crypto.randomUUID()}-${file.name.replace(/[^\\p{L}\\p{N}._-]/gu,'_')}`;
+                      const {error:uploadError}=await supabase!.storage.from('applicant-files').upload(path,file,{upsert:false,contentType:file.type});
+                      if(uploadError)throw uploadError;
+                      const {error:saveError}=await supabase!.rpc('save_applicant_documents',{p_applicant_id:person.id,p_documents:[{document_type:type,file_name:file.name,file_path:path,mime_type:file.type,size_bytes:file.size}]});
+                      if(saveError)throw saveError;
+                      const {data,error}=await supabase!.rpc('get_admin_dashboard_data');if(error)throw error;
+                      setDashboardData(data);setDashboardError('تم رفع الملف وربطه بملف المتقدم بنجاح.');
+                    }catch(err){setDashboardError('تعذر رفع الملف: '+(err instanceof Error?err.message:'خطأ غير معروف'));}
+                    finally{setAdminFileBusy(false);e.target.value='';}
+                  }} />
+                </label>
+                {adminFileBusy&&<small>جارٍ رفع الملف وحفظه...</small>}
+              </div>
+            </section>
+          })()}
         </main>
       </div>
     )
