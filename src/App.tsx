@@ -951,7 +951,7 @@ function App() {
             <label>المدينة / المحافظة<input value={profile.city} onChange={e=>setProfile({...profile,city:e.target.value})} placeholder="مثال: إب" /></label>
             <label>العنوان التفصيلي<input value={profile.address} onChange={e=>setProfile({...profile,address:e.target.value})} /></label>
             <div className="form-section-title">المؤهلات والخبرات</div>
-            <label>الوظيفة المتقدم إليها<select value={position} onChange={(e) => setPosition(e.target.value)}><option>محاسب</option><option>محاسب تكاليف</option><option>محاسب مبيعات</option><option>مدقق مالي</option></select></label>
+            <label>الوظيفة المتقدم إليها<select value={position} onChange={(e) => setPosition(e.target.value)}><option>محاسب</option><option>محاسب تكاليف</option><option>محاسب مبيعات</option><option>مدقق مالي</option><option>مراقب جودة</option><option>مراقبة جودة</option><option>أخصائي جودة</option></select></label>
             <label>المؤهل العلمي<input value={profile.qualification} onChange={e=>setProfile({...profile,qualification:e.target.value})} placeholder="ثانوي / دبلوم / بكالوريوس..." /></label>
             <label>التخصص<input value={profile.major} onChange={e=>setProfile({...profile,major:e.target.value})} /></label>
             <label>الجامعة أو المعهد<input value={profile.university} onChange={e=>setProfile({...profile,university:e.target.value})} /></label>
