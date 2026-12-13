@@ -539,17 +539,27 @@ function App() {
               <div className="applicant-detail-grid">
                 {([['رقم الهوية',person.national_id],['الجوال',person.phone],['البريد',person.email],['الوظيفة',person.job_title],['المدينة',person.city],['العنوان',person.address],['الميلاد',person.date_of_birth],['الجنس',person.gender],['الحالة الاجتماعية',person.marital_status],['المؤهل',person.qualification],['التخصص',person.major],['الجامعة',person.university],['سنة التخرج',person.graduation_year],['سنوات الخبرة',person.experience_years],['جهة العمل السابقة',person.previous_employer],['المهارات',person.skills],['اللغات',person.languages],['الراتب المتوقع',person.expected_salary],['المباشرة',person.availability_date],['ملاحظات',person.application_notes]] as any[]).map(([label,value])=><div key={label}><small>{label}</small><strong>{value||'—'}</strong></div>)}
               </div>
-              <div className="table-title"><div><h2>الاختبارات والدرجات</h2><p>{attempts.length} محاولة اختبار مسجلة</p></div>
-                {attempts.length>0 && <select aria-label="اختر محاولة الاختبار" value={attempt?.id||''} onChange={e=>setSelectedAttemptId(e.target.value)}>{attempts.map((x:any,index:number)=><option key={x.id} value={x.id}>المحاولة {attempts.length-index} – {x.status==='completed'?'مكتمل':x.status==='pending_manual_review'?'بانتظار التصحيح':'قيد الاختبار'} – {x.total_score??0}/{x.total_points??100}</option>)}</select>}
-              </div>
-              {attempt ? <div className="attempt-summary"><span>الحالة: <b>{attempt.status==='completed'?'مكتمل':attempt.status==='pending_manual_review'?'بانتظار التصحيح اليدوي':'قيد الاختبار'}</b></span><span>الدرجة: <b>{attempt.total_score??0} / {attempt.total_points??100}</b></span><span>التسليم: <b>{attempt.submitted_at?new Date(attempt.submitted_at).toLocaleString('ar'): 'لم يسلّم'}</b></span></div> : <p className="empty-answer">لا توجد محاولة اختبار لهذا المتقدم.</p>}
+              <div className="table-title"><div><h2>سجل الاختبارات والمحاولات</h2><p>إجمالي المحاولات المسجلة: {attempts.length} — اختر محاولة لعرض أسئلتها وإجاباتها كاملة.</p></div></div>
+              {attempts.length>0 && <div className="attempt-history-grid">
+                {attempts.map((x:any,index:number)=><button key={x.id} type="button" className={attempt?.id===x.id?'attempt-history-card selected':'attempt-history-card'} onClick={()=>setSelectedAttemptId(x.id)}>
+                  <span className="attempt-history-top"><b>المحاولة {attempts.length-index}</b><small>{x.status==='completed'?'مكتمل':x.status==='pending_manual_review'?'بانتظار التصحيح':'قيد الاختبار'}</small></span>
+                  <strong>{x.total_score??0} / {x.total_points??100}</strong>
+                  <span className="attempt-history-date">بدأت: {x.started_at?new Date(x.started_at).toLocaleString('ar'):'غير متاح'}</span>
+                  <span className="attempt-history-date">التسليم: {x.submitted_at?new Date(x.submitted_at).toLocaleString('ar'):'لم يسلّم'}</span>
+                </button>)}
+              </div>}
+              {attempt ? <div className="attempt-summary"><span>الحالة: <b>{attempt.status==='completed'?'مكتمل':attempt.status==='pending_manual_review'?'بانتظار التصحيح اليدوي':'قيد الاختبار'}</b></span><span>الدرجة: <b>{attempt.total_score??0} / {attempt.total_points??100}</b></span><span>بداية الاختبار: <b>{attempt.started_at?new Date(attempt.started_at).toLocaleString('ar'):'—'}</b></span><span>الموعد النهائي: <b>{attempt.deadline_at?new Date(attempt.deadline_at).toLocaleString('ar'):'—'}</b></span><span>التسليم: <b>{attempt.submitted_at?new Date(attempt.submitted_at).toLocaleString('ar'): 'لم يسلّم'}</b></span><span>عدد الأسئلة: <b>{(attempt.responses||[]).length}</b></span></div> : <p className="empty-answer">لا توجد محاولة اختبار لهذا المتقدم.</p>}
               <div className="answers-list">{(attempt?.responses||[]).length ? attempt.responses.map((answer:any,index:number)=>{
                 const draft=reviewDrafts[answer.id]||{score:String(answer.awarded_points??0),feedback:answer.reviewer_feedback||''};
                 const manual=answer.requires_manual_grading===true;
                 return <article key={answer.id||index}>
                   <strong>{index+1}. {answer.question_text||'السؤال'}</strong>
+                  <p><b>نوع السؤال:</b> {answer.question_type==='essay'?'مقالي':answer.question_type==='objective'?'موضوعي':answer.question_type||'—'} · <b>الدرجة الكاملة:</b> {answer.question_points??0}</p>
+                  {Array.isArray(answer.options)&&answer.options.length>0&&<p><b>خيارات السؤال:</b> {answer.options.map((option:any,i:number)=>`${i+1}) ${typeof option==='string'?option:JSON.stringify(option)}`).join(' | ')}</p>
                   <p><b>إجابة المتقدم:</b> {answer.id ? (typeof answer.answer==='string'?answer.answer:JSON.stringify(answer.answer??'—')) : 'لم يقدم إجابة عن هذا السؤال'}</p>
                   <p><b>الإجابة الصحيحة / النموذجية:</b> {typeof answer.correct_answer==='string'?answer.correct_answer:JSON.stringify(answer.correct_answer??'—')}</p>
+                  {answer.grading_rubric&&<p><b>معايير التصحيح:</b> {answer.grading_rubric}</p>}
+                  {answer.time_spent_seconds!=null&&<p><b>الوقت المستغرق:</b> {Math.floor(answer.time_spent_seconds/60)} دقيقة و{answer.time_spent_seconds%60} ثانية</p>
                   <div className="answer-result-row">
                     <span className={manual?'answer-pending':answer.is_correct===true?'answer-correct':answer.is_correct===false?'answer-wrong':'answer-pending'}>{manual?(answer.grading_status==='graded'?'تم التصحيح اليدوي':'بانتظار التصحيح اليدوي'):answer.is_correct===true?'إجابة صحيحة':answer.is_correct===false?'إجابة خاطئة':'لم تُصحح'}</span>
                     <span>درجة السؤال: <b>{answer.question_points??0}</b></span>
