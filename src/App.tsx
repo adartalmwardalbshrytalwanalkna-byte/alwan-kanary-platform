@@ -130,6 +130,10 @@ function App() {
   const [hrModuleBusy,setHrModuleBusy]=useState(false)
   const [rankingJobFilter, setRankingJobFilter] = useState('all')
   const [rankingMinimum, setRankingMinimum] = useState('0')
+  const [evaluationApplicant, setEvaluationApplicant] = useState<any>(null)
+  const [evaluationDraft, setEvaluationDraft] = useState({practical_score:'0',interview_score:'0',qualification_score:'0',notes:''})
+  const [evaluationNotice, setEvaluationNotice] = useState('')
+  const [evaluationBusy, setEvaluationBusy] = useState(false)
   const [selectedApplicantIds, setSelectedApplicantIds] = useState<string[]>([])
   const [bulkHiringStatus, setBulkHiringStatus] = useState('under_review')
   const [bulkActionBusy, setBulkActionBusy] = useState(false)
@@ -528,6 +532,33 @@ function App() {
     .filter((p:any)=>rankingJobFilter==='all'||p.job_title===rankingJobFilter)
     .filter((p:any)=>p.scorePercent>=Number(rankingMinimum))
     .sort((a:any,b:any)=>b.scorePercent-a.scorePercent || Number(b.exam_pct)-Number(a.exam_pct))
+  const openApplicantEvaluation = async (person:any) => {
+    if (!supabase) return
+    setEvaluationApplicant(person)
+    setEvaluationNotice('')
+    setEvaluationBusy(true)
+    const {data,error}=await supabase.from('applicant_evaluations').select('practical_score,interview_score,qualification_score,notes').eq('applicant_id',person.id).maybeSingle()
+    if(error){setEvaluationNotice('تعذر تحميل التقييم السابق: '+error.message)}
+    else setEvaluationDraft({practical_score:String(data?.practical_score??0),interview_score:String(data?.interview_score??0),qualification_score:String(data?.qualification_score??0),notes:data?.notes||''})
+    setEvaluationBusy(false)
+  }
+  const saveApplicantEvaluation = async () => {
+    if(!supabase||!evaluationApplicant)return
+    const values=[evaluationDraft.practical_score,evaluationDraft.interview_score,evaluationDraft.qualification_score].map(Number)
+    if(values.some(v=>!Number.isFinite(v)||v<0||v>100)){setEvaluationNotice('كل درجة يجب أن تكون بين 0 و100.');return}
+    setEvaluationBusy(true);setEvaluationNotice('')
+    const payload={applicant_id:evaluationApplicant.id,practical_score:values[0],interview_score:values[1],qualification_score:values[2],notes:evaluationDraft.notes.trim(),updated_at:new Date().toISOString()}
+    const {data:existing,error:readError}=await supabase.from('applicant_evaluations').select('id').eq('applicant_id',evaluationApplicant.id).maybeSingle()
+    if(readError){setEvaluationNotice('تعذر التحقق من التقييم السابق: '+readError.message);setEvaluationBusy(false);return}
+    const result=existing?.id
+      ? await supabase.from('applicant_evaluations').update(payload).eq('id',existing.id)
+      : await supabase.from('applicant_evaluations').insert(payload)
+    if(result.error){setEvaluationNotice('تعذر حفظ التقييم: '+result.error.message);setEvaluationBusy(false);return}
+    const refreshed=await supabase.rpc('get_admin_candidate_ranking',{p_variant_group:null})
+    if(!refreshed.error)setWeightedRanking(Array.isArray(refreshed.data)?refreshed.data.map((p:any)=>({...p,scorePercent:Number(p.weighted_score)||0})):[])
+    setEvaluationNotice('تم حفظ التقييم وتحديث المفاضلة.')
+    setEvaluationBusy(false)
+  }
   const rankingPendingReview = adminApplicants.filter((p:any)=>p.attempt_status==='pending_manual_review').length
   const rankingAverage = rankedApplicants.length ? Math.round(rankedApplicants.reduce((sum:number,p:any)=>sum+p.scorePercent,0)/rankedApplicants.length*100)/100 : 0
   const rankingJobs = [...new Set(adminApplicants.map((p:any)=>p.job_title).filter(Boolean))] as string[]
@@ -838,9 +869,20 @@ function App() {
                 <td><span className="rank-percent">{p.scorePercent.toFixed(2)}%</span></td>
                 <td>{p.attempt_status==='completed'?'مكتمل':p.attempt_status==='pending_manual_review'?'بانتظار التصحيح':'قيد الاختبار'}</td>
                 <td>{hiringStatusLabels[p.hiring_status]||'جديد'}</td>
-                <td><button className="secondary-btn" type="button" onClick={()=>{setSelectedApplicantId(p.id);setSelectedAttemptId('');setAdminView('overview')}}>فتح الملف</button></td>
+                <td><div className="ranking-row-actions"><button className="secondary-btn" type="button" onClick={()=>openApplicantEvaluation(p)}>إدخال التقييم</button><button className="secondary-btn" type="button" onClick={()=>{setSelectedApplicantId(p.id);setSelectedAttemptId('');setAdminView('overview')}}>فتح الملف</button></div></td>
               </tr>):<tr><td colSpan={8} className="ranking-empty">لا توجد نتائج مطابقة. المتقدمون الذين لم يسلموا الاختبار أو لم تسجل لهم درجة لا يدخلون في الترتيب.</td></tr>}</tbody>
             </table></div>
+            {evaluationApplicant && <div className="table-card" style={{marginTop:18,padding:20}}>
+              <div className="table-title"><div><h3>تقييم المتقدم: {evaluationApplicant.full_name}</h3><p>أدخل الدرجات من 0 إلى 100؛ ستُحدّث النتيجة الموزونة بعد الحفظ.</p></div><button className="secondary-btn" type="button" onClick={()=>{setEvaluationApplicant(null);setEvaluationNotice('')}}>إغلاق</button></div>
+              <div className="ranking-filters">
+                <label>التقييم العملي (0–100)<input type="number" min="0" max="100" value={evaluationDraft.practical_score} onChange={e=>setEvaluationDraft({...evaluationDraft,practical_score:e.target.value})}/></label>
+                <label>المقابلة (0–100)<input type="number" min="0" max="100" value={evaluationDraft.interview_score} onChange={e=>setEvaluationDraft({...evaluationDraft,interview_score:e.target.value})}/></label>
+                <label>المؤهل (0–100)<input type="number" min="0" max="100" value={evaluationDraft.qualification_score} onChange={e=>setEvaluationDraft({...evaluationDraft,qualification_score:e.target.value})}/></label>
+              </div>
+              <label style={{display:'block',marginTop:12}}>ملاحظات التقييم<textarea rows={3} value={evaluationDraft.notes} onChange={e=>setEvaluationDraft({...evaluationDraft,notes:e.target.value})}/></label>
+              {evaluationNotice&&<p className="setup-note" role="status">{evaluationNotice}</p>}
+              <button className="primary-btn" type="button" disabled={evaluationBusy} onClick={saveApplicantEvaluation}>{evaluationBusy?'جارٍ الحفظ...':'حفظ التقييم وتحديث الترتيب'}</button>
+            </div>}
             <p className="ranking-disclaimer">ملاحظة: المعدل هنا موزون وفق أوزان كل تخصص (20 تخصصاً). التقييم العملي والمقابلة يبدأان بصفر حتى تُسجّل درجاتهما في سجل التقييم؛ لذلك لا تعتمد قرار التعيين من هذا الترتيب وحده قبل استكمال التقييم البشري.</p>
           </section>}
           {adminView==='overview' && <>
