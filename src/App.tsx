@@ -214,7 +214,7 @@ function App() {
     setCurrent(canResume ? Math.min(Number(saved?.current || 0), Math.max(0, data.questions.length - 1)) : 0)
     setQuestionSecondsLeft(Number(data.questions[canResume ? Math.min(Number(saved?.current || 0), Math.max(0, data.questions.length - 1)) : 0]?.timeLimitSeconds) || 180)
     setAnswers(canResume && saved?.answers ? saved.answers : {})
-    const deadline = data.deadline_at ? new Date(data.deadline_at).getTime() : Date.now() + 3600000
+    const deadline = data.deadline_at ? new Date(data.deadline_at).getTime() : Date.now() + platformSettings.default_exam_duration_minutes * 60000
     setSecondsLeft(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)))
     setScreen('exam')
   }
@@ -1381,7 +1381,7 @@ function App() {
     return (
       <div className="exam-shell" dir="rtl">
         <header className="exam-header">
-          <div className="exam-official-letterhead"><img className="company-logo exam-logo" src="/alwan-logo-official.jpg" alt="شعار شركة ألوان الكناري للصناعات الغذائية" /><div><strong>شركة ألوان الكناري للصناعات الغذائية</strong><b>إدارة الموارد البشرية – قسم التسجيل والقبول</b><small>محافظة إب – السحول – نقطة الأميرة – طريق شعب يافع | 778901496</small></div></div>
+          <div className="exam-official-letterhead"><img className="company-logo exam-logo" src="/alwan-logo-official.jpg" alt="شعار شركة ألوان الكناري للصناعات الغذائية" /><div><strong>{platformSettings.company_name}</strong><b>إدارة الموارد البشرية – قسم التسجيل والقبول</b><small>محافظة إب – السحول – نقطة الأميرة – طريق شعب يافع | 778901496</small></div></div>
           <div className="brand exam-brand"><div><strong>ألوان الكناري</strong><span>{isFoodEngineeringTrack ? 'الاختبار التخصصي للجودة والكيمياء والهندسة الغذائية' : /جودة|quality/i.test(position) ? 'اختبار مراقب جودة الصناعات الغذائية' : 'اختبار القبول التخصصي – ' + position}</span></div></div>
           <div className="timer"><Clock3 size={20} /><span>{String(minutes).padStart(2, '0')}:{String(seconds).padStart(2, '0')}</span></div>
           <div className="candidate-mini"><span>{name.slice(0, 1)}</span><div><b>{name}</b><small>{position}</small></div></div>
@@ -1432,7 +1432,7 @@ function App() {
   return (
     <div className="register-shell" dir="rtl">
       <header className="register-header">
-        <div className="brand"><div className="brand-mark">أك</div><div><strong>ألوان الكناري</strong><span>{platformSettings.platform_title}</span></div></div>
+        <div className="brand"><div className="brand-mark">أك</div><div><strong>{platformSettings.company_name}</strong><span>{platformSettings.platform_title}</span></div></div>
         <div className="register-header-actions">
           {platformSettings.allow_pwa_install && !appInstalled && <button className="install-app-btn" type="button" onClick={installApp}><span>＋</span> تثبيت التطبيق</button>}
           <button className="hr-link" onClick={() => { window.history.replaceState({}, '', '/?admin=1'); setScreen(adminAuthorized ? 'dashboard' : 'login') }}>دخول الموارد البشرية</button>
