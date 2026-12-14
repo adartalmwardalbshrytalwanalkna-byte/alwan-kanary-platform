@@ -35,7 +35,7 @@ function buildAttemptReport(person: any, attempt: any, managerCopy = false): str
   const title = managerCopy ? 'تقرير تقييم واختبار متقدم - نسخة المدير المباشر' : 'تقرير نتيجة الاختبار - نسخة المتقدم'
   return '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>' + title + '</title><style>' +
     'body{font-family:Arial,"Tahoma",sans-serif;color:#202a24;line-height:1.8;margin:28px}header{text-align:center;border-bottom:3px solid #c9152b;padding-bottom:16px;margin-bottom:22px}h1{font-size:23px;color:#a51227}h2{font-size:18px;color:#a51227}.meta{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#f5f7f5;padding:14px;border-radius:8px}.meta p{margin:3px}.score{display:flex;justify-content:space-around;background:#fff8e9;padding:16px;margin:18px 0;border:1px solid #e6d5ae;border-radius:8px}.question{border:1px solid #ddd;padding:14px;margin:12px 0;page-break-inside:avoid}.question h3{color:#263b30;margin-top:0}.sign{display:flex;justify-content:space-between;margin-top:45px}.muted{color:#666;font-size:12px}@media print{body{margin:12mm}.question{break-inside:avoid}}</style></head><body>' +
-    '<header><h1>شركة ألوان الكناري للصناعات الغذائية</h1><h2>' + title + '</h2><p>وثيقة تقييم وظيفي رسمية</p></header>' +
+    '<header><img src="/alwan-logo.svg" alt="شعار شركة ألوان الكناري للصناعات الغذائية" style="width:112px;height:112px;object-fit:contain;display:block;margin:0 auto 8px"/><h1>شركة ألوان الكناري للصناعات الغذائية</h1><h2>' + title + '</h2><p>وثيقة تقييم وظيفي رسمية</p></header>' +
     '<div class="meta"><p><b>اسم المتقدم:</b> ' + reportEscape(person?.full_name) + '</p><p><b>الوظيفة:</b> ' + reportEscape(person?.job_title) + '</p><p><b>رقم الملف:</b> ' + reportEscape(person?.id) + '</p><p><b>النموذج:</b> ' + reportEscape(attempt?.test_title || 'الاختبار الوظيفي') + '</p><p><b>تاريخ التسليم:</b> ' + reportEscape(attempt?.submitted_at ? new Date(attempt.submitted_at).toLocaleString('ar') : '—') + '</p><p><b>حالة التصحيح:</b> ' + (attempt?.status === 'completed' ? 'مكتمل ومعتمد آلياً/يدوياً' : 'قيد المراجعة') + '</p></div>' +
     '<div class="score"><div><b>النتيجة النهائية</b><br>' + score + ' / ' + total + '</div><div><b>النسبة المئوية</b><br>' + percent + '%</div><div><b>عدد الأسئلة</b><br>' + responses.length + '</div></div>' +
     (managerCopy ? '<h2>ملخص الموارد البشرية</h2><p><b>حالة الترشيح:</b> ' + reportEscape(person?.hiring_status) + '</p><p><b>ملاحظات الإدارة الداخلية:</b> ' + reportEscape(person?.admin_notes) + '</p>' : '') +
@@ -63,6 +63,16 @@ function App() {
   const [candidateReviewLoading, setCandidateReviewLoading] = useState(false)
   const [candidateReviewError, setCandidateReviewError] = useState('')
   const [shareNotice, setShareNotice] = useState('')
+  const [feedbackRating, setFeedbackRating] = useState('5')
+  const [feedbackDifficulty, setFeedbackDifficulty] = useState('')
+  const [feedbackObstacles, setFeedbackObstacles] = useState('')
+  const [feedbackFeatures, setFeedbackFeatures] = useState<string[]>([])
+  const [feedbackSuggestions, setFeedbackSuggestions] = useState('')
+  const [feedbackNotes, setFeedbackNotes] = useState('')
+  const [feedbackNotice, setFeedbackNotice] = useState('')
+  const [feedbackBusy, setFeedbackBusy] = useState(false)
+  const [feedbackRows, setFeedbackRows] = useState<any[]>([])
+  const [feedbackLoading, setFeedbackLoading] = useState(false)
   const [position, setPosition] = useState('محاسب')
   const isFoodEngineeringTrack = /مهندس غذائي|مهندس تصنيع غذائي|كيميائي أغذية|كيميائي غذائي|أخصائي تصنيع غذائي|اخصائي تصنيع غذائي|هندسة غذائية|كيمياء غذائية|food engineer|food technologist|food chemist/i.test(position)
   const [current, setCurrent] = useState(0)
@@ -95,7 +105,7 @@ function App() {
   const [questionBankError, setQuestionBankError] = useState('')
   const [adminSearch, setAdminSearch] = useState('')
   const [adminStatusFilter, setAdminStatusFilter] = useState('all')
-  const [adminView, setAdminView] = useState<'overview'|'ranking'|'employees'|'operations'|'contracts'|'cases'|'departments'>('overview')
+  const [adminView, setAdminView] = useState<'overview'|'ranking'|'employees'|'operations'|'contracts'|'cases'|'departments'|'feedback'>('overview')
   const [employeeRows, setEmployeeRows] = useState<any[]>([])
   const [employeeLoading, setEmployeeLoading] = useState(false)
   const [employeeError, setEmployeeError] = useState('')
@@ -640,6 +650,7 @@ function App() {
             <button className={adminView==='contracts'?'nav-item active':'nav-item'} onClick={()=>setAdminView('contracts')}><FileText size={19}/> العقود</button>
             <button className={adminView==='cases'?'nav-item active':'nav-item'} onClick={()=>setAdminView('cases')}><ShieldCheck size={19}/> الشكاوى والتحقيقات</button>
             <button className={adminView==='departments'?'nav-item active':'nav-item'} onClick={()=>setAdminView('departments')}><LayoutDashboard size={19}/> الإدارات والأقسام</button>
+            <button className={adminView==='feedback'?'nav-item active':'nav-item'} onClick={async()=>{setAdminView('feedback');setFeedbackLoading(true);const {data,error}=await supabase!.from('candidate_platform_feedback').select('id,created_at,experience_rating,difficulties,obstacles,useful_features,suggestions,additional_notes').order('created_at',{ascending:false}).limit(500);if(error)setDashboardError('تعذر تحميل آراء المتقدمين: '+error.message);else{setFeedbackRows(data||[]);setDashboardError('')}setFeedbackLoading(false)}}><FileText size={19}/> آراء ومقترحات المتقدمين</button>
             <button className="nav-item" onClick={() => {setAdminView('overview');window.setTimeout(()=>document.getElementById("stats-grid")?.scrollIntoView({behavior:"smooth"}),50)}}><FileText size={19}/> الاختبارات والإحصائيات</button>
             <button className="nav-item" onClick={() => {setAdminView('overview');window.setTimeout(()=>document.getElementById("question-bank")?.scrollIntoView({behavior:"smooth"}),50)}}><FileText size={19}/> نماذج الاختبارات المتعددة</button>
           </nav>
@@ -668,6 +679,10 @@ function App() {
                 })}</div>
               : <p className="empty-answer">لا توجد اختبارات مسلّمة حتى الآن. ستظهر هنا فور تسليم المتقدم للاختبار.</p>}
           </section>
+          {adminView==='feedback' && <section className="ranking-workspace employee-workspace">
+            <div className="ranking-heading"><div><span className="eyebrow">صوت المتقدمين</span><h2>آراء ومقترحات المتقدمين</h2><p>الصعوبات والمعوقات والمميزات والاقتراحات الواردة من المتقدمين.</p></div><button type="button" className="secondary-btn" onClick={async()=>{setFeedbackLoading(true);const {data,error}=await supabase!.from('candidate_platform_feedback').select('id,created_at,experience_rating,difficulties,obstacles,useful_features,suggestions,additional_notes').order('created_at',{ascending:false}).limit(500);if(error)setDashboardError(error.message);else{setFeedbackRows(data||[]);setDashboardError('')}setFeedbackLoading(false)}}>تحديث الآراء</button></div>
+            {feedbackLoading?<p className="empty-answer">جارٍ تحميل آراء المتقدمين...</p>:<><div className="ranking-summary"><article><span>إجمالي الآراء</span><strong>{feedbackRows.length}</strong></article><article><span>متوسط التقييم</span><strong>{feedbackRows.length?(feedbackRows.reduce((n:any,x:any)=>n+(x.experience_rating||0),0)/feedbackRows.length).toFixed(1):'—'} / 5</strong></article><article><span>آراء تتضمن اقتراحات</span><strong>{feedbackRows.filter((x:any)=>x.suggestions).length}</strong></article><article><span>بلاغات صعوبات/معوقات</span><strong>{feedbackRows.filter((x:any)=>x.difficulties||x.obstacles).length}</strong></article></div>
+            <div className="candidate-feedback-admin-list">{feedbackRows.map((f:any)=><article key={f.id}><header><b>تقييم التجربة: {f.experience_rating??'—'} / 5</b><small>{new Date(f.created_at).toLocaleString('ar')}</small></header>{f.difficulties&&<p><b>الصعوبات:</b> {f.difficulties}</p>}{f.obstacles&&<p><b>المعوقات:</b> {f.obstacles}</p>}{f.useful_features?.length>0&&<p><b>المميزات المستفاد منها:</b> {f.useful_features.join('، ')}</p>}{f.suggestions&&<p><b>اقتراحات التطوير:</b> {f.suggestions}</p>}{f.additional_notes&&<p><b>ملاحظات أخرى:</b> {f.additional_notes}</p>}</article>)}{!feedbackRows.length&&<p className="empty-answer">لم تصل آراء من المتقدمين بعد.</p>}</div></>}</section>}
           {adminView==='operations' && <section className="ranking-workspace employee-workspace">
             <div className="ranking-heading"><div><span className="eyebrow">إدارة الدوام</span><h2>الحضور والانصراف والإجازات</h2><p>تسجيل حالة الدوام ومراجعة طلبات الإجازة.</p></div><span className="admin-live-status">{leaveRows.filter((l:any)=>l.status==='pending').length} طلبات معلقة</span></div>
             <div className="employee-form-grid">
@@ -1012,6 +1027,25 @@ function App() {
           <span className="eyebrow">تم تسليم الاختبار</span>
           <h1>شكراً لك يا {name}</h1>
           <p>تم حفظ إجاباتك في قاعدة البيانات، وأصبح طلبك ونتيجتك متاحين لقسم الموارد البشرية داخل المنصة. إذا وجدت إجابات مقالية فستُستكمل درجتها بعد المراجعة.</p>
+          <section className="candidate-feedback-card">
+            <h2>شاركنا رأيك لتطوير منصة التوظيف</h2>
+            <p>رأيك يساعدنا على تحسين تجربة المتقدمين. إجابتك اختيارية ولا تؤثر في نتيجة الاختبار أو قرار التوظيف.</p>
+            <label>تقييم تجربتك<select value={feedbackRating} onChange={e=>setFeedbackRating(e.target.value)}><option value="5">ممتازة جداً</option><option value="4">جيدة</option><option value="3">متوسطة</option><option value="2">ضعيفة</option><option value="1">صعبة جداً</option></select></label>
+            <label>ما الصعوبات التي واجهتك أثناء التسجيل أو الاختبار؟<textarea rows={3} value={feedbackDifficulty} onChange={e=>setFeedbackDifficulty(e.target.value)} placeholder="مثلاً: بطء الصفحة، صعوبة رفع الملفات، وضوح الأسئلة..." /></label>
+            <label>هل واجهت معوقات أو مشكلات تقنية؟<textarea rows={3} value={feedbackObstacles} onChange={e=>setFeedbackObstacles(e.target.value)} placeholder="اكتب المشكلة ومتى ظهرت..." /></label>
+            <fieldset><legend>ما المميزات التي استفدت منها؟</legend>{['سهولة التسجيل','وضوح تعليمات الاختبار','تنوع الأسئلة','الوقت الظاهر للاختبار','إمكانية معرفة النتيجة ومراجعة الإجابات','رفع السيرة الذاتية والمستندات','سهولة استخدام الجوال'].map(item=><label className="feedback-check" key={item}><input type="checkbox" checked={feedbackFeatures.includes(item)} onChange={e=>setFeedbackFeatures(old=>e.target.checked?[...old,item]:old.filter(x=>x!==item))}/>{item}</label>)}</fieldset>
+            <label>اقتراحاتك لتطوير المنصة<textarea rows={4} value={feedbackSuggestions} onChange={e=>setFeedbackSuggestions(e.target.value)} placeholder="ما الذي تقترح إضافته أو تغييره؟" /></label>
+            <label>ملاحظات أخرى (اختياري)<textarea rows={2} value={feedbackNotes} onChange={e=>setFeedbackNotes(e.target.value)} /></label>
+            {feedbackNotice&&<p className="setup-note" role="status">{feedbackNotice}</p>}
+            <button className="primary-btn" type="button" disabled={feedbackBusy} onClick={async()=>{
+              if(!supabase){setFeedbackNotice('تعذر الاتصال حالياً. حاول لاحقاً.');return;}
+              setFeedbackBusy(true);setFeedbackNotice('');
+              const {error}=await supabase.from('candidate_platform_feedback').insert({feedback_type:'general',experience_rating:Number(feedbackRating),difficulties:feedbackDifficulty.trim()||null,obstacles:feedbackObstacles.trim()||null,useful_features:feedbackFeatures,suggestions:feedbackSuggestions.trim()||null,additional_notes:feedbackNotes.trim()||null});
+              setFeedbackBusy(false);
+              if(error)setFeedbackNotice('تعذر إرسال رأيك: '+error.message);
+              else{setFeedbackNotice('شكراً لك، تم استلام رأيك بنجاح.');setFeedbackDifficulty('');setFeedbackObstacles('');setFeedbackFeatures([]);setFeedbackSuggestions('');setFeedbackNotes('');}
+            }}>{feedbackBusy?'جارٍ إرسال الرأي...':'إرسال رأيي ومقترحاتي'}</button>
+          </section>
           <div className="score-box"><span>الدرجة الآلية الأولية</span><strong>{objectiveScore}<small> / {finalObjectiveTotal} نقطة</small></strong><p>النسبة المئوية: {finalObjectiveTotal ? Math.round((objectiveScore / finalObjectiveTotal) * 10000) / 100 : 0}%</p></div>
           <p>سيظهر تقريرك التفصيلي بعد اكتمال أي تصحيح يدوي واعتماد النتيجة. احتفظ برابط الاختبار للعودة إلى تقريرك.</p>
           <button className="primary-btn" type="button" onClick={()=>void loadCandidateReview(testToken)}>عرض تقرير الإجابات والتصحيح</button>
@@ -1061,7 +1095,7 @@ function App() {
     return (
       <div className="exam-shell" dir="rtl">
         <header className="exam-header">
-          <div className="brand exam-brand"><div className="brand-mark">أك</div><div><strong>ألوان الكناري</strong><span>{isFoodEngineeringTrack ? 'الاختبار التخصصي للجودة والكيمياء والهندسة الغذائية' : /جودة|quality/i.test(position) ? 'اختبار مراقب جودة الصناعات الغذائية' : 'اختبار المحاسبة الوظيفي'}</span></div></div>
+          <div className="brand exam-brand"><img className="company-logo exam-logo" src="/alwan-logo.svg" alt="شعار شركة ألوان الكناري للصناعات الغذائية" /><div><strong>ألوان الكناري</strong><span>{isFoodEngineeringTrack ? 'الاختبار التخصصي للجودة والكيمياء والهندسة الغذائية' : /جودة|quality/i.test(position) ? 'اختبار مراقب جودة الصناعات الغذائية' : 'اختبار المحاسبة الوظيفي'}</span></div></div>
           <div className="timer"><Clock3 size={20} /><span>{String(minutes).padStart(2, '0')}:{String(seconds).padStart(2, '0')}</span></div>
           <div className="candidate-mini"><span>{name.slice(0, 1)}</span><div><b>{name}</b><small>{position}</small></div></div>
         </header>
