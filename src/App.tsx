@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, CheckCircle2, Clock3, FileText, LayoutDashboard, LogOut, Settings2, ShieldCheck, UserRound } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, Clock3, FileText, LayoutDashboard, LogOut, Settings2, ShieldCheck, UserRound, Database, Activity, Users, Download, RefreshCw } from 'lucide-react'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 import './App.css'
 
@@ -144,9 +144,17 @@ function App() {
   const [questionBankError, setQuestionBankError] = useState('')
   const [adminSearch, setAdminSearch] = useState('')
   const [adminStatusFilter, setAdminStatusFilter] = useState('all')
-  const [adminView, setAdminView] = useState<'overview'|'ranking'|'employees'|'operations'|'contracts'|'cases'|'departments'|'feedback'|'audit'|'settings'>('overview')
+  const [adminView, setAdminView] = useState<'overview'|'ranking'|'employees'|'operations'|'contracts'|'cases'|'departments'|'feedback'|'audit'|'settings'|'control'>('overview')
   const [auditRows, setAuditRows] = useState<any[]>([])
   const [auditLoading, setAuditLoading] = useState(false)
+  const [controlAdmins, setControlAdmins] = useState<any[]>([])
+  const [controlAdminEmail, setControlAdminEmail] = useState('')
+  const [controlBusy, setControlBusy] = useState(false)
+  const [controlNotice, setControlNotice] = useState('')
+  const [controlBackups, setControlBackups] = useState<any[]>([])
+  const [controlHealth, setControlHealth] = useState<any>(null)
+  const [controlHealthBusy, setControlHealthBusy] = useState(false)
+  const [controlBackupBusy, setControlBackupBusy] = useState(false)
   const [weightedRanking, setWeightedRanking] = useState<any[]>([])
   const [rankingLoading, setRankingLoading] = useState(false)
   const [employeeRows, setEmployeeRows] = useState<any[]>([])
@@ -292,6 +300,95 @@ function App() {
       console.error('تعذر تحميل إعدادات المنصة:', error.message)
     }
     setPlatformSettingsReady(true)
+  }
+
+  const loadAdminCenter = async () => {
+    if (!supabase) return
+    setControlBusy(true)
+    setControlNotice('')
+    try {
+      const [admins, backups, health] = await Promise.all([
+        supabase.rpc('list_platform_admins'),
+        supabase.from('platform_backup_snapshots').select('id,backup_name,created_at,created_by').order('created_at',{ascending:false}).limit(30),
+        supabase.rpc('get_platform_health')
+      ])
+      if (admins.error) throw admins.error
+      if (backups.error) throw backups.error
+      if (health.error) throw health.error
+      setControlAdmins(Array.isArray(admins.data)?admins.data:[])
+      setControlBackups(backups.data||[])
+      setControlHealth(health.data||null)
+    } catch (error) {
+      setControlNotice('تعذر تحميل مركز الإدارة: '+(error instanceof Error?error.message:'تحقق من اتصال المنصة وصلاحيات المدير.'))
+    } finally { setControlBusy(false); setControlHealthBusy(false) }
+  }
+
+  const refreshAdminCenterHealth = async () => {
+    if (!supabase) return
+    setControlHealthBusy(true)
+    const {data,error}=await supabase.rpc('get_platform_health')
+    if(error) setControlNotice('تعذر فحص سلامة قاعدة البيانات: '+error.message)
+    else {setControlHealth(data);setControlNotice('اكتمل فحص اتصال قاعدة البيانات والجداول الرئيسية.')}
+    setControlHealthBusy(false)
+  }
+
+  const changePlatformAdminAccess = async (grantAccess:boolean) => {
+    if (!supabase || !controlAdminEmail.trim() || controlBusy) return
+    const email=controlAdminEmail.trim()
+    if (!window.confirm(grantAccess
+      ? 'هل تريد منح صلاحية مدير المنصة لهذا البريد؟ سيتمكن من الوصول إلى بيانات المتقدمين والموظفين.'
+      : 'هل تريد سحب صلاحية مدير المنصة من هذا البريد؟')) return
+    setControlBusy(true);setControlNotice('')
+    try {
+      const {data,error}=await supabase.rpc('set_platform_admin_access',{target_email:email,grant_access:grantAccess})
+      if(error) throw error
+      setControlNotice(grantAccess?'تم منح صلاحية مدير المنصة للحساب. يجب على المستخدم تسجيل الخروج والدخول مجدداً.':'تم سحب صلاحية المدير. يجب على المستخدم تسجيل الخروج والدخول مجدداً.')
+      setControlAdminEmail('')
+      await loadAdminCenter()
+    } catch(error) {
+      setControlNotice('تعذر تعديل الصلاحية: '+(error instanceof Error?error.message:'خطأ غير معروف'))
+      setControlBusy(false)
+    }
+  }
+
+  const downloadPlatformBackup = async (backupId:string, backupName:string) => {
+    if (!supabase) return
+    setControlBackupBusy(true);setControlNotice('')
+    try {
+      const {data,error}=await supabase.rpc('get_platform_backup',{backup_uuid:backupId})
+      if(error) throw error
+      const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json;charset=utf-8'})
+      const url=URL.createObjectURL(blob)
+      const link=document.createElement('a')
+      link.href=url;link.download=(backupName||'alwan-kanary-backup').replace(/[^\p{L}\p{N}\-_ ]/gu,'_')+'.json'
+      document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url)
+      setControlNotice('تم تجهيز ملف النسخة الاحتياطية للتنزيل. احتفظ به في مكان آمن.')
+    } catch(error) {
+      setControlNotice('تعذر تنزيل النسخة: '+(error instanceof Error?error.message:'خطأ غير معروف'))
+    } finally {setControlBackupBusy(false)}
+  }
+
+  const createPlatformBackup = async () => {
+    if (!supabase || controlBackupBusy) return
+    if (!window.confirm('سيتم إنشاء نسخة من بيانات المتقدمين والاختبارات والموارد البشرية والإعدادات وسجل التدقيق. تحتوي النسخة على بيانات شخصية وسرية. هل تريد المتابعة؟')) return
+    setControlBackupBusy(true);setControlNotice('')
+    try {
+      const {data,error}=await supabase.rpc('create_platform_backup')
+      if(error) throw error
+      const row=Array.isArray(data)?data[0]:data
+      if(!row?.backup_id) throw new Error('لم يرجع النظام معرّف النسخة الاحتياطية')
+      const {data:backupData,error:downloadError}=await supabase.rpc('get_platform_backup',{backup_uuid:row.backup_id})
+      if(downloadError) throw downloadError
+      const blob=new Blob([JSON.stringify(backupData,null,2)],{type:'application/json;charset=utf-8'})
+      const url=URL.createObjectURL(blob)
+      const link=document.createElement('a')
+      link.href=url;link.download='alwan-kanary-backup-'+new Date().toISOString().slice(0,10)+'.json'
+      document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url)
+      setControlNotice('تم إنشاء النسخة الاحتياطية وحفظها في قاعدة البيانات وتنزيل ملف JSON إلى جهازك.')
+      await loadAdminCenter()
+    } catch(error) {
+      setControlNotice('تعذر إنشاء النسخة الاحتياطية: '+(error instanceof Error?error.message:'خطأ غير معروف'))
+    } finally {setControlBackupBusy(false)}
   }
 
   const savePlatformSettings = async () => {
@@ -490,6 +587,11 @@ function App() {
       void supabase!.removeChannel(channel)
     }
   }, [screen, adminAuthorized])
+
+  useEffect(() => {
+    if (screen !== 'dashboard' || !adminAuthorized || adminView !== 'control') return
+    void loadAdminCenter()
+  }, [screen, adminAuthorized, adminView])
 
   useEffect(() => {
     if (screen !== 'dashboard' || !adminAuthorized || adminView !== 'settings') return
@@ -826,6 +928,7 @@ function App() {
             <button className={adminView==='audit'?'nav-item active':'nav-item'} onClick={()=>setAdminView('audit')}><ShieldCheck size={19}/> سجل التدقيق والتنبيهات الأمنية</button>
             <button className={adminView==='feedback'?'nav-item active':'nav-item'} onClick={async()=>{setAdminView('feedback');setFeedbackLoading(true);const {data,error}=await supabase!.from('candidate_platform_feedback').select('id,created_at,experience_rating,difficulties,obstacles,useful_features,suggestions,additional_notes').order('created_at',{ascending:false}).limit(500);if(error)setDashboardError('تعذر تحميل آراء المتقدمين: '+error.message);else{setFeedbackRows(data||[]);setDashboardError('')}setFeedbackLoading(false)}}><FileText size={19}/> آراء ومقترحات المتقدمين</button>
             <button className={adminView==='settings'?'nav-item active':'nav-item'} onClick={()=>{setAdminView('settings');window.scrollTo({top:0,behavior:'smooth'})}}><Settings2 size={19}/> إعدادات المنصة والتطبيق</button>
+            <button className={adminView==='control'?'nav-item active':'nav-item'} onClick={()=>{setAdminView('control');window.scrollTo({top:0,behavior:'smooth'})}}><ShieldCheck size={19}/> مركز الإدارة والحماية</button>
             <button className="nav-item" onClick={() => {setAdminView('overview');window.setTimeout(()=>document.getElementById("stats-grid")?.scrollIntoView({behavior:"smooth"}),50)}}><FileText size={19}/> الاختبارات والإحصائيات</button>
             <button className="nav-item" onClick={() => {setAdminView('overview');window.setTimeout(()=>document.getElementById("question-bank")?.scrollIntoView({behavior:"smooth"}),50)}}><FileText size={19}/> نماذج الاختبارات المتعددة</button>
           </nav>
@@ -911,6 +1014,47 @@ function App() {
                 <button className="primary-btn" type="submit" disabled={platformSettingsBusy}>{platformSettingsBusy?'جارٍ الحفظ...':'حفظ وتطبيق التغييرات'}</button>
               </div>
             </form>
+          </section>}
+          {adminView==='control' && <section className="ranking-workspace employee-workspace platform-control-workspace">
+            <div className="ranking-heading"><div><span className="eyebrow">الإدارة المركزية</span><h2>مركز الإدارة والحماية</h2><p>إدارة حسابات المديرين، النسخ الاحتياطي، ومراقبة اتصال قاعدة البيانات.</p></div><button className="secondary-btn" type="button" onClick={()=>void loadAdminCenter()} disabled={controlBusy}><RefreshCw size={16}/> تحديث المركز</button></div>
+            {controlNotice&&<p className="admin-health-note" role="status">{controlNotice}</p>}
+            <section className="platform-control-card">
+              <div className="platform-settings-card-heading"><span><Users size={18}/></span><div><h3>إدارة مديري المنصة والصلاحيات</h3><p>إدارة صلاحية المدير الكاملة للحسابات الموجودة مسبقاً. لا يتم إنشاء حساب جديد من هذه الشاشة.</p></div></div>
+              <div className="platform-control-admin-form">
+                <label>البريد الإلكتروني لحساب مسجل<input type="email" value={controlAdminEmail} onChange={e=>setControlAdminEmail(e.target.value)} placeholder="name@example.com"/></label>
+                <div className="platform-control-actions"><button className="primary-btn" type="button" disabled={controlBusy||!controlAdminEmail.trim()} onClick={()=>void changePlatformAdminAccess(true)}>منح صلاحية مدير</button><button className="secondary-btn" type="button" disabled={controlBusy||!controlAdminEmail.trim()} onClick={()=>void changePlatformAdminAccess(false)}>سحب صلاحية مدير</button></div>
+              </div>
+              <div className="ranking-table-wrap"><table className="ranking-table"><thead><tr><th>البريد الإلكتروني</th><th>تاريخ إنشاء الحساب</th><th>آخر تسجيل دخول</th><th>الصلاحية</th></tr></thead><tbody>
+                {controlAdmins.map((u:any)=><tr key={u.user_id}><td>{u.email}</td><td>{u.created_at?new Date(u.created_at).toLocaleDateString('ar'):'—'}</td><td>{u.last_sign_in_at?new Date(u.last_sign_in_at).toLocaleString('ar'):'لم يسجل الدخول'}</td><td><span className="platform-admin-role">مدير المنصة</span></td></tr>)}
+                {!controlAdmins.length&&<tr><td colSpan={4} className="ranking-empty">{controlBusy?'جارٍ التحميل...':'لا توجد حسابات مدير متاحة للعرض.'}</td></tr>}
+              </tbody></table></div>
+              <p className="ranking-disclaimer">تنبيه أمني: منح هذه الصلاحية يتيح الوصول الكامل إلى بيانات التوظيف والموارد البشرية والإعدادات. لا تمنحها إلا للأشخاص المخولين. بعد تغيير الصلاحية يلزم تسجيل الخروج والدخول مجدداً لتحديث الجلسة.</p>
+            </section>
+            <section className="platform-control-card">
+              <div className="platform-settings-card-heading"><span><Database size={18}/></span><div><h3>النسخ الاحتياطي وتصدير البيانات</h3><p>إنشاء نسخة محفوظة داخل قاعدة البيانات مع تنزيل نسخة JSON على جهازك.</p></div></div>
+              <div className="platform-control-backup-callout"><b>محتوى النسخة:</b> ملفات المتقدمين وبياناتهم، نماذج وأسئلة الاختبارات، المحاولات والإجابات، سجلات الموارد البشرية، الإعدادات، وسجل التدقيق.</div>
+              <div className="platform-control-actions"><button className="primary-btn" type="button" disabled={controlBackupBusy} onClick={()=>void createPlatformBackup()}>{controlBackupBusy?'جارٍ إنشاء النسخة...':'إنشاء نسخة احتياطية وتنزيلها'}</button></div>
+              <div className="ranking-table-wrap"><table className="ranking-table"><thead><tr><th>اسم النسخة</th><th>تاريخ الإنشاء</th><th>الإجراء</th></tr></thead><tbody>
+                {controlBackups.map((b:any)=><tr key={b.id}><td>{b.backup_name}</td><td>{new Date(b.created_at).toLocaleString('ar')}</td><td><button className="secondary-btn" type="button" disabled={controlBackupBusy} onClick={()=>void downloadPlatformBackup(b.id,b.backup_name)}><Download size={15}/> تنزيل JSON</button></td></tr>)}
+                {!controlBackups.length&&<tr><td colSpan={3} className="ranking-empty">لا توجد نسخ احتياطية محفوظة حتى الآن.</td></tr>}
+              </tbody></table></div>
+              <p className="ranking-disclaimer">النسخ تشمل بيانات الجداول المحددة فقط؛ لا تشمل ملفات التخزين المرفوعة فعلياً أو حسابات المستخدمين أو كلمات المرور أو مفاتيح الخدمات. لا توجد استعادة تلقائية من هذه الشاشة. احفظ ملف JSON في مكان مشفر وآمن لأنه يحتوي بيانات شخصية وسرية.</p>
+            </section>
+            <section className="platform-control-card">
+              <div className="platform-settings-card-heading"><span><Activity size={18}/></span><div><h3>مراقبة سلامة المنصة</h3><p>فحص اتصال قاعدة البيانات وعدد السجلات الأساسية.</p></div></div>
+              <div className="platform-health-grid">
+                <article><span>قاعدة البيانات</span><strong className={controlHealth?.database==='connected'?'is-enabled':'is-disabled'}>{controlHealth?.database==='connected'?'متصلة':'غير مفحوصة'}</strong></article>
+                <article><span>المتقدمون</span><strong>{controlHealth?.tables?.applicants??'—'}</strong></article>
+                <article><span>نماذج الاختبار</span><strong>{controlHealth?.tables?.tests??'—'}</strong></article>
+                <article><span>الأسئلة</span><strong>{controlHealth?.tables?.test_questions??'—'}</strong></article>
+                <article><span>محاولات الاختبار</span><strong>{controlHealth?.tables?.test_attempts??'—'}</strong></article>
+                <article><span>موظفو الموارد البشرية</span><strong>{controlHealth?.tables?.hr_employees??'—'}</strong></article>
+                <article><span>سجل التدقيق</span><strong>{controlHealth?.tables?.hr_audit_log??'—'}</strong></article>
+                <article><span>النسخ المحفوظة</span><strong>{controlHealth?.tables?.platform_backup_snapshots??'—'}</strong></article>
+              </div>
+              <div className="platform-control-actions"><button className="secondary-btn" type="button" disabled={controlHealthBusy} onClick={()=>void refreshAdminCenterHealth()}><RefreshCw size={15}/>{controlHealthBusy?'جارٍ الفحص...':'إعادة فحص السلامة'}</button><span className="platform-health-time">آخر فحص: {controlHealth?.checked_at?new Date(controlHealth.checked_at).toLocaleString('ar'):'لم يتم الفحص'}</span></div>
+              <p className="ranking-disclaimer">هذا الفحص يتحقق من اتصال قاعدة البيانات وقراءة الجداول الرئيسية فقط. لا يمثل اختباراً شاملاً لاستضافة Vercel أو البريد أو خدمة الإشعارات أو الملفات المرفوعة.</p>
+            </section>
           </section>}
           {adminView==='audit' && <section className="ranking-workspace employee-workspace">
             <div className="ranking-heading"><div><span className="eyebrow">الحوكمة والأمن</span><h2>سجل التدقيق والتنبيهات الأمنية</h2><p>يسجل تغييرات البيانات الإدارية الحساسة دون نسخ أرقام الهوية أو الرواتب أو محتوى المستندات إلى السجل.</p></div><button className="secondary-btn" type="button" onClick={async()=>{if(!supabase)return;setAuditLoading(true);const {data,error}=await supabase.from('hr_audit_log').select('id,actor_id,action,entity_type,entity_id,details,created_at').order('created_at',{ascending:false}).limit(500);if(error)setDashboardError(error.message);else{setAuditRows(data||[]);setDashboardError('')}setAuditLoading(false)}}>تحديث السجل</button></div>
