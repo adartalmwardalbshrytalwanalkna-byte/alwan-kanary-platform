@@ -340,7 +340,7 @@ function App() {
       : 'هل تريد سحب صلاحية مدير المنصة من هذا البريد؟')) return
     setControlBusy(true);setControlNotice('')
     try {
-      const {data,error}=await supabase.rpc('set_platform_admin_access',{target_email:email,grant_access:grantAccess})
+      const {error}=await supabase.rpc('set_platform_admin_access',{target_email:email,grant_access:grantAccess})
       if(error) throw error
       setControlNotice(grantAccess?'تم منح صلاحية مدير المنصة للحساب. يجب على المستخدم تسجيل الخروج والدخول مجدداً.':'تم سحب صلاحية المدير. يجب على المستخدم تسجيل الخروج والدخول مجدداً.')
       setControlAdminEmail('')
