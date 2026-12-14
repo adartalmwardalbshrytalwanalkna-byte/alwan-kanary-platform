@@ -345,7 +345,7 @@ function App() {
       setAdminAuthorized(isAdmin)
       const wantsAdmin = window.location.pathname === '/admin' || params.get('admin') === '1'
       if (reviewToken) setScreen('candidateReview')
-      else if (wantsAdmin && isAdmin) setScreen('dashboard')
+      else if (wantsAdmin && isAdmin) { setAdminView(params.get('view') === 'settings' ? 'settings' : 'overview'); setScreen('dashboard') }
       else if (wantsAdmin) setScreen('login')
       else setScreen('register')
     })
@@ -440,6 +440,7 @@ function App() {
       setAdminAuthorized(true)
       setAdminPassword('')
       setAdminError('')
+      setAdminView(new URLSearchParams(window.location.search).get('view') === 'settings' ? 'settings' : 'overview')
       setScreen('dashboard')
     } catch {
       setAdminError('تعذر الاتصال بالخادم. تحقق من الإنترنت ثم أعد المحاولة.')
