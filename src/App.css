@@ -868,3 +868,36 @@ button:disabled { opacity: .62; cursor: not-allowed; }
  .platform-settings-device-actions { display:grid; grid-template-columns:1fr; }
  .platform-settings-device-actions button { width:100%; }
 }
+
+
+/* Integrated administration, backup and health center */
+.platform-control-workspace { display:flex; flex-direction:column; gap:16px; }
+.platform-control-card { padding:18px; border:1px solid var(--line); border-radius:13px; background:#fff; display:flex; flex-direction:column; gap:14px; min-width:0; }
+.platform-settings-card-heading>span { display:grid; place-items:center; flex:none; width:36px; height:36px; border-radius:10px; background:#fff0f1; color:#b70f26; }
+.platform-control-admin-form { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:12px; }
+.platform-control-admin-form label { display:flex; flex-direction:column; gap:7px; color:var(--ink); font-size:12px; font-weight:700; }
+.platform-control-admin-form input { width:100%; min-width:0; min-height:43px; padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--ink); font:inherit; }
+.platform-control-actions { display:flex; align-items:center; gap:9px; flex-wrap:wrap; }
+.platform-control-backup-callout { padding:12px 14px; border:1px solid #f0e5e7; border-radius:9px; background:#fffafa; color:var(--muted); font-size:12px; line-height:1.8; }
+.platform-control-backup-callout b { color:var(--ink); }
+.platform-admin-role { display:inline-flex; padding:5px 9px; border-radius:20px; background:#edf7f0; color:#197344; font-size:11px; font-weight:800; }
+.platform-health-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:9px; }
+.platform-health-grid article { display:flex; flex-direction:column; gap:7px; padding:13px; border:1px solid var(--line); border-radius:10px; min-width:0; }
+.platform-health-grid article span { color:var(--muted); font-size:11px; }
+.platform-health-grid article strong { color:var(--ink); font-size:17px; overflow-wrap:anywhere; }
+.platform-health-grid article strong.is-enabled { color:#197344; font-size:13px; }
+.platform-health-grid article strong.is-disabled { color:#b70f26; font-size:13px; }
+.platform-health-time { color:var(--muted); font-size:11px; }
+@media(max-width:850px) {
+ .platform-health-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .platform-control-admin-form { grid-template-columns:1fr; }
+}
+@media(max-width:600px) {
+ .platform-control-workspace { padding:12px; }
+ .platform-control-card { padding:14px; }
+ .platform-control-actions { display:grid; grid-template-columns:1fr; }
+ .platform-control-actions button { width:100%; }
+ .platform-health-grid { gap:7px; }
+ .platform-health-grid article { padding:10px; }
+ .platform-health-grid article strong { font-size:15px; }
+}
