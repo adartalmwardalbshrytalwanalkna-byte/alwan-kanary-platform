@@ -801,3 +801,7 @@ button:disabled { opacity: .62; cursor: not-allowed; }
 .candidate-feedback-admin-list header { display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; color:var(--green-dark); }
 .candidate-feedback-admin-list small,.candidate-feedback-admin-list p { color:var(--muted); font-size:13px; line-height:1.8; }
 @media(max-width:600px) { .candidate-feedback-card { padding:18px 14px; } .exam-logo { width:46px; height:46px; } }
+
+
+/* Official HR letterhead */
+.exam-official-letterhead{display:flex;align-items:center;justify-content:center;gap:13px;padding:10px 14px;background:#fff;border-bottom:2px solid #c9152b;text-align:right}.exam-official-letterhead>div{display:flex;flex-direction:column;gap:4px}.exam-official-letterhead strong{font-size:15px;color:#a91026}.exam-official-letterhead b{font-size:12px;color:#3f3033}.exam-official-letterhead small{font-size:10px;color:#75686b;line-height:1.7}.exam-official-letterhead .exam-logo{width:64px;height:64px}.official-letterhead{padding-bottom:14px!important}.official-letterhead p{margin:3px 0;font-size:12px;color:#51474a}.official-letterhead h2{margin:3px 0}@media(max-width:620px){.exam-official-letterhead{gap:8px;padding:8px}.exam-official-letterhead .exam-logo{width:48px;height:48px}.exam-official-letterhead strong{font-size:12px}.exam-official-letterhead b{font-size:10px}.exam-official-letterhead small{font-size:9px}}
