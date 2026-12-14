@@ -561,7 +561,7 @@ function App() {
               if (uploadError) throw new Error(`تعذر رفع الملف ${file.name}: ${uploadError.message}`)
               documentRows.push({ document_type: documentType, file_name: file.name, file_path: path, mime_type: file.type, size_bytes: file.size })
             }
-            const { error: saveError } = await supabase!.rpc('save_applicant_documents', { p_applicant_id: data.applicant_id, p_documents: documentRows })
+            const { error: saveError } = await supabase!.rpc('save_candidate_applicant_documents', { p_token: data.access_token, p_documents: documentRows })
             if (saveError) throw new Error('تعذر حفظ بيانات المرفقات: '+saveError.message)
             setCandidateUploadNotice('تم رفع جميع المرفقات وحفظها بنجاح.')
           } catch (uploadError) {
