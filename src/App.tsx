@@ -1100,6 +1100,13 @@ function App() {
   }
   if (screen === 'exam') {
     const question = testQuestions[current]
+    const examWelcomeMessage = /جودة|quality/i.test(position)
+      ? 'أهلاً بك في اختبار مراقبة الجودة. هذا الاختبار يقيس دقتك في الملاحظة وفهمك لمعايير سلامة الغذاء وجودته. اقرأ كل سؤال بعناية، واستعن بمعرفتك وخبرتك، وأجب بثقة وموضوعية. نتمنى لك التوفيق والتميز.'
+      : /مهندس غذائي|مهندس تصنيع غذائي|كيميائي أغذية|كيميائي غذائي|أخصائي تصنيع غذائي|اخصائي تصنيع غذائي|هندسة غذائية|كيمياء غذائية|food engineer|food technologist|food chemist/i.test(position)
+      ? 'مرحباً بك في الاختبار التخصصي للصناعات الغذائية. نهدف إلى التعرف على فهمك لعمليات التصنيع، وسلامة الغذاء، والجوانب الفنية المرتبطة بتخصصك. ركّز في قراءة الأسئلة، وحلّلها بهدوء، وأظهر أفضل ما لديك. بالتوفيق.'
+      : /محاسب|مالية|مدقق مالي|account/i.test(position)
+      ? 'أهلاً بك في الاختبار المالي والمحاسبي. فرصتك لإظهار دقتك في التعامل مع الأرقام، وفهمك للمبادئ المحاسبية والتحليل المالي. اقرأ السؤال جيداً، وراجع تفكيرك قبل الإجابة، وثق بقدراتك. نتمنى لك النجاح.'
+      : 'أهلاً بك في اختبارك الوظيفي لدى شركة ألوان الكناري. صُممت الأسئلة للتعرف على معارفك ومهاراتك المرتبطة بوظيفتك. خذ وقتك في فهم كل سؤال، وأجب بصدق وتركيز، فهذه فرصتك لإبراز قدراتك. نتمنى لك التوفيق.'
     if (!question) return <div className="result-shell" dir="rtl"><div className="result-card"><h1>جارٍ تحميل الاختبار</h1><p>يرجى الانتظار أو إعادة فتح رابط الاختبار.</p></div></div>
     return (
       <div className="exam-shell" dir="rtl">
@@ -1111,6 +1118,10 @@ function App() {
         </header>
         <main className="exam-main">
           {candidateUploadNotice && <p className="candidate-upload-status" role="status">{candidateUploadNotice}</p>}
+          <section className="exam-welcome-message" role="note" aria-label="رسالة ترحيبية للمتقدم">
+            <strong>رسالة ترحيب من شركة ألوان الكناري</strong>
+            <p>{examWelcomeMessage}</p>
+          </section>
           <aside className="question-nav">
             <div className="progress-label"><span>تقدم الاختبار</span><b>{answeredCount} / {testQuestions.length}</b></div>
             <div className="progress-track"><div style={{ width: `${progress}%` }} /></div>
