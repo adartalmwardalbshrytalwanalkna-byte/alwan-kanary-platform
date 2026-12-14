@@ -110,6 +110,8 @@ function App() {
   const [adminView, setAdminView] = useState<'overview'|'ranking'|'employees'|'operations'|'contracts'|'cases'|'departments'|'feedback'|'audit'>('overview')
   const [auditRows, setAuditRows] = useState<any[]>([])
   const [auditLoading, setAuditLoading] = useState(false)
+  const [weightedRanking, setWeightedRanking] = useState<any[]>([])
+  const [rankingLoading, setRankingLoading] = useState(false)
   const [employeeRows, setEmployeeRows] = useState<any[]>([])
   const [employeeLoading, setEmployeeLoading] = useState(false)
   const [employeeError, setEmployeeError] = useState('')
@@ -509,7 +511,24 @@ function App() {
     return()=>{cancelled=true}
   },[screen,adminAuthorized,adminView])
 
-  const rankedApplicants = adminApplicants
+  useEffect(() => {
+    if (screen !== 'dashboard' || !adminAuthorized || adminView !== 'ranking' || !supabase) return
+    let cancelled = false
+    setRankingLoading(true)
+    supabase.rpc('get_admin_candidate_ranking', { p_variant_group: null }).then(({data,error})=>{
+      if(cancelled)return
+      if(error)setDashboardError('تعذر حساب المفاضلة الموزونة: '+error.message)
+      else{setWeightedRanking(Array.isArray(data)?data.map((p:any)=>({...p,scorePercent:Number(p.weighted_score)||0})):[]);setDashboardError('')}
+      setRankingLoading(false)
+    })
+    return()=>{cancelled=true}
+  },[screen,adminAuthorized,adminView])
+
+  const rankedApplicants = weightedRanking
+    .filter((p:any)=>rankingJobFilter==='all'||p.job_title===rankingJobFilter)
+    .filter((p:any)=>p.scorePercent>=Number(rankingMinimum))
+    .sort((a:any,b:any)=>b.scorePercent-a.scorePercent || Number(b.exam_pct)-Number(a.exam_pct))
+
     .filter((p:any)=>p.attempt_status==='completed' && Number(p.total_points)>0 && p.total_score!==null && p.total_score!==undefined)
     .map((p:any)=>({...p,scorePercent:Math.round((Number(p.total_score)/Number(p.total_points))*10000)/100}))
     .filter((p:any)=>rankingJobFilter==='all'||p.job_title===rankingJobFilter)
@@ -806,19 +825,19 @@ function App() {
             </tbody></table></div>
           </section>}
           {adminView==='ranking' && <section className="ranking-workspace">
-            <div className="ranking-heading"><div><span className="eyebrow">تحليل المفاضلة الوظيفية</span><h2>ترتيب المتقدمين ومعدلاتهم</h2><p>مقارنة جميع المتقدمين الذين لديهم نتيجة اختبار محفوظة، مع ترتيب تنازلي حسب النسبة المئوية.</p></div><button className="secondary-btn" type="button" onClick={exportRanking}>تصدير الترتيب CSV</button></div>
+            <div className="ranking-heading"><div><span className="eyebrow">تحليل المفاضلة الوظيفية</span><h2>ترتيب المتقدمين ومعدلاتهم</h2><p>ترتيب موزون حسب الاختبار والخبرة والمؤهل والتقييم العملي والمقابلة، وفق أوزان التخصص المعتمدة.</p></div><button className="secondary-btn" type="button" onClick={exportRanking}>تصدير الترتيب CSV</button></div>
             <div className="ranking-filters">
               <label>الوظيفة<select value={rankingJobFilter} onChange={e=>setRankingJobFilter(e.target.value)}><option value="all">كل الوظائف</option>{rankingJobs.map((job:string)=><option key={job} value={job}>{job}</option>)}</select></label>
               <label>الحد الأدنى للمعدل<select value={rankingMinimum} onChange={e=>setRankingMinimum(e.target.value)}><option value="0">كل المعدلات</option><option value="50">50% فأعلى</option><option value="60">60% فأعلى</option><option value="70">70% فأعلى</option><option value="80">80% فأعلى</option><option value="90">90% فأعلى</option></select></label>
             </div>
             <div className="ranking-summary">
-              <article><span>عدد أصحاب النتائج</span><strong>{rankedApplicants.length}</strong></article>
+              <article><span>عدد أصحاب النتائج</span><strong>{rankingLoading?'…':rankedApplicants.length}</strong></article>
               <article><span>متوسط المعدلات</span><strong>{rankingAverage}%</strong></article>
               <article><span>أعلى معدل</span><strong>{rankedApplicants[0]?.scorePercent??0}%</strong></article>
               <article><span>بانتظار التصحيح</span><strong>{rankingPendingReview}</strong></article>
             </div>
             <div className="ranking-table-wrap"><table className="ranking-table">
-              <thead><tr><th>الترتيب</th><th>اسم المتقدم</th><th>الوظيفة</th><th>الدرجة</th><th>المعدل</th><th>حالة الاختبار</th><th>قرار التوظيف</th><th>الملف</th></tr></thead>
+              <thead><tr><th>الترتيب</th><th>اسم المتقدم</th><th>الوظيفة</th><th>درجة الاختبار</th><th>معدل المفاضلة الموزون</th><th>حالة الاختبار</th><th>قرار التوظيف</th><th>الملف</th></tr></thead>
               <tbody>{rankedApplicants.length?rankedApplicants.map((p:any,i:number)=><tr key={p.id}>
                 <td><span className={i===0?'rank-number first':i===1?'rank-number second':'rank-number'}>{i+1}</span></td>
                 <td><b>{p.full_name}</b></td><td>{p.job_title||'—'}</td><td>{p.total_score} / {p.total_points}</td>
@@ -828,7 +847,7 @@ function App() {
                 <td><button className="secondary-btn" type="button" onClick={()=>{setSelectedApplicantId(p.id);setSelectedAttemptId('');setAdminView('overview')}}>فتح الملف</button></td>
               </tr>):<tr><td colSpan={8} className="ranking-empty">لا توجد نتائج مطابقة. المتقدمون الذين لم يسلموا الاختبار أو لم تسجل لهم درجة لا يدخلون في الترتيب.</td></tr>}</tbody>
             </table></div>
-            <p className="ranking-disclaimer">ملاحظة: المعدل محسوب من الدرجة المسجلة ÷ الدرجة الكلية × 100. تم استبعاد المحاولات التي لم يكتمل تصحيحها من الترتيب؛ اعتمد المفاضلة بعد إنهاء التصحيح اليدوي لجميع المرشحين.</p>
+            <p className="ranking-disclaimer">ملاحظة: المعدل هنا موزون وفق أوزان كل تخصص (20 تخصصاً). التقييم العملي والمقابلة يبدأان بصفر حتى تُسجّل درجاتهما في سجل التقييم؛ لذلك لا تعتمد قرار التعيين من هذا الترتيب وحده قبل استكمال التقييم البشري.</p>
           </section>}
           {adminView==='overview' && <>
 
