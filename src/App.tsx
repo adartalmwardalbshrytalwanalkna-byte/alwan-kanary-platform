@@ -590,7 +590,7 @@ function App() {
           try {
             const documentRows: any[] = []
             for (const { documentType, file } of selectedFiles) {
-              const path = `applicants/${data.applicant_id}/${crypto.randomUUID()}-${file.name.replace(/[^\\p{L}\\p{N}._-]/gu, '_')}`
+              const path = `applicants/${data.applicant_id}/${data.access_token}/${crypto.randomUUID()}-${file.name.replace(/[^\\p{L}\\p{N}._-]/gu, '_')}`
               const { error: uploadError } = await supabase!.storage.from('applicant-files').upload(path, file, { upsert: false, contentType: file.type })
               if (uploadError) throw new Error(`تعذر رفع الملف ${file.name}: ${uploadError.message}`)
               documentRows.push({ document_type: documentType, file_name: file.name, file_path: path, mime_type: file.type, size_bytes: file.size })
