@@ -870,13 +870,15 @@ function App() {
               </div>}
               {attempt ? <div className="attempt-summary"><span>النموذج: <b>{attempt.test_title || (attempt.variant_number ? `النموذج ${String.fromCharCode(64 + attempt.variant_number)}` : 'غير محدد')}</b></span><span>الحالة: <b>{attempt.status==='completed'?'مكتمل':attempt.status==='pending_manual_review'?'بانتظار التصحيح اليدوي':'قيد الاختبار'}</b></span><span>الدرجة: <b>{attempt.total_score??0} / {attempt.total_points??100}</b></span><span>بداية الاختبار: <b>{attempt.started_at?new Date(attempt.started_at).toLocaleString('ar'):'—'}</b></span><span>الموعد النهائي: <b>{attempt.deadline_at?new Date(attempt.deadline_at).toLocaleString('ar'):'—'}</b></span><span>التسليم: <b>{attempt.submitted_at?new Date(attempt.submitted_at).toLocaleString('ar'): 'لم يسلّم'}</b></span><span>عدد الأسئلة: <b>{(attempt.responses||[]).length}</b></span></div> : <p className="empty-answer">لا توجد محاولة اختبار لهذا المتقدم.</p>}
               {attempt?.submitted_at && <div className="candidate-share-panel"><div><b>مشاركة تقرير التصحيح مع المتقدم</b><small>يُتاح التقرير بعد اكتمال التصحيح اليدوي واعتماد الدرجة النهائية.</small></div><button type="button" className="primary-btn" disabled={attempt.status!=='completed'} onClick={async()=>{
+                const shareWindow=window.open('about:blank','_blank')
                 setShareNotice('جارٍ تجهيز رابط التقرير...')
                 const {data,error}=await supabase!.rpc('get_admin_candidate_review_token',{p_attempt_id:attempt.id})
-                if(error||!data){setShareNotice('تعذر إنشاء رابط التقرير: '+(error?.message||''));return}
+                if(error||!data){if(shareWindow)shareWindow.close();setShareNotice('تعذر إنشاء رابط التقرير: '+(error?.message||''));return}
                 const url=window.location.origin+'/?review='+data
-                try{await navigator.clipboard.writeText(url);setShareNotice('تم نسخ رابط تقرير المتقدم. يمكنك إرساله له عبر واتساب.')}
+                try{await navigator.clipboard.writeText(url);setShareNotice('تم نسخ رابط تقرير المتقدم.') }
                 catch{window.prompt('انسخ رابط تقرير المتقدم:',url);setShareNotice('تم تجهيز رابط التقرير للمشاركة.')}
-                window.open('https://wa.me/?text='+encodeURIComponent('مرحباً، هذا رابط تقرير إجاباتك وتصحيح الاختبار لدى شركة ألوان الكناري للصناعات الغذائية: '+url),'_blank','noopener,noreferrer')
+                if(shareWindow)shareWindow.location.href='https://wa.me/?text='+encodeURIComponent('مرحباً، هذا رابط تقرير إجاباتك وتصحيح الاختبار لدى شركة ألوان الكناري للصناعات الغذائية: '+url)
+                else setShareNotice('تم نسخ الرابط. الصقه في محادثة واتساب مع المتقدم.')
               }}>مشاركة التقرير مع المتقدم</button>{shareNotice&&<p role="status">{shareNotice}</p>}</div>}
               <div className="answers-list">{(attempt?.responses||[]).length ? attempt.responses.map((answer:any,index:number)=>{
                 const draft=reviewDrafts[answer.id]||{score:String(answer.awarded_points??0),feedback:answer.reviewer_feedback||''};
