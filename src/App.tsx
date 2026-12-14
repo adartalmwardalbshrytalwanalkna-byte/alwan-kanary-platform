@@ -1,9 +1,33 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, CheckCircle2, Clock3, FileText, LayoutDashboard, LogOut, ShieldCheck, UserRound } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, Clock3, FileText, LayoutDashboard, LogOut, Settings2, ShieldCheck, UserRound } from 'lucide-react'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 import './App.css'
 
 type Screen = 'register' | 'exam' | 'result' | 'candidateReview' | 'login' | 'reset' | 'dashboard' | 'link'
+type PlatformSettings = {
+  company_name: string
+  platform_title: string
+  support_phone: string
+  support_email: string
+  registration_open: boolean
+  maintenance_mode: boolean
+  announcement: string
+  default_exam_duration_minutes: number
+  notifications_enabled: boolean
+  allow_pwa_install: boolean
+}
+const DEFAULT_PLATFORM_SETTINGS: PlatformSettings = {
+  company_name: 'شركة ألوان الكناري للصناعات الغذائية',
+  platform_title: 'منصة ألوان الكناري للتوظيف',
+  support_phone: '778901496',
+  support_email: '',
+  registration_open: true,
+  maintenance_mode: false,
+  announcement: '',
+  default_exam_duration_minutes: 60,
+  notifications_enabled: true,
+  allow_pwa_install: true,
+}
 function displayText(value: any, fallback = '—'): string {
   if (value === null || value === undefined || value === '') return fallback
   if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') return String(value)
@@ -120,7 +144,7 @@ function App() {
   const [questionBankError, setQuestionBankError] = useState('')
   const [adminSearch, setAdminSearch] = useState('')
   const [adminStatusFilter, setAdminStatusFilter] = useState('all')
-  const [adminView, setAdminView] = useState<'overview'|'ranking'|'employees'|'operations'|'contracts'|'cases'|'departments'|'feedback'|'audit'>('overview')
+  const [adminView, setAdminView] = useState<'overview'|'ranking'|'employees'|'operations'|'contracts'|'cases'|'departments'|'feedback'|'audit'|'settings'>('overview')
   const [auditRows, setAuditRows] = useState<any[]>([])
   const [auditLoading, setAuditLoading] = useState(false)
   const [weightedRanking, setWeightedRanking] = useState<any[]>([])
@@ -153,6 +177,11 @@ function App() {
   const [bulkActionBusy, setBulkActionBusy] = useState(false)
   const [installPrompt, setInstallPrompt] = useState<any>(null)
   const [appInstalled, setAppInstalled] = useState(false)
+  const [platformSettings, setPlatformSettings] = useState<PlatformSettings>(DEFAULT_PLATFORM_SETTINGS)
+  const [platformSettingsReady, setPlatformSettingsReady] = useState(false)
+  const [platformSettingsBusy, setPlatformSettingsBusy] = useState(false)
+  const [platformSettingsNotice, setPlatformSettingsNotice] = useState('')
+  const [platformSettingsUpdatedAt, setPlatformSettingsUpdatedAt] = useState('')
 
   async function loadCandidateReview(token: string) {
     if (!supabase) { setCandidateReviewError('تعذر الاتصال بقاعدة البيانات.'); return }
@@ -249,6 +278,63 @@ function App() {
     await installPrompt.userChoice
     setInstallPrompt(null)
   }
+
+  const loadPlatformSettings = async () => {
+    if (!supabase) {
+      setPlatformSettingsReady(true)
+      return
+    }
+    const { data, error } = await supabase.from('platform_admin_settings').select('settings,updated_at').eq('id','global').maybeSingle()
+    if (!error && data?.settings) {
+      setPlatformSettings({ ...DEFAULT_PLATFORM_SETTINGS, ...data.settings })
+      setPlatformSettingsUpdatedAt(data.updated_at || '')
+    } else if (error) {
+      console.error('تعذر تحميل إعدادات المنصة:', error.message)
+    }
+    setPlatformSettingsReady(true)
+  }
+
+  const savePlatformSettings = async () => {
+    if (!supabase || platformSettingsBusy) return
+    setPlatformSettingsBusy(true)
+    setPlatformSettingsNotice('')
+    try {
+      const { data: userData, error: userError } = await supabase.auth.getUser()
+      if (userError || !userData.user || userData.user.app_metadata?.role !== 'admin') {
+        setPlatformSettingsNotice('انتهت جلسة المدير أو لا تملك صلاحية تعديل الإعدادات. سجّل الدخول مجدداً.')
+        return
+      }
+      const { data, error } = await supabase.from('platform_admin_settings').upsert({
+        id: 'global',
+        settings: platformSettings,
+        updated_by: userData.user.id,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: 'id' }).select('updated_at').single()
+      if (error) throw error
+      setPlatformSettingsUpdatedAt(data.updated_at || new Date().toISOString())
+      setPlatformSettingsNotice('تم حفظ إعدادات المنصة بنجاح وتطبيقها على واجهة المتقدمين.')
+      await supabase.from('hr_audit_log').insert({
+        actor_id: userData.user.id,
+        action: 'PLATFORM_SETTINGS_UPDATE',
+        entity_type: 'platform_admin_settings',
+        entity_id: 'global',
+        details: {
+          registration_open: platformSettings.registration_open,
+          maintenance_mode: platformSettings.maintenance_mode,
+          notifications_enabled: platformSettings.notifications_enabled,
+          allow_pwa_install: platformSettings.allow_pwa_install,
+        },
+      })
+    } catch (error) {
+      setPlatformSettingsNotice('تعذر حفظ الإعدادات: ' + (error instanceof Error ? error.message : 'خطأ غير معروف'))
+    } finally {
+      setPlatformSettingsBusy(false)
+    }
+  }
+
+  useEffect(() => {
+    void loadPlatformSettings()
+  }, [])
 
   useEffect(() => {
     if (!supabase) return
@@ -403,6 +489,11 @@ function App() {
       void supabase!.removeChannel(channel)
     }
   }, [screen, adminAuthorized])
+
+  useEffect(() => {
+    if (screen !== 'dashboard' || !adminAuthorized || adminView !== 'settings') return
+    void loadPlatformSettings()
+  }, [screen, adminAuthorized, adminView])
 
   useEffect(() => {
     if (screen !== 'dashboard' || !adminAuthorized || !supabase) return
@@ -733,13 +824,14 @@ function App() {
             <button className={adminView==='departments'?'nav-item active':'nav-item'} onClick={()=>setAdminView('departments')}><LayoutDashboard size={19}/> الإدارات والأقسام</button>
             <button className={adminView==='audit'?'nav-item active':'nav-item'} onClick={()=>setAdminView('audit')}><ShieldCheck size={19}/> سجل التدقيق والتنبيهات الأمنية</button>
             <button className={adminView==='feedback'?'nav-item active':'nav-item'} onClick={async()=>{setAdminView('feedback');setFeedbackLoading(true);const {data,error}=await supabase!.from('candidate_platform_feedback').select('id,created_at,experience_rating,difficulties,obstacles,useful_features,suggestions,additional_notes').order('created_at',{ascending:false}).limit(500);if(error)setDashboardError('تعذر تحميل آراء المتقدمين: '+error.message);else{setFeedbackRows(data||[]);setDashboardError('')}setFeedbackLoading(false)}}><FileText size={19}/> آراء ومقترحات المتقدمين</button>
+            <button className={adminView==='settings'?'nav-item active':'nav-item'} onClick={()=>{setAdminView('settings');window.scrollTo({top:0,behavior:'smooth'})}}><Settings2 size={19}/> إعدادات المنصة والتطبيق</button>
             <button className="nav-item" onClick={() => {setAdminView('overview');window.setTimeout(()=>document.getElementById("stats-grid")?.scrollIntoView({behavior:"smooth"}),50)}}><FileText size={19}/> الاختبارات والإحصائيات</button>
             <button className="nav-item" onClick={() => {setAdminView('overview');window.setTimeout(()=>document.getElementById("question-bank")?.scrollIntoView({behavior:"smooth"}),50)}}><FileText size={19}/> نماذج الاختبارات المتعددة</button>
           </nav>
           <button className="nav-item logout" onClick={async () => { await supabase?.auth.signOut(); setAdminAuthorized(false); setScreen('register') }}><LogOut size={19} /> خروج</button>
         </aside>
         <main className="dashboard-main">
-          <header className="dashboard-header"><div><span>مرحباً بك</span><h1>لوحة الموارد البشرية</h1></div><div className="dashboard-header-actions"><button className="install-app-btn" type="button" onClick={enablePushNotifications}>🔔 تفعيل إشعارات الجوال</button>{!appInstalled && <button className="install-app-btn" type="button" onClick={installApp}>＋ تثبيت التطبيق</button>}<div className="avatar">HR</div></div></header>
+          <header className="dashboard-header"><div><span>مرحباً بك</span><h1>لوحة الموارد البشرية</h1></div><div className="dashboard-header-actions">{platformSettings.notifications_enabled && <button className="install-app-btn" type="button" onClick={enablePushNotifications}>🔔 تفعيل إشعارات الجوال</button>}{platformSettings.allow_pwa_install && !appInstalled && <button className="install-app-btn" type="button" onClick={installApp}>＋ تثبيت التطبيق</button>}<div className="avatar">HR</div></div></header>
           {pushNotice && <div className="admin-health-note" role="status">{pushNotice}</div>}
           <section className="table-card hr-notifications" aria-live="polite">
             <div className="table-title"><div><h2>إشعارات الاختبارات والطلبات الجديدة</h2><p>تتحدث تلقائياً عند تسليم اختبار أو وصول مستند جديد، وتبقى تفاصيل كل متقدم داخل ملفه.</p></div><span className="admin-live-status">تحديث تلقائي كل 15 ثانية</span></div>
@@ -761,6 +853,64 @@ function App() {
                 })}</div>
               : <p className="empty-answer">لا توجد اختبارات مسلّمة حتى الآن. ستظهر هنا فور تسليم المتقدم للاختبار.</p>}
           </section>
+          {adminView==='settings' && <section className="ranking-workspace employee-workspace platform-settings-workspace">
+            <div className="ranking-heading">
+              <div><span className="eyebrow">مركز التحكم</span><h2>إعدادات المنصة والتطبيق</h2><p>تحكم في استقبال طلبات التوظيف، وبيانات الشركة، وإعدادات التطبيق من مكان واحد.</p></div>
+              <div className="platform-settings-actions">
+                <button className="secondary-btn" type="button" onClick={()=>{setPlatformSettingsNotice('');void loadPlatformSettings()}}>إعادة تحميل الإعدادات</button>
+                <button className="primary-btn" type="button" onClick={()=>void savePlatformSettings()} disabled={platformSettingsBusy}>{platformSettingsBusy?'جارٍ الحفظ...':'حفظ جميع الإعدادات'}</button>
+              </div>
+            </div>
+            <div className="platform-settings-status-grid">
+              <article><span>استقبال الطلبات</span><strong className={platformSettings.registration_open&&!platformSettings.maintenance_mode?'is-enabled':'is-disabled'}>{platformSettings.maintenance_mode?'وضع الصيانة':platformSettings.registration_open?'مفتوح':'مغلق'}</strong></article>
+              <article><span>تثبيت التطبيق</span><strong>{platformSettings.allow_pwa_install?'متاح':'مخفي'}</strong></article>
+              <article><span>حالة التطبيق على هذا الجهاز</span><strong>{appInstalled?'مثبت':'يعمل عبر المتصفح'}</strong></article>
+              <article><span>إشعارات المتصفح</span><strong>{typeof Notification!=='undefined'?({granted:'مسموح',denied:'محظور',default:'لم يحدد'}[Notification.permission]||'غير معروف'):'غير مدعوم'}</strong></article>
+            </div>
+            {platformSettingsNotice && <p className="admin-health-note" role="status">{platformSettingsNotice}</p>}
+            {!platformSettingsReady && <p className="empty-answer">جارٍ تحميل إعدادات المنصة...</p>}
+            <form className="platform-settings-form" onSubmit={(event)=>{event.preventDefault();void savePlatformSettings()}}>
+              <section className="platform-settings-card">
+                <div className="platform-settings-card-heading"><span>01</span><div><h3>البيانات العامة وهوية الشركة</h3><p>تظهر هذه البيانات في واجهة المتقدمين والتطبيق.</p></div></div>
+                <div className="platform-settings-fields">
+                  <label>اسم الشركة<input value={platformSettings.company_name} onChange={e=>setPlatformSettings({...platformSettings,company_name:e.target.value})} required /></label>
+                  <label>اسم المنصة الظاهر<input value={platformSettings.platform_title} onChange={e=>setPlatformSettings({...platformSettings,platform_title:e.target.value})} required /></label>
+                  <label>رقم التواصل<input value={platformSettings.support_phone} onChange={e=>setPlatformSettings({...platformSettings,support_phone:e.target.value})} /></label>
+                  <label>بريد الدعم<input type="email" value={platformSettings.support_email} onChange={e=>setPlatformSettings({...platformSettings,support_email:e.target.value})} /></label>
+                </div>
+              </section>
+              <section className="platform-settings-card">
+                <div className="platform-settings-card-heading"><span>02</span><div><h3>التحكم في استقبال المتقدمين</h3><p>تغييرات هذه الخيارات تنعكس على صفحة التسجيل العامة.</p></div></div>
+                <div className="platform-settings-switches">
+                  <label><span><b>فتح التسجيل للمتقدمين</b><small>عند الإيقاف لن يتمكن المتقدمون الجدد من إرسال طلباتهم.</small></span><input type="checkbox" checked={platformSettings.registration_open} onChange={e=>setPlatformSettings({...platformSettings,registration_open:e.target.checked})}/></label>
+                  <label><span><b>وضع الصيانة</b><small>يعرض رسالة صيانة بدلاً من نموذج التقديم العام.</small></span><input type="checkbox" checked={platformSettings.maintenance_mode} onChange={e=>setPlatformSettings({...platformSettings,maintenance_mode:e.target.checked})}/></label>
+                </div>
+                <label className="platform-settings-wide">إعلان يظهر للمتقدمين<textarea rows={3} value={platformSettings.announcement} onChange={e=>setPlatformSettings({...platformSettings,announcement:e.target.value})} placeholder="اكتب إعلاناً أو تنبيهاً يظهر أعلى نموذج التقديم..." /></label>
+              </section>
+              <section className="platform-settings-card">
+                <div className="platform-settings-card-heading"><span>03</span><div><h3>إعدادات الاختبارات</h3><p>تستخدم كقيمة افتراضية عند عدم تحديد مدة للاختبار في النموذج.</p></div></div>
+                <div className="platform-settings-fields single-field">
+                  <label>مدة الاختبار الافتراضية بالدقائق<input type="number" min="5" max="300" value={platformSettings.default_exam_duration_minutes} onChange={e=>setPlatformSettings({...platformSettings,default_exam_duration_minutes:Math.max(5,Math.min(300,Number(e.target.value)||5))})}/></label>
+                </div>
+              </section>
+              <section className="platform-settings-card">
+                <div className="platform-settings-card-heading"><span>04</span><div><h3>إعدادات التطبيق والإشعارات</h3><p>إدارة ظهور خيارات تثبيت التطبيق وتنبيهات المدير على الجوال.</p></div></div>
+                <div className="platform-settings-switches">
+                  <label><span><b>إظهار خيار تثبيت التطبيق</b><small>يظهر زر تثبيت المنصة على الأجهزة والمتصفحات المدعومة.</small></span><input type="checkbox" checked={platformSettings.allow_pwa_install} onChange={e=>setPlatformSettings({...platformSettings,allow_pwa_install:e.target.checked})}/></label>
+                  <label><span><b>إظهار إعداد تفعيل إشعارات المدير</b><small>يظهر زر ربط هذا الجهاز بإشعارات الطلبات والاختبارات الجديدة.</small></span><input type="checkbox" checked={platformSettings.notifications_enabled} onChange={e=>setPlatformSettings({...platformSettings,notifications_enabled:e.target.checked})}/></label>
+                </div>
+                <div className="platform-settings-device-actions">
+                  {platformSettings.notifications_enabled && <button className="secondary-btn" type="button" onClick={enablePushNotifications}>تفعيل إشعارات هذا الجهاز</button>}
+                  {platformSettings.allow_pwa_install && !appInstalled && <button className="secondary-btn" type="button" onClick={installApp}>تثبيت التطبيق على هذا الجهاز</button>}
+                  <button className="secondary-btn" type="button" onClick={()=>window.open('/','_blank','noopener,noreferrer')}>معاينة واجهة المتقدمين</button>
+                </div>
+              </section>
+              <div className="platform-settings-footer">
+                <span>{platformSettingsUpdatedAt?'آخر تحديث: '+new Date(platformSettingsUpdatedAt).toLocaleString('ar'):'لم يتم تسجيل تحديث بعد'}</span>
+                <button className="primary-btn" type="submit" disabled={platformSettingsBusy}>{platformSettingsBusy?'جارٍ الحفظ...':'حفظ وتطبيق التغييرات'}</button>
+              </div>
+            </form>
+          </section>}
           {adminView==='audit' && <section className="ranking-workspace employee-workspace">
             <div className="ranking-heading"><div><span className="eyebrow">الحوكمة والأمن</span><h2>سجل التدقيق والتنبيهات الأمنية</h2><p>يسجل تغييرات البيانات الإدارية الحساسة دون نسخ أرقام الهوية أو الرواتب أو محتوى المستندات إلى السجل.</p></div><button className="secondary-btn" type="button" onClick={async()=>{if(!supabase)return;setAuditLoading(true);const {data,error}=await supabase.from('hr_audit_log').select('id,actor_id,action,entity_type,entity_id,details,created_at').order('created_at',{ascending:false}).limit(500);if(error)setDashboardError(error.message);else{setAuditRows(data||[]);setDashboardError('')}setAuditLoading(false)}}>تحديث السجل</button></div>
             <div className="ranking-compare-toolbar" style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,flexWrap:'wrap',margin:'14px 0',padding:14,border:'1px solid var(--line)',borderRadius:10,background:'#fff'}}>
@@ -1282,9 +1432,9 @@ function App() {
   return (
     <div className="register-shell" dir="rtl">
       <header className="register-header">
-        <div className="brand"><div className="brand-mark">أك</div><div><strong>ألوان الكناري</strong><span>للصناعات الغذائية</span></div></div>
+        <div className="brand"><div className="brand-mark">أك</div><div><strong>ألوان الكناري</strong><span>{platformSettings.platform_title}</span></div></div>
         <div className="register-header-actions">
-          {!appInstalled && <button className="install-app-btn" type="button" onClick={installApp}><span>＋</span> تثبيت التطبيق</button>}
+          {platformSettings.allow_pwa_install && !appInstalled && <button className="install-app-btn" type="button" onClick={installApp}><span>＋</span> تثبيت التطبيق</button>}
           <button className="hr-link" onClick={() => { window.history.replaceState({}, '', '/?admin=1'); setScreen(adminAuthorized ? 'dashboard' : 'login') }}>دخول الموارد البشرية</button>
         </div>
       </header>
@@ -1294,7 +1444,8 @@ function App() {
           <div className="visual-copy"><span>فرصتك تبدأ هنا</span><h1>انضم إلى فريق <strong>ألوان الكناري</strong></h1><p>اختبر مهاراتك وخطوتك القادمة نحو مستقبل مهني مميز.</p></div>
         </section>
         <section className="register-form-section">
-          <form className="register-form" onSubmit={startExam}>
+          {platformSettings.announcement && <div className="platform-public-announcement" role="status">{platformSettings.announcement}</div>}
+          {!platformSettingsReady ? <div className="platform-closed-card"><h2>جارٍ تجهيز صفحة التقديم</h2><p>يرجى الانتظار قليلاً حتى تحميل إعدادات المنصة.</p></div> : platformSettings.maintenance_mode || !platformSettings.registration_open ? <div className="platform-closed-card"><h2>{platformSettings.maintenance_mode?'المنصة تحت الصيانة':'التسجيل غير متاح حالياً'}</h2><p>{platformSettings.maintenance_mode?'نعمل على تحسين المنصة. يرجى العودة لاحقاً.':'نشكرك على اهتمامك بالانضمام إلى فريقنا. لا نستقبل طلبات جديدة في الوقت الحالي.'}</p>{platformSettings.support_phone && <p>للاستفسار: {platformSettings.support_phone}</p>}</div> : <form className="register-form" onSubmit={startExam}>
             <div className="form-heading"><span>تسجيل المتقدم</span><h1>أدخل بياناتك للبدء</h1><p>يرجى التأكد من صحة البيانات قبل بدء الاختبار</p></div>
             <div className="form-section-title">البيانات الشخصية ووسائل التواصل</div>
             <label>الاسم الرباعي الكامل<input value={name} onChange={(e) => setName(e.target.value)} placeholder="الاسم كما في الهوية" required /></label>
@@ -1327,7 +1478,7 @@ function App() {
             {registrationNotice && <p className="setup-note" role="status">{registrationNotice}</p>}
             {!isSupabaseConfigured && <p className="setup-note">الوضع التجريبي نشط: أضف متغيرات Supabase لربط التسجيلات بقاعدة البيانات.</p>}
             <button className="primary-btn start-btn" type="submit" disabled={registrationLoading}>{registrationLoading ? "جارٍ تسجيل البيانات..." : "بدء الاختبار"} <ArrowLeft size={19} /></button>
-          </form>
+          </form>}
         </section>
       </main>
     </div>
