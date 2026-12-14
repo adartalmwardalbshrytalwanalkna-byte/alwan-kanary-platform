@@ -528,12 +528,6 @@ function App() {
     .filter((p:any)=>rankingJobFilter==='all'||p.job_title===rankingJobFilter)
     .filter((p:any)=>p.scorePercent>=Number(rankingMinimum))
     .sort((a:any,b:any)=>b.scorePercent-a.scorePercent || Number(b.exam_pct)-Number(a.exam_pct))
-
-    .filter((p:any)=>p.attempt_status==='completed' && Number(p.total_points)>0 && p.total_score!==null && p.total_score!==undefined)
-    .map((p:any)=>({...p,scorePercent:Math.round((Number(p.total_score)/Number(p.total_points))*10000)/100}))
-    .filter((p:any)=>rankingJobFilter==='all'||p.job_title===rankingJobFilter)
-    .filter((p:any)=>p.scorePercent>=Number(rankingMinimum))
-    .sort((a:any,b:any)=>b.scorePercent-a.scorePercent || Number(b.total_score)-Number(a.total_score))
   const rankingPendingReview = adminApplicants.filter((p:any)=>p.attempt_status==='pending_manual_review').length
   const rankingAverage = rankedApplicants.length ? Math.round(rankedApplicants.reduce((sum:number,p:any)=>sum+p.scorePercent,0)/rankedApplicants.length*100)/100 : 0
   const rankingJobs = [...new Set(adminApplicants.map((p:any)=>p.job_title).filter(Boolean))] as string[]
