@@ -4,11 +4,24 @@ import { isSupabaseConfigured, supabase } from './lib/supabase'
 import './App.css'
 
 type Screen = 'register' | 'exam' | 'result' | 'candidateReview' | 'login' | 'reset' | 'dashboard' | 'link'
+function displayText(value: any, fallback = '—'): string {
+  if (value === null || value === undefined || value === '') return fallback
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') return String(value)
+  if (Array.isArray(value)) return value.map((item) => displayText(item, '')).filter(Boolean).join('، ')
+  if (typeof value === 'object') {
+    if (typeof value.text === 'string') return value.text
+    if (typeof value.label === 'string') return value.label
+    if (typeof value.name === 'string') return value.name
+    try { return JSON.stringify(value) } catch { return fallback }
+  }
+  return fallback
+}
+
 type ExamQuestion = {
   id: string
   type: 'objective' | 'essay'
   text: string
-  options?: string[]
+  options?: Array<string | { id?: string; text?: string; label?: string }>
   points: number
   timeLimitSeconds?: number
 }
@@ -926,12 +939,12 @@ function App() {
             <div className="table-title"><div><h2>إدارة نماذج الاختبارات المتعددة</h2><p>أربعة نماذج مستقلة لكل تخصص، وتوزيع تلقائي متوازن على المتقدمين مع عرض عدد مرات التخصيص لكل نموذج.</p></div><button type="button" disabled={questionBankLoading} onClick={async()=>{setQuestionBankLoading(true);const {data,error}=await supabase!.rpc('get_admin_question_bank');if(error)setQuestionBankError(error.message);else{setQuestionBank(data||[]);setQuestionBankError('')}setQuestionBankLoading(false)}}>{questionBankLoading?'جارٍ التحميل...':'تحديث النماذج'}</button></div>
             {questionBankError && <p className="setup-note">{questionBankError}</p>}
             {questionBankLoading ? <p className="empty-answer">جارٍ تحميل بنك الأسئلة...</p> : questionBank.length ? questionBank.map((model:any,modelIndex:number)=><div className="question-model" key={model.test_id}>
-              <h3>النموذج {model.variant_number ? String.fromCharCode(64 + model.variant_number) : modelIndex+1} — {model.title} <small>{model.questions?.length||0} سؤال · خُصص لـ {model.assigned_applicants ?? 0} متقدم</small></h3>
+              <h3>النموذج {model.variant_number ? String.fromCharCode(64 + model.variant_number) : modelIndex+1} — {displayText(model.title)} <small>{model.questions?.length||0} سؤال · خُصص لـ {model.assigned_applicants ?? 0} متقدم</small></h3>
               {(model.questions||[]).map((q:any,index:number)=>{
                 const draft=questionDrafts[q.id]||{answer:typeof q.correct_answer==='string'?q.correct_answer:JSON.stringify(q.correct_answer??''),rubric:q.grading_rubric||''};
                 return <article className="model-question" key={q.id}>
-                  <b>{index+1}. {q.question_text}</b>
-                  {Array.isArray(q.options)&&<ol>{q.options.map((opt:string,i:number)=><li key={i}>{opt}</li>)}</ol>}
+                  <b>{index+1}. {displayText(q.question_text)}</b>
+                  {Array.isArray(q.options)&&<ol>{q.options.map((opt:any,i:number)=><li key={typeof opt === 'object' && opt?.id ? opt.id : i}>{displayText(opt)}</li>)}</ol>}
                   <div className="model-answer-editor">
                     <label>الإجابة النموذجية<textarea rows={2} value={draft.answer} onChange={e=>setQuestionDrafts({...questionDrafts,[q.id]:{...draft,answer:e.target.value}})} /></label>
                     {q.requires_manual_grading&&<label>معايير التصحيح والملاحظات<textarea rows={2} value={draft.rubric} onChange={e=>setQuestionDrafts({...questionDrafts,[q.id]:{...draft,rubric:e.target.value}})} placeholder="اكتب عناصر الإجابة والدرجات الجزئية..." /></label>}
@@ -1240,12 +1253,12 @@ function App() {
           </aside>
           <section className="question-card">
             <div className="question-meta"><span>السؤال {current + 1} من {testQuestions.length}</span><span>الوقت المتبقي للسؤال: {String(Math.floor(questionSecondsLeft / 60)).padStart(2, '0')}:{String(questionSecondsLeft % 60).padStart(2, '0')}</span><span className={question.type === 'essay' ? 'essay-tag' : ''}>{question.type === 'essay' ? 'مقالي • تصحيح يدوي' : 'موضوعي'}</span></div>
-            <h1>{question.text}</h1>
+            <h1>{displayText(question.text)}</h1>
             {question.type === 'objective' ? (
               <div className="options">
                 {question.options?.map((option, index) => (
-                  <button key={option} className={answers[question.id] === option ? 'selected' : ''} onClick={() => setAnswers({ ...answers, [question.id]: option })}>
-                    <span>{String.fromCharCode(1571 + index)}</span>{option}
+                  <button key={typeof option === 'object' && option?.id ? option.id : index} className={answers[question.id] === displayText(option, '') ? 'selected' : ''} onClick={() => setAnswers({ ...answers, [question.id]: displayText(option, '') })}>
+                    <span>{String.fromCharCode(1571 + index)}</span>{displayText(option)}
                   </button>
                 ))}
               </div>
