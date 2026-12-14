@@ -12,6 +12,37 @@ type ExamQuestion = {
   points: number
 }
 
+function reportEscape(value: any): string {
+  if (value === null || value === undefined || value === '') return '—'
+  return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
+}
+
+function buildAttemptReport(person: any, attempt: any, managerCopy = false): string {
+  const responses = Array.isArray(attempt?.responses) ? attempt.responses : []
+  const rows = responses.map((answer: any, index: number) => {
+    const options = Array.isArray(answer.options) ? '<p><b>الخيارات:</b> ' + answer.options.map((x: any) => reportEscape(typeof x === 'string' ? x : JSON.stringify(x))).join(' | ') + '</p>' : ''
+    return '<section class="question"><h3>السؤال ' + (index + 1) + ': ' + reportEscape(answer.question_text) + '</h3>' +
+      '<p><b>نوع السؤال:</b> ' + reportEscape(answer.question_type) + '　 <b>الدرجة الكاملة:</b> ' + reportEscape(answer.question_points) + '</p>' + options +
+      '<p><b>إجابة المتقدم:</b> ' + reportEscape(typeof answer.answer === 'string' ? answer.answer : JSON.stringify(answer.answer ?? 'لم يقدم إجابة')) + '</p>' +
+      '<p><b>الإجابة الصحيحة / النموذجية:</b> ' + reportEscape(typeof answer.correct_answer === 'string' ? answer.correct_answer : JSON.stringify(answer.correct_answer ?? '—')) + '</p>' +
+      '<p><b>الدرجة المستحقة:</b> ' + reportEscape(answer.awarded_points ?? 0) + ' / ' + reportEscape(answer.question_points ?? 0) + '　 <b>التقييم:</b> ' + (answer.is_correct === true ? 'صحيح' : answer.is_correct === false ? 'غير صحيح' : 'تقييم يدوي') + '</p>' +
+      (answer.reviewer_feedback ? '<p><b>ملاحظة المصحح:</b> ' + reportEscape(answer.reviewer_feedback) + '</p>' : '') +
+      (managerCopy && answer.grading_rubric ? '<p><b>معايير التصحيح:</b> ' + reportEscape(answer.grading_rubric) + '</p>' : '') + '</section>'
+  }).join('')
+  const score = Number(attempt?.total_score ?? 0)
+  const total = Number(attempt?.total_points ?? 0)
+  const percent = total > 0 ? (score / total * 100).toFixed(2) : '0.00'
+  const title = managerCopy ? 'تقرير تقييم واختبار متقدم - نسخة المدير المباشر' : 'تقرير نتيجة الاختبار - نسخة المتقدم'
+  return '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>' + title + '</title><style>' +
+    'body{font-family:Arial,"Tahoma",sans-serif;color:#202a24;line-height:1.8;margin:28px}header{text-align:center;border-bottom:3px solid #c9152b;padding-bottom:16px;margin-bottom:22px}h1{font-size:23px;color:#a51227}h2{font-size:18px;color:#a51227}.meta{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#f5f7f5;padding:14px;border-radius:8px}.meta p{margin:3px}.score{display:flex;justify-content:space-around;background:#fff8e9;padding:16px;margin:18px 0;border:1px solid #e6d5ae;border-radius:8px}.question{border:1px solid #ddd;padding:14px;margin:12px 0;page-break-inside:avoid}.question h3{color:#263b30;margin-top:0}.sign{display:flex;justify-content:space-between;margin-top:45px}.muted{color:#666;font-size:12px}@media print{body{margin:12mm}.question{break-inside:avoid}}</style></head><body>' +
+    '<header><h1>شركة ألوان الكناري للصناعات الغذائية</h1><h2>' + title + '</h2><p>وثيقة تقييم وظيفي رسمية</p></header>' +
+    '<div class="meta"><p><b>اسم المتقدم:</b> ' + reportEscape(person?.full_name) + '</p><p><b>الوظيفة:</b> ' + reportEscape(person?.job_title) + '</p><p><b>رقم الملف:</b> ' + reportEscape(person?.id) + '</p><p><b>النموذج:</b> ' + reportEscape(attempt?.test_title || 'الاختبار الوظيفي') + '</p><p><b>تاريخ التسليم:</b> ' + reportEscape(attempt?.submitted_at ? new Date(attempt.submitted_at).toLocaleString('ar') : '—') + '</p><p><b>حالة التصحيح:</b> ' + (attempt?.status === 'completed' ? 'مكتمل ومعتمد آلياً/يدوياً' : 'قيد المراجعة') + '</p></div>' +
+    '<div class="score"><div><b>النتيجة النهائية</b><br>' + score + ' / ' + total + '</div><div><b>النسبة المئوية</b><br>' + percent + '%</div><div><b>عدد الأسئلة</b><br>' + responses.length + '</div></div>' +
+    (managerCopy ? '<h2>ملخص الموارد البشرية</h2><p><b>حالة الترشيح:</b> ' + reportEscape(person?.hiring_status) + '</p><p><b>ملاحظات الإدارة الداخلية:</b> ' + reportEscape(person?.admin_notes) + '</p>' : '') +
+    '<h2>تفاصيل الأسئلة والإجابات والتصحيح</h2>' + (rows || '<p>لا توجد إجابات مسجلة.</p>') +
+    '<div class="sign"><span>المصحح: __________________</span><span>المدير المباشر: __________________</span><span>التوقيع: __________</span></div><p class="muted">تم إنشاء هذا التقرير من منصة الموارد البشرية - شركة ألوان الكناري للصناعات الغذائية.</p></body></html>'
+}
+
 function App() {
   const [screen, setScreen] = useState<Screen>('register')
   const [name, setName] = useState('')
@@ -880,6 +911,16 @@ function App() {
                 if(shareWindow)shareWindow.location.href='https://wa.me/?text='+encodeURIComponent('مرحباً، هذا رابط تقرير إجاباتك وتصحيح الاختبار لدى شركة ألوان الكناري للصناعات الغذائية: '+url)
                 else setShareNotice('تم نسخ الرابط. الصقه في محادثة واتساب مع المتقدم.')
               }}>مشاركة التقرير مع المتقدم</button>{shareNotice&&<p role="status">{shareNotice}</p>}</div>}
+              {attempt?.submitted_at && <div className="report-export-panel">
+                <div className="report-export-heading"><b>إصدار وطباعة تقرير الاختبار</b><small>اختر نسخة المتقدم أو نسخة المدير المباشر، ثم حدد صيغة الإخراج.</small></div>
+                <div className="report-export-actions">
+                  <button type="button" className="primary-btn" onClick={()=>{const html=buildAttemptReport(person,attempt,false);const w=window.open('','_blank');if(!w){setDashboardError('اسمح بفتح النوافذ المنبثقة لطباعة التقرير.');return;}w.document.write(html);w.document.close();w.focus();setTimeout(()=>w.print(),400)}}>طباعة / حفظ PDF للمتقدم</button>
+                  <button type="button" className="secondary-btn" onClick={()=>{const html=buildAttemptReport(person,attempt,false);const blob=new Blob(['\ufeff',html],{type:'application/msword;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='تقرير-اختبار-'+(person.full_name||'المتقدم')+'.doc';a.click();URL.revokeObjectURL(url)}}>تنزيل Word للمتقدم</button>
+                  <button type="button" className="primary-btn" onClick={()=>{const html=buildAttemptReport(person,attempt,true);const w=window.open('','_blank');if(!w){setDashboardError('اسمح بفتح النوافذ المنبثقة لطباعة التقرير.');return;}w.document.write(html);w.document.close();w.focus();setTimeout(()=>w.print(),400)}}>طباعة / PDF للمدير المباشر</button>
+                  <button type="button" className="secondary-btn" onClick={()=>{const html=buildAttemptReport(person,attempt,true);const blob=new Blob(['\ufeff',html],{type:'application/msword;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='تقرير-للمدير-'+(person.full_name||'المتقدم')+'.doc';a.click();URL.revokeObjectURL(url)}}>تنزيل Word للمدير</button>
+                </div>
+                <p>نسخة المدير تتضمن ملخص الموارد البشرية ومعايير التصحيح. نسخة المتقدم لا تتضمن الملاحظات الإدارية الداخلية.</p>
+              </div>}
               <div className="answers-list">{(attempt?.responses||[]).length ? attempt.responses.map((answer:any,index:number)=>{
                 const draft=reviewDrafts[answer.id]||{score:String(answer.awarded_points??0),feedback:answer.reviewer_feedback||''};
                 const manual=answer.requires_manual_grading===true;
