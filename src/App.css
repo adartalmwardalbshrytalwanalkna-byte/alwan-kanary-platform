@@ -751,3 +751,31 @@ button:disabled { opacity: .62; cursor: not-allowed; }
 .employee-list-toolbar input { max-width:380px; }
 @media(max-width:700px) { .employee-form-grid { grid-template-columns:1fr 1fr; padding:10px; gap:9px; } .employee-form-grid .primary-btn { width:100%; } .employee-list-toolbar { align-items:stretch; flex-direction:column; } .employee-list-toolbar input { max-width:none; } }
 @media(max-width:420px) { .employee-form-grid { grid-template-columns:1fr; } }
+
+
+/* Candidate answer review and transparent grading report */
+.candidate-share-panel{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:16px 18px;background:#fff9ed;border:1px solid #ead9b6;border-radius:9px;margin:12px 18px}
+.candidate-share-panel>div{display:flex;flex-direction:column;gap:5px}
+.candidate-share-panel small{color:var(--muted);font-size:11px}
+.candidate-share-panel .primary-btn{padding:0 18px}
+.candidate-share-panel p{width:100%;margin:0;color:var(--green-dark);font-size:12px}
+.candidate-review-shell{padding:28px 12px;align-items:start}
+.candidate-review-card{width:min(900px,100%);background:#fff;border:1px solid var(--line);border-radius:14px;padding:30px;box-shadow:0 16px 50px rgba(36,66,51,.08)}
+.candidate-review-card>.result-icon{margin:0 auto 10px}
+.candidate-review-card h1{text-align:center;color:var(--ink);margin:8px 0 18px}
+.candidate-review-card>p{text-align:center;color:var(--muted);line-height:1.8}
+.candidate-score-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:22px 0}
+.candidate-score-grid article{background:#f7faf8;border:1px solid var(--line);border-radius:9px;padding:16px;text-align:center}
+.candidate-score-grid small,.candidate-score-grid strong{display:block}
+.candidate-score-grid small{color:var(--muted);font-size:12px}
+.candidate-score-grid strong{color:var(--green-dark);font-size:23px;margin-top:7px}
+.candidate-fairness-note{padding:12px;background:#f4f8f5;border-radius:8px}
+.candidate-response-list{display:flex;flex-direction:column;gap:12px;margin:18px 0}
+.candidate-response-list article{border:1px solid var(--line);border-radius:10px;padding:16px}
+.candidate-question-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.candidate-response-list p{font-size:13px;line-height:1.8;color:var(--ink);overflow-wrap:anywhere}
+.candidate-points{display:flex;gap:20px;padding:10px 12px;background:#f7faf8;border-radius:7px;font-size:12px}
+.candidate-feedback{padding:10px 12px;background:#fff9ed;border-right:3px solid var(--gold);border-radius:5px}
+.candidate-pending-review{padding:24px;text-align:center;background:#fff9ed;border-radius:10px}
+.candidate-review-card>.secondary-btn{display:flex;width:100%;margin-top:18px}
+@media(max-width:600px){.candidate-review-card{padding:20px 14px}.candidate-score-grid{grid-template-columns:1fr}.candidate-question-heading{flex-direction:column}.candidate-share-panel .primary-btn{width:100%}}
