@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" role="img" aria-labelledby="title">
+<title id="title">شعار شركة ألوان الكناري للصناعات الغذائية</title>
+<circle cx="160" cy="160" r="151" fill="#fff" stroke="#c9152b" stroke-width="9"/>
+<circle cx="160" cy="160" r="137" fill="none" stroke="#d8b45e" stroke-width="3" stroke-dasharray="8 7"/>
+<circle cx="160" cy="82" r="35" fill="#ff9b00"/>
+<circle cx="148" cy="76" r="8" fill="#fff"/><circle cx="172" cy="76" r="8" fill="#fff"/>
+<circle cx="148" cy="76" r="4" fill="#222"/><circle cx="172" cy="76" r="4" fill="#222"/>
+<path d="M153 94q7 8 14 0" fill="none" stroke="#9d2c16" stroke-width="4" stroke-linecap="round"/>
+<path d="M129 86l-18 10 22 7M191 86l18 10-22 7" fill="#ff8b00"/>
+<text x="160" y="155" text-anchor="middle" font-family="Arial,sans-serif" font-size="37" font-weight="900" fill="#e51b2b">ألوان</text>
+<text x="160" y="208" text-anchor="middle" font-family="Arial,sans-serif" font-size="48" font-weight="900" fill="#1688d4">الكناري</text>
+<path d="M67 225h186" stroke="#d8b45e" stroke-width="3"/>
+<text x="160" y="251" text-anchor="middle" font-family="Arial,sans-serif" font-size="17" font-weight="700" fill="#bd1425">للصناعات الغذائية</text>
+</svg>
