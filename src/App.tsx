@@ -523,7 +523,7 @@ function App() {
     supabase.rpc('get_admin_candidate_ranking', { p_variant_group: null }).then(({data,error})=>{
       if(cancelled)return
       if(error)setDashboardError('تعذر حساب المفاضلة الموزونة: '+error.message)
-      else{setWeightedRanking(Array.isArray(data)?data.map((p:any)=>({...p,scorePercent:Number(p.weighted_score)||0})):[]);setDashboardError('')}
+      else{setWeightedRanking(Array.isArray(data)?data.map((p:any)=>({...p,attempt_status:p.exam_status,scorePercent:Number(p.weighted_score)||0})):[]);setDashboardError('')}
       setRankingLoading(false)
     })
     return()=>{cancelled=true}
@@ -548,15 +548,13 @@ function App() {
     const values=[evaluationDraft.practical_score,evaluationDraft.interview_score,evaluationDraft.qualification_score].map(Number)
     if(values.some(v=>!Number.isFinite(v)||v<0||v>100)){setEvaluationNotice('كل درجة يجب أن تكون بين 0 و100.');return}
     setEvaluationBusy(true);setEvaluationNotice('')
-    const payload={applicant_id:evaluationApplicant.id,practical_score:values[0],interview_score:values[1],qualification_score:values[2],notes:evaluationDraft.notes.trim(),updated_at:new Date().toISOString()}
-    const {data:existing,error:readError}=await supabase.from('applicant_evaluations').select('id').eq('applicant_id',evaluationApplicant.id).maybeSingle()
-    if(readError){setEvaluationNotice('تعذر التحقق من التقييم السابق: '+readError.message);setEvaluationBusy(false);return}
-    const result=existing?.id
-      ? await supabase.from('applicant_evaluations').update(payload).eq('id',existing.id)
-      : await supabase.from('applicant_evaluations').insert(payload)
+    const {data:userData,error:userError}=await supabase.auth.getUser()
+    if(userError||!userData.user){setEvaluationNotice('انتهت جلسة المدير. سجّل الدخول مجدداً قبل حفظ التقييم.');setEvaluationBusy(false);return}
+    const payload={applicant_id:evaluationApplicant.id,evaluator_id:userData.user.id,practical_score:values[0],interview_score:values[1],qualification_score:values[2],notes:evaluationDraft.notes.trim(),updated_at:new Date().toISOString()}
+    const result=await supabase.from('applicant_evaluations').upsert(payload,{onConflict:'applicant_id'})
     if(result.error){setEvaluationNotice('تعذر حفظ التقييم: '+result.error.message);setEvaluationBusy(false);return}
     const refreshed=await supabase.rpc('get_admin_candidate_ranking',{p_variant_group:null})
-    if(!refreshed.error)setWeightedRanking(Array.isArray(refreshed.data)?refreshed.data.map((p:any)=>({...p,scorePercent:Number(p.weighted_score)||0})):[])
+    if(!refreshed.error)setWeightedRanking(Array.isArray(refreshed.data)?refreshed.data.map((p:any)=>({...p,attempt_status:p.exam_status,scorePercent:Number(p.weighted_score)||0})):[])
     setEvaluationNotice('تم حفظ التقييم وتحديث المفاضلة.')
     setEvaluationBusy(false)
   }
