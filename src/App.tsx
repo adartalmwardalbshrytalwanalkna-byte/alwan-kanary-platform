@@ -134,6 +134,7 @@ function App() {
   const [evaluationDraft, setEvaluationDraft] = useState({practical_score:'0',interview_score:'0',qualification_score:'0',notes:''})
   const [evaluationNotice, setEvaluationNotice] = useState('')
   const [evaluationBusy, setEvaluationBusy] = useState(false)
+  const [compareApplicantIds, setCompareApplicantIds] = useState<string[]>([])
   const [selectedApplicantIds, setSelectedApplicantIds] = useState<string[]>([])
   const [bulkHiringStatus, setBulkHiringStatus] = useState('under_review')
   const [bulkActionBusy, setBulkActionBusy] = useState(false)
@@ -751,6 +752,10 @@ function App() {
           </section>
           {adminView==='audit' && <section className="ranking-workspace employee-workspace">
             <div className="ranking-heading"><div><span className="eyebrow">الحوكمة والأمن</span><h2>سجل التدقيق والتنبيهات الأمنية</h2><p>يسجل تغييرات البيانات الإدارية الحساسة دون نسخ أرقام الهوية أو الرواتب أو محتوى المستندات إلى السجل.</p></div><button className="secondary-btn" type="button" onClick={async()=>{if(!supabase)return;setAuditLoading(true);const {data,error}=await supabase.from('hr_audit_log').select('id,actor_id,action,entity_type,entity_id,details,created_at').order('created_at',{ascending:false}).limit(500);if(error)setDashboardError(error.message);else{setAuditRows(data||[]);setDashboardError('')}setAuditLoading(false)}}>تحديث السجل</button></div>
+            <div className="ranking-compare-toolbar" style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,flexWrap:'wrap',margin:'14px 0',padding:14,border:'1px solid var(--line)',borderRadius:10,background:'#fff'}}>
+              <span>اختر حتى 3 متقدمين للمقارنة المباشرة ({compareApplicantIds.length}/3)</span>
+              <button className="secondary-btn" type="button" onClick={()=>setCompareApplicantIds([])} disabled={!compareApplicantIds.length}>مسح المقارنة</button>
+            </div>
             <div className="ranking-summary"><article><span>الأحداث المسجلة</span><strong>{auditRows.length}</strong></article><article><span>تعديلات</span><strong>{auditRows.filter((x:any)=>String(x.action).endsWith('UPDATE')).length}</strong></article><article><span>عمليات حذف</span><strong>{auditRows.filter((x:any)=>String(x.action).endsWith('DELETE')).length}</strong></article><article><span>آخر تسجيل</span><strong>{auditRows[0]?.created_at?new Date(auditRows[0].created_at).toLocaleDateString('ar'):'—'}</strong></article></div>
             {auditLoading?<p className="empty-answer">جارٍ تحميل سجل التدقيق...</p>:<div className="ranking-table-wrap"><table className="ranking-table"><thead><tr><th>التاريخ</th><th>العملية</th><th>الكيان</th><th>المعرف</th><th>الحقول المتغيرة</th><th>المنفذ</th></tr></thead><tbody>
               {auditRows.map((x:any)=><tr key={x.id}><td>{new Date(x.created_at).toLocaleString('ar')}</td><td>{x.action}</td><td>{x.entity_type}</td><td>{x.entity_id||'—'}</td><td>{(x.details?.changed_fields||[]).join('، ')||'—'}</td><td>{x.actor_id||'نظام / رابط متقدم'}</td></tr>)}
@@ -862,16 +867,29 @@ function App() {
               <article><span>بانتظار التصحيح</span><strong>{rankingPendingReview}</strong></article>
             </div>
             <div className="ranking-table-wrap"><table className="ranking-table">
-              <thead><tr><th>الترتيب</th><th>اسم المتقدم</th><th>الوظيفة</th><th>درجة الاختبار</th><th>معدل المفاضلة الموزون</th><th>حالة الاختبار</th><th>قرار التوظيف</th><th>الملف</th></tr></thead>
+              <thead><tr><th>مقارنة</th><th>الترتيب</th><th>اسم المتقدم</th><th>الوظيفة</th><th>درجة الاختبار</th><th>معدل المفاضلة الموزون</th><th>حالة الاختبار</th><th>قرار التوظيف</th><th>الملف</th></tr></thead>
               <tbody>{rankedApplicants.length?rankedApplicants.map((p:any,i:number)=><tr key={p.id}>
+                <td><input aria-label={'إضافة '+p.full_name+' للمقارنة'} type="checkbox" checked={compareApplicantIds.includes(p.id)} disabled={!compareApplicantIds.includes(p.id)&&compareApplicantIds.length>=3} onChange={e=>setCompareApplicantIds(old=>e.target.checked?[...old,p.id]:old.filter(id=>id!==p.id))}/></td>
                 <td><span className={i===0?'rank-number first':i===1?'rank-number second':'rank-number'}>{i+1}</span></td>
                 <td><b>{p.full_name}</b></td><td>{p.job_title||'—'}</td><td>{p.total_score} / {p.total_points}</td>
                 <td><span className="rank-percent">{p.scorePercent.toFixed(2)}%</span></td>
                 <td>{p.attempt_status==='completed'?'مكتمل':p.attempt_status==='pending_manual_review'?'بانتظار التصحيح':'قيد الاختبار'}</td>
                 <td>{hiringStatusLabels[p.hiring_status]||'جديد'}</td>
                 <td><div className="ranking-row-actions"><button className="secondary-btn" type="button" onClick={()=>openApplicantEvaluation(p)}>إدخال التقييم</button><button className="secondary-btn" type="button" onClick={()=>{setSelectedApplicantId(p.id);setSelectedAttemptId('');setAdminView('overview')}}>فتح الملف</button></div></td>
-              </tr>):<tr><td colSpan={8} className="ranking-empty">لا توجد نتائج مطابقة. المتقدمون الذين لم يسلموا الاختبار أو لم تسجل لهم درجة لا يدخلون في الترتيب.</td></tr>}</tbody>
+              </tr>):<tr><td colSpan={9} className="ranking-empty">لا توجد نتائج مطابقة. المتقدمون الذين لم يسلموا الاختبار أو لم تسجل لهم درجة لا يدخلون في الترتيب.</td></tr>}</tbody>
             </table></div>
+            {compareApplicantIds.length>0 && <div className="table-card" style={{marginTop:16,padding:18,overflowX:'auto'}}>
+              <div className="table-title"><div><h3>مقارنة المتقدمين</h3><p>مقارنة النتائج المسجلة فقط؛ لا تمثل توصية آلية بالتعيين.</p></div></div>
+              <table className="ranking-table"><thead><tr><th>المعيار</th>{rankedApplicants.filter((p:any)=>compareApplicantIds.includes(p.id)).map((p:any)=><th key={p.id}>{p.full_name}</th>)}</tr></thead>
+                <tbody>
+                  <tr><td>الوظيفة</td>{rankedApplicants.filter((p:any)=>compareApplicantIds.includes(p.id)).map((p:any)=><td key={p.id}>{p.job_title||'—'}</td>)}</tr>
+                  <tr><td>درجة الاختبار</td>{rankedApplicants.filter((p:any)=>compareApplicantIds.includes(p.id)).map((p:any)=><td key={p.id}>{p.total_score??0} / {p.total_points??0}</td>)}</tr>
+                  <tr><td>معدل المفاضلة</td>{rankedApplicants.filter((p:any)=>compareApplicantIds.includes(p.id)).map((p:any)=><td key={p.id}><b>{Number(p.scorePercent||0).toFixed(2)}%</b></td>)}</tr>
+                  <tr><td>حالة الاختبار</td>{rankedApplicants.filter((p:any)=>compareApplicantIds.includes(p.id)).map((p:any)=><td key={p.id}>{p.attempt_status||'—'}</td>)}</tr>
+                  <tr><td>قرار التوظيف</td>{rankedApplicants.filter((p:any)=>compareApplicantIds.includes(p.id)).map((p:any)=><td key={p.id}>{hiringStatusLabels[p.hiring_status]||'جديد'}</td>)}</tr>
+                </tbody>
+              </table>
+            </div>}
             {evaluationApplicant && <div className="table-card" style={{marginTop:18,padding:20}}>
               <div className="table-title"><div><h3>تقييم المتقدم: {evaluationApplicant.full_name}</h3><p>أدخل الدرجات من 0 إلى 100؛ ستُحدّث النتيجة الموزونة بعد الحفظ.</p></div><button className="secondary-btn" type="button" onClick={()=>{setEvaluationApplicant(null);setEvaluationNotice('')}}>إغلاق</button></div>
               <div className="ranking-filters">
