@@ -187,16 +187,17 @@ function App() {
 
   useEffect(() => {
     if (!supabase) return
+    const params = new URLSearchParams(window.location.search)
+    const reviewToken = params.get('review')
     supabase.auth.getSession().then(({ data }) => {
       const isAdmin = data.session?.user.app_metadata?.role === 'admin'
       setAdminAuthorized(isAdmin)
-      const wantsAdmin = window.location.pathname === '/admin' || new URLSearchParams(window.location.search).get('admin') === '1'
-      if (wantsAdmin && isAdmin) setScreen('dashboard')
+      const wantsAdmin = window.location.pathname === '/admin' || params.get('admin') === '1'
+      if (reviewToken) setScreen('candidateReview')
+      else if (wantsAdmin && isAdmin) setScreen('dashboard')
       else if (wantsAdmin) setScreen('login')
       else setScreen('register')
     })
-    const params = new URLSearchParams(window.location.search)
-    const reviewToken = params.get('review')
     if (reviewToken) void loadCandidateReview(reviewToken)
     const token = params.get('token')
     if (token) {
@@ -549,6 +550,7 @@ function App() {
     setFinalObjectiveScore(Number(data?.objective_score || 0))
     setFinalObjectiveTotal(Number(data?.total_points || testQuestions.reduce((sum, question) => sum + Number(question.points || 0), 0) || 100))
     try { localStorage.removeItem(`alwan-exam-progress:${testToken}`) } catch { /* لا يؤثر على تسليم الاختبار */ }
+    window.history.replaceState({}, '', '/?review=' + testToken)
     setScreen('result')
   }
 
