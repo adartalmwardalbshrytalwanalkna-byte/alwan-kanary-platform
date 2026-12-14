@@ -809,3 +809,8 @@ button:disabled { opacity: .62; cursor: not-allowed; }
 
 /* Candidate documents: optional and non-blocking */
 .optional-documents-note{font-size:13px;line-height:1.8;color:#6b7280;background:#f8fafc;border:1px solid #e5e7eb;border-radius:10px;padding:10px 12px}.optional-document{font-size:11px;color:#7b8490;font-weight:400}.candidate-upload-status{margin:0 auto 12px;max-width:1100px;padding:10px 14px;border:1px solid #d8e4ef;border-radius:10px;background:#f5f9fc;color:#334155;font-size:13px;line-height:1.7}.document-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.document-list>div{gap:12px;align-items:center}@media(max-width:600px){.document-actions{width:100%}.document-actions button{flex:1}.document-list>div{align-items:flex-start;flex-direction:column}}
+
+
+.exam-welcome-message{width:100%;box-sizing:border-box;margin:0 0 18px;padding:16px 18px;border:1px solid #e6d5ae;border-right:4px solid #c9152b;border-radius:12px;background:linear-gradient(135deg,#fffaf0,#fff);color:#263b30;line-height:1.9}
+.exam-welcome-message strong{display:block;margin-bottom:5px;color:#a51227;font-size:15px}
+.exam-welcome-message p{margin:0;font-size:14px}
