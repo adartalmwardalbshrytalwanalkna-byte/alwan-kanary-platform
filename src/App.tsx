@@ -10,6 +10,7 @@ type ExamQuestion = {
   text: string
   options?: string[]
   points: number
+  timeLimitSeconds?: number
 }
 
 function reportEscape(value: any): string {
@@ -160,7 +161,7 @@ function App() {
     try { saved = JSON.parse(localStorage.getItem(savedKey) || 'null') } catch { saved = null }
     const canResume = saved?.attemptId === data.attempt_id
     setCurrent(canResume ? Math.min(Number(saved?.current || 0), Math.max(0, data.questions.length - 1)) : 0)
-    setQuestionSecondsLeft(60)
+    setQuestionSecondsLeft(Number(data.questions[canResume ? Math.min(Number(saved?.current || 0), Math.max(0, data.questions.length - 1)) : 0]?.timeLimitSeconds) || 180)
     setAnswers(canResume && saved?.answers ? saved.answers : {})
     const deadline = data.deadline_at ? new Date(data.deadline_at).getTime() : Date.now() + 3600000
     setSecondsLeft(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)))
@@ -411,7 +412,7 @@ function App() {
 
   useEffect(() => {
     if (screen !== 'exam' || !testQuestions.length) return
-    setQuestionSecondsLeft(60)
+    setQuestionSecondsLeft(Number(testQuestions[current]?.timeLimitSeconds) || (testQuestions[current]?.type === 'essay' ? 900 : 180))
     const questionTimer = window.setInterval(() => {
       setQuestionSecondsLeft((remaining) => {
         if (remaining <= 1) {
