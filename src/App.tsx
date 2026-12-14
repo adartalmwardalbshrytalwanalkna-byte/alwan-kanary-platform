@@ -1115,7 +1115,7 @@ function App() {
     ]
     const matchedWelcome = welcomeBySpecialty.find(item => item.match.test(normalizedPosition))
     const specialtyWelcome = matchedWelcome?.message || 'أهلاً بك في اختبارك الوظيفي لدى شركة ألوان الكناري للصناعات الغذائية. صُممت الأسئلة للتعرف على معارفك ومهاراتك المرتبطة بالتخصص والوظيفة. اقرأ كل سؤال بعناية، وأجب بصدق وتركيز، وأظهر أفضل ما لديك. نتمنى لك التوفيق والنجاح.'
-    const examWelcomeMessage = `أهلاً بك ${name.trim() || 'بنا'،}، المتقدم لوظيفة ${position}. ${specialtyWelcome}`
+    const examWelcomeMessage = `أهلاً بك ${name.trim() || 'عزيزي المتقدم'}، المتقدم لوظيفة ${position}. ${specialtyWelcome}`
 
     if (!question) return <div className="result-shell" dir="rtl"><div className="result-card"><h1>جارٍ تحميل الاختبار</h1><p>يرجى الانتظار أو إعادة فتح رابط الاختبار.</p></div></div>
     return (
