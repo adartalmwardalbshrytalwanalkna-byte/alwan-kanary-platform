@@ -53,7 +53,8 @@ function App() {
   const [registrationLoading, setRegistrationLoading] = useState(false)
   const [pushNotice, setPushNotice] = useState('')
   const [profile, setProfile] = useState({ date_of_birth:'', gender:'', marital_status:'', city:'', address:'', qualification:'', major:'', university:'', graduation_year:'', experience_years:'', previous_employer:'', skills:'', languages:'', expected_salary:'', availability_date:'', application_notes:'' })
-  const [applicantFiles, setApplicantFiles] = useState<Record<string, File | null>>({})
+  const [applicantFiles, setApplicantFiles] = useState<Record<string, File[]>>({})
+  const [candidateUploadNotice, setCandidateUploadNotice] = useState('')
   const [selectedApplicantId, setSelectedApplicantId] = useState('')
   const [selectedAttemptId, setSelectedAttemptId] = useState('')
   const [reviewDrafts, setReviewDrafts] = useState<Record<string, { score: string; feedback: string }>>({})
@@ -547,23 +548,31 @@ function App() {
         setRegistrationNotice('تعذر إكمال التسجيل. تحقق من البيانات وحاول مجدداً.')
         return
       }
-      const documentRows: any[] = []
-      for (const [documentType, file] of Object.entries(applicantFiles)) {
-        if (!file) continue
-        const path = `applicants/${data.applicant_id}/${crypto.randomUUID()}-${file.name.replace(/[^\p{L}\p{N}._-]/gu, '_')}`
-        const { error: uploadError } = await supabase.storage.from('applicant-files').upload(path, file, { upsert: false, contentType: file.type })
-        if (uploadError) {
-          throw new Error(`تعذر رفع الملف ${file.name}: ${uploadError.message}`)
-        }
-        documentRows.push({ document_type: documentType, file_name: file.name, file_path: path, mime_type: file.type, size_bytes: file.size })
-      }
-      if (documentRows.length) {
-        const { error: saveError } = await supabase.rpc('save_applicant_documents', { p_applicant_id: data.applicant_id, p_documents: documentRows })
-        if (saveError) throw new Error('تعذر حفظ بيانات المرفقات: '+saveError.message)
+      const selectedFiles = Object.entries(applicantFiles).flatMap(([documentType, files]) => (files || []).map(file => ({ documentType, file })))
+      if (selectedFiles.length) {
+        setCandidateUploadNotice('بدأ الاختبار. يجري رفع المرفقات في الخلفية، ويمكنك متابعة الاختبار دون انتظارها.')
+        void (async () => {
+          try {
+            const documentRows: any[] = []
+            for (const { documentType, file } of selectedFiles) {
+              const path = `applicants/${data.applicant_id}/${crypto.randomUUID()}-${file.name.replace(/[^\\p{L}\\p{N}._-]/gu, '_')}`
+              const { error: uploadError } = await supabase!.storage.from('applicant-files').upload(path, file, { upsert: false, contentType: file.type })
+              if (uploadError) throw new Error(`تعذر رفع الملف ${file.name}: ${uploadError.message}`)
+              documentRows.push({ document_type: documentType, file_name: file.name, file_path: path, mime_type: file.type, size_bytes: file.size })
+            }
+            const { error: saveError } = await supabase!.rpc('save_applicant_documents', { p_applicant_id: data.applicant_id, p_documents: documentRows })
+            if (saveError) throw new Error('تعذر حفظ بيانات المرفقات: '+saveError.message)
+            setCandidateUploadNotice('تم رفع جميع المرفقات وحفظها بنجاح.')
+          } catch (uploadError) {
+            setCandidateUploadNotice((uploadError instanceof Error ? uploadError.message : 'تعذر رفع بعض المرفقات.')+' يمكنك التواصل مع قسم التسجيل والقبول لإضافتها إلى ملفك.')
+          }
+        })()
+      } else {
+        setCandidateUploadNotice('يمكنك متابعة الاختبار الآن دون إرفاق ملفات. تستطيع استكمال المستندات لاحقاً عبر قسم التسجيل والقبول.')
       }
       const testUrl = `${window.location.origin}/?token=${data.access_token}`
       setTestLink(testUrl)
-      setRegistrationNotice('تم حفظ بياناتك وملفاتك بنجاح. جارٍ فتح الاختبار الآن...')
+      setRegistrationNotice('تم تسجيل بياناتك. جارٍ فتح الاختبار الآن...')
       window.history.replaceState({}, '', `/?token=${data.access_token}`)
       await loadExamByToken(data.access_token)
     } catch (error) {
@@ -969,7 +978,7 @@ function App() {
               }) : <p className="empty-answer">لا توجد إجابات محفوظة في هذه المحاولة.</p>}</div>
               <div className="table-title"><div><h2>المستندات والملفات</h2><p>{person.documents?.length||0} ملف محفوظ</p></div></div>
               <div className="document-list">
-                {(person.documents||[]).map((doc:any)=><div key={doc.id}><span><b>{({cv:'السيرة الذاتية',national_id:'الهوية',qualification:'المؤهل',experience:'الخبرة',courses:'الدورات',photo:'الصورة الشخصية',other:'مرفق إضافي'} as any)[doc.document_type]||doc.document_type}</b><small>{doc.file_name}</small></span><button type="button" className="secondary-btn" onClick={async()=>{const {data,error}=await supabase!.storage.from('applicant-files').createSignedUrl(doc.file_path,300);if(error||!data?.signedUrl){setDashboardError('تعذر فتح المستند: '+(error?.message||''));return;}window.open(data.signedUrl,'_blank','noopener,noreferrer')}}>فتح / تنزيل</button></div>)}
+                {(person.documents||[]).map((doc:any)=><div key={doc.id}><span><b>{({cv:'السيرة الذاتية',national_id:'الهوية',qualification:'المؤهل',experience:'شهادة خبرة',clearance:'إخلاء طرف',courses:'الدورات',photo:'الصورة الشخصية',other:'مرفق إضافي'} as any)[doc.document_type]||doc.document_type}</b><small>{doc.file_name}</small></span><div className="document-actions"><button type="button" className="secondary-btn" onClick={async()=>{const {data,error}=await supabase!.storage.from('applicant-files').createSignedUrl(doc.file_path,600,{download:doc.file_name});if(error||!data?.signedUrl){setDashboardError('تعذر تنزيل المستند: '+(error?.message||''));return;}const link=document.createElement('a');link.href=data.signedUrl;link.download=doc.file_name;link.click()}}>تنزيل الملف</button><button type="button" className="secondary-btn" onClick={async()=>{const {data,error}=await supabase!.storage.from('applicant-files').createSignedUrl(doc.file_path,600);if(error||!data?.signedUrl){setDashboardError('تعذر فتح المستند للطباعة: '+(error?.message||''));return;}const w=window.open(data.signedUrl,'_blank','noopener,noreferrer');if(!w)setDashboardError('اسمح بفتح النوافذ المنبثقة لعرض المستند وطباعته.')}}>فتح / طباعة</button></div></div>)}
               </div>
               <div className="admin-upload">
                 <label>إضافة ملف إلى ملف المتقدم
@@ -1178,7 +1187,9 @@ function App() {
             <label>الراتب المتوقع<input type="number" min="0" value={profile.expected_salary} onChange={e=>setProfile({...profile,expected_salary:e.target.value})} /></label>
             <label>تاريخ إمكانية المباشرة<input type="date" value={profile.availability_date} onChange={e=>setProfile({...profile,availability_date:e.target.value})} /></label>
             <div className="form-section-title">إرفاق المستندات (PDF أو Word أو صور، حتى 10 ميجابايت لكل ملف)</div>
-            {([{key:'cv',label:'السيرة الذاتية (اختياري)'},{key:'national_id',label:'صورة الهوية (اختياري)'},{key:'qualification',label:'المؤهل العلمي (اختياري)'},{key:'experience',label:'شهادات الخبرة (اختياري)'},{key:'courses',label:'الدورات التدريبية (اختياري)'},{key:'photo',label:'الصورة الشخصية (اختياري)'},{key:'other',label:'مرفقات إضافية (اختياري)'}] as const).map(item=><label key={item.key}>{item.label}<input type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp" onChange={e=>{const f=e.target.files?.[0]||null;if(f&&f.size>10*1024*1024){setRegistrationNotice('حجم الملف يتجاوز 10 ميجابايت.');e.target.value='';return;}setApplicantFiles({...applicantFiles,[item.key]:f})}} /></label>)}
+            <div className="form-section-title">المرفقات (اختيارية – لا تؤثر على دخول الاختبار)</div>
+            <p className="optional-documents-note">يمكنك إرفاق ملفات PDF أو Word أو صور، حتى 25 ميجابايت للملف الواحد وبحد أقصى 10 ملفات. يمكنك تخطي هذه الخطوة والبدء بالاختبار فوراً، أو اختيار أكثر من ملف لكل تصنيف.</p>
+            {([{key:'cv',label:'السيرة الذاتية'},{key:'national_id',label:'صورة الهوية'},{key:'qualification',label:'المؤهل والشهادة الدراسية'},{key:'experience',label:'شهادات الخبرة'},{key:'clearance',label:'إخلاء الطرف'},{key:'courses',label:'الدورات التدريبية'},{key:'photo',label:'الصورة الشخصية'},{key:'other',label:'مرفقات إضافية'}] as const).map(item=><label key={item.key}>{item.label} <span className="optional-document">(اختياري – متعدد الملفات)</span><input type="file" multiple accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp" onChange={e=>{const files=Array.from(e.target.files||[]);if(files.some(f=>f.size>25*1024*1024)){setRegistrationNotice('حجم الملف الواحد يجب ألا يتجاوز 25 ميجابايت.');e.target.value='';return;}const count=Object.entries(applicantFiles).reduce((n,[key,list])=>n+(key===item.key?0:(list||[]).length),0)+files.length;if(count>10){setRegistrationNotice('الحد الأعلى 10 ملفات لكل متقدم.');e.target.value='';return;}setApplicantFiles({...applicantFiles,[item.key]:files});setRegistrationNotice('تم اختيار '+files.length+' ملف. يمكنك بدء الاختبار دون انتظار رفعها.')}} /></label>)}
             <label>ملاحظات إضافية<textarea rows={3} value={profile.application_notes} onChange={e=>setProfile({...profile,application_notes:e.target.value})} /></label>
             <div className="exam-info"><div><Clock3 size={20}/><span><b>90 دقيقة</b><small>مدة الاختبار</small></span></div><div><ShieldCheck size={20}/><span><b>{isFoodEngineeringTrack || /جودة|quality/i.test(position) ? '100 درجة' : '136 نقطة'}</b><small>مجموع نقاط الاختبار</small></span></div></div>
             {registrationNotice && <p className="setup-note" role="status">{registrationNotice}</p>}
