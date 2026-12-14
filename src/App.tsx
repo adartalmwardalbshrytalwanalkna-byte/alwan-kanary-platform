@@ -3,7 +3,7 @@ import { ArrowLeft, CheckCircle2, Clock3, FileText, LayoutDashboard, LogOut, Shi
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 import './App.css'
 
-type Screen = 'register' | 'exam' | 'result' | 'login' | 'reset' | 'dashboard' | 'link'
+type Screen = 'register' | 'exam' | 'result' | 'candidateReview' | 'login' | 'reset' | 'dashboard' | 'link'
 type ExamQuestion = {
   id: string
   type: 'objective' | 'essay'
@@ -28,6 +28,10 @@ function App() {
   const [reviewDrafts, setReviewDrafts] = useState<Record<string, { score: string; feedback: string }>>({})
   const [adminFileBusy, setAdminFileBusy] = useState(false)
   const [testLink, setTestLink] = useState('')
+  const [candidateReview, setCandidateReview] = useState<any>(null)
+  const [candidateReviewLoading, setCandidateReviewLoading] = useState(false)
+  const [candidateReviewError, setCandidateReviewError] = useState('')
+  const [shareNotice, setShareNotice] = useState('')
   const [position, setPosition] = useState('محاسب')
   const isFoodEngineeringTrack = /مهندس غذائي|مهندس تصنيع غذائي|كيميائي أغذية|كيميائي غذائي|أخصائي تصنيع غذائي|اخصائي تصنيع غذائي|هندسة غذائية|كيمياء غذائية|food engineer|food technologist|food chemist/i.test(position)
   const [current, setCurrent] = useState(0)
@@ -84,6 +88,17 @@ function App() {
   const [bulkActionBusy, setBulkActionBusy] = useState(false)
   const [installPrompt, setInstallPrompt] = useState<any>(null)
   const [appInstalled, setAppInstalled] = useState(false)
+
+  async function loadCandidateReview(token: string) {
+    if (!supabase) { setCandidateReviewError('تعذر الاتصال بقاعدة البيانات.'); return }
+    setCandidateReviewLoading(true)
+    setCandidateReviewError('')
+    const { data, error } = await supabase.rpc('get_candidate_exam_review', { p_token: token })
+    setCandidateReviewLoading(false)
+    if (error || !data) { setCandidateReviewError(error?.message || 'تعذر تحميل تقرير الإجابة.'); return }
+    setCandidateReview(data)
+    setScreen('candidateReview')
+  }
 
   async function loadExamByToken(token: string) {
     if (!supabase) {
@@ -180,7 +195,10 @@ function App() {
       else if (wantsAdmin) setScreen('login')
       else setScreen('register')
     })
-    const token = new URLSearchParams(window.location.search).get('token')
+    const params = new URLSearchParams(window.location.search)
+    const reviewToken = params.get('review')
+    if (reviewToken) void loadCandidateReview(reviewToken)
+    const token = params.get('token')
     if (token) {
       supabase.rpc('get_applicant_by_test_token', { p_token: token }).then(({ data, error }) => {
         if (!error && data) {
@@ -849,6 +867,15 @@ function App() {
                 </button>)}
               </div>}
               {attempt ? <div className="attempt-summary"><span>النموذج: <b>{attempt.test_title || (attempt.variant_number ? `النموذج ${String.fromCharCode(64 + attempt.variant_number)}` : 'غير محدد')}</b></span><span>الحالة: <b>{attempt.status==='completed'?'مكتمل':attempt.status==='pending_manual_review'?'بانتظار التصحيح اليدوي':'قيد الاختبار'}</b></span><span>الدرجة: <b>{attempt.total_score??0} / {attempt.total_points??100}</b></span><span>بداية الاختبار: <b>{attempt.started_at?new Date(attempt.started_at).toLocaleString('ar'):'—'}</b></span><span>الموعد النهائي: <b>{attempt.deadline_at?new Date(attempt.deadline_at).toLocaleString('ar'):'—'}</b></span><span>التسليم: <b>{attempt.submitted_at?new Date(attempt.submitted_at).toLocaleString('ar'): 'لم يسلّم'}</b></span><span>عدد الأسئلة: <b>{(attempt.responses||[]).length}</b></span></div> : <p className="empty-answer">لا توجد محاولة اختبار لهذا المتقدم.</p>}
+              {attempt?.submitted_at && <div className="candidate-share-panel"><div><b>مشاركة تقرير التصحيح مع المتقدم</b><small>يُتاح التقرير بعد اكتمال التصحيح اليدوي واعتماد الدرجة النهائية.</small></div><button type="button" className="primary-btn" disabled={attempt.status!=='completed'} onClick={async()=>{
+                setShareNotice('جارٍ تجهيز رابط التقرير...')
+                const {data,error}=await supabase!.rpc('get_admin_candidate_review_token',{p_attempt_id:attempt.id})
+                if(error||!data){setShareNotice('تعذر إنشاء رابط التقرير: '+(error?.message||''));return}
+                const url=window.location.origin+'/?review='+data
+                try{await navigator.clipboard.writeText(url);setShareNotice('تم نسخ رابط تقرير المتقدم. يمكنك إرساله له عبر واتساب.')}
+                catch{window.prompt('انسخ رابط تقرير المتقدم:',url);setShareNotice('تم تجهيز رابط التقرير للمشاركة.')}
+                window.open('https://wa.me/?text='+encodeURIComponent('مرحباً، هذا رابط تقرير إجاباتك وتصحيح الاختبار لدى شركة ألوان الكناري للصناعات الغذائية: '+url),'_blank','noopener,noreferrer')
+              }}>مشاركة التقرير مع المتقدم</button>{shareNotice&&<p role="status">{shareNotice}</p>}</div>}
               <div className="answers-list">{(attempt?.responses||[]).length ? attempt.responses.map((answer:any,index:number)=>{
                 const draft=reviewDrafts[answer.id]||{score:String(answer.awarded_points??0),feedback:answer.reviewer_feedback||''};
                 const manual=answer.requires_manual_grading===true;
@@ -941,12 +968,48 @@ function App() {
           <h1>شكراً لك يا {name}</h1>
           <p>تم حفظ إجاباتك في قاعدة البيانات، وأصبح طلبك ونتيجتك متاحين لقسم الموارد البشرية داخل المنصة. إذا وجدت إجابات مقالية فستُستكمل درجتها بعد المراجعة.</p>
           <div className="score-box"><span>الدرجة الآلية الأولية</span><strong>{objectiveScore}<small> / {finalObjectiveTotal} نقطة</small></strong><p>النسبة المئوية: {finalObjectiveTotal ? Math.round((objectiveScore / finalObjectiveTotal) * 10000) / 100 : 0}%</p></div>
-          <p>يمكنك إغلاق هذه الصفحة الآن.</p>
+          <p>سيظهر تقريرك التفصيلي بعد اكتمال أي تصحيح يدوي واعتماد النتيجة. احتفظ برابط الاختبار للعودة إلى تقريرك.</p>
+          <button className="primary-btn" type="button" onClick={()=>void loadCandidateReview(testToken)}>عرض تقرير الإجابات والتصحيح</button>
         </div>
       </div>
     )
   }
 
+  if (screen === 'candidateReview') {
+    const responses = candidateReview?.responses || []
+    const isReady = candidateReview?.status === 'completed'
+    return (
+      <div className="app-shell result-shell candidate-review-shell" dir="rtl">
+        <main className="candidate-review-card">
+          <div className="result-icon"><FileText size={38} /></div>
+          <span className="eyebrow">تقرير الاختبار الرسمي</span>
+          <h1>مراجعة إجابات المتقدم</h1>
+          {candidateReviewLoading && <p>جارٍ تحميل التقرير...</p>}
+          {candidateReviewError && <p className="setup-note" role="alert">{candidateReviewError}</p>}
+          {!candidateReviewLoading && candidateReview && (isReady ? <>
+            <p>المتقدم: <b>{candidateReview.candidate_name}</b> · الوظيفة: <b>{candidateReview.job_title}</b></p>
+            <div className="candidate-score-grid">
+              <article><small>الدرجة النهائية</small><strong>{candidateReview.total_score} / {candidateReview.total_points}</strong></article>
+              <article><small>النسبة المئوية</small><strong>{candidateReview.percentage}%</strong></article>
+              <article><small>عدد الأسئلة</small><strong>{responses.length}</strong></article>
+            </div>
+            <p className="candidate-fairness-note">يحق لك الاطلاع على إجابتك، والإجابة الصحيحة، والدرجة، وملاحظة المصحح لكل سؤال.</p>
+            <div className="candidate-response-list">
+              {responses.map((answer:any,index:number)=><article key={index}>
+                <div className="candidate-question-heading"><b>السؤال {index+1}: {answer.question_text}</b><span className={answer.is_correct===true?'answer-correct':answer.is_correct===false?'answer-wrong':'answer-pending'}>{answer.is_correct===true?'صحيح':answer.is_correct===false?'غير صحيح':'تم تقييم الإجابة'}</span></div>
+                {Array.isArray(answer.options)&&<p><b>الخيارات:</b> {answer.options.map((option:any,i:number)=>(i+1)+') '+(typeof option==='string'?option:JSON.stringify(option))).join(' · ')}</p>}
+                <p><b>إجابتك:</b> {answer.answer==null||answer.answer===''?'لم تُسجل إجابة':typeof answer.answer==='string'?answer.answer:JSON.stringify(answer.answer)}</p>
+                <p><b>الإجابة الصحيحة / النموذجية:</b> {typeof answer.correct_answer==='string'?answer.correct_answer:JSON.stringify(answer.correct_answer??'—')}</p>
+                <div className="candidate-points"><span>درجتك: <b>{answer.awarded_points??0}</b></span><span>من: <b>{answer.question_points??0}</b></span></div>
+                {answer.reviewer_feedback&&<p className="candidate-feedback"><b>ملاحظة المصحح:</b> {answer.reviewer_feedback}</p>}
+              </article>)}
+            </div>
+          </> : <div className="candidate-pending-review"><h2>تم استلام اختبارك بنجاح</h2><p>{candidateReview.message || 'تقرير الإجابات سيظهر بعد انتهاء التصحيح اليدوي واعتماد النتيجة.'}</p><p>يرجى الاحتفاظ بهذا الرابط والعودة إليه لاحقاً.</p></div>)}
+          <button className="secondary-btn" type="button" onClick={()=>{window.location.href='/'}}>العودة إلى واجهة الشركة</button>
+        </main>
+      </div>
+    )
+  }
   if (screen === 'exam') {
     const question = testQuestions[current]
     if (!question) return <div className="result-shell" dir="rtl"><div className="result-card"><h1>جارٍ تحميل الاختبار</h1><p>يرجى الانتظار أو إعادة فتح رابط الاختبار.</p></div></div>
