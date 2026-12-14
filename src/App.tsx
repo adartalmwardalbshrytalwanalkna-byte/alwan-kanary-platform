@@ -107,7 +107,9 @@ function App() {
   const [questionBankError, setQuestionBankError] = useState('')
   const [adminSearch, setAdminSearch] = useState('')
   const [adminStatusFilter, setAdminStatusFilter] = useState('all')
-  const [adminView, setAdminView] = useState<'overview'|'ranking'|'employees'|'operations'|'contracts'|'cases'|'departments'|'feedback'>('overview')
+  const [adminView, setAdminView] = useState<'overview'|'ranking'|'employees'|'operations'|'contracts'|'cases'|'departments'|'feedback'|'audit'>('overview')
+  const [auditRows, setAuditRows] = useState<any[]>([])
+  const [auditLoading, setAuditLoading] = useState(false)
   const [employeeRows, setEmployeeRows] = useState<any[]>([])
   const [employeeLoading, setEmployeeLoading] = useState(false)
   const [employeeError, setEmployeeError] = useState('')
@@ -494,6 +496,19 @@ function App() {
     ]).then(([contracts,cases,depts])=>{if(cancelled)return;if(contracts.error||cases.error||depts.error)setHrModuleError(contracts.error?.message||cases.error?.message||depts.error?.message||'تعذر التحميل');else{setContractRows(contracts.data||[]);setCaseRows(cases.data||[]);setDepartmentRows(depts.data||[]);}})
     return()=>{cancelled=true}
   },[screen,adminAuthorized,adminView])
+  useEffect(() => {
+    if (screen !== 'dashboard' || !adminAuthorized || adminView !== 'audit' || !supabase) return
+    let cancelled = false
+    setAuditLoading(true)
+    supabase.from('hr_audit_log').select('id,actor_id,action,entity_type,entity_id,details,created_at').order('created_at',{ascending:false}).limit(500).then(({data,error})=>{
+      if(cancelled)return
+      if(error)setDashboardError('تعذر تحميل سجل التدقيق: '+error.message)
+      else{setAuditRows(data||[]);setDashboardError('')}
+      setAuditLoading(false)
+    })
+    return()=>{cancelled=true}
+  },[screen,adminAuthorized,adminView])
+
   const rankedApplicants = adminApplicants
     .filter((p:any)=>p.attempt_status==='completed' && Number(p.total_points)>0 && p.total_score!==null && p.total_score!==undefined)
     .map((p:any)=>({...p,scorePercent:Math.round((Number(p.total_score)/Number(p.total_points))*10000)/100}))
@@ -660,6 +675,7 @@ function App() {
             <button className={adminView==='contracts'?'nav-item active':'nav-item'} onClick={()=>setAdminView('contracts')}><FileText size={19}/> العقود</button>
             <button className={adminView==='cases'?'nav-item active':'nav-item'} onClick={()=>setAdminView('cases')}><ShieldCheck size={19}/> الشكاوى والتحقيقات</button>
             <button className={adminView==='departments'?'nav-item active':'nav-item'} onClick={()=>setAdminView('departments')}><LayoutDashboard size={19}/> الإدارات والأقسام</button>
+            <button className={adminView==='audit'?'nav-item active':'nav-item'} onClick={()=>setAdminView('audit')}><ShieldCheck size={19}/> سجل التدقيق والتنبيهات الأمنية</button>
             <button className={adminView==='feedback'?'nav-item active':'nav-item'} onClick={async()=>{setAdminView('feedback');setFeedbackLoading(true);const {data,error}=await supabase!.from('candidate_platform_feedback').select('id,created_at,experience_rating,difficulties,obstacles,useful_features,suggestions,additional_notes').order('created_at',{ascending:false}).limit(500);if(error)setDashboardError('تعذر تحميل آراء المتقدمين: '+error.message);else{setFeedbackRows(data||[]);setDashboardError('')}setFeedbackLoading(false)}}><FileText size={19}/> آراء ومقترحات المتقدمين</button>
             <button className="nav-item" onClick={() => {setAdminView('overview');window.setTimeout(()=>document.getElementById("stats-grid")?.scrollIntoView({behavior:"smooth"}),50)}}><FileText size={19}/> الاختبارات والإحصائيات</button>
             <button className="nav-item" onClick={() => {setAdminView('overview');window.setTimeout(()=>document.getElementById("question-bank")?.scrollIntoView({behavior:"smooth"}),50)}}><FileText size={19}/> نماذج الاختبارات المتعددة</button>
@@ -689,6 +705,15 @@ function App() {
                 })}</div>
               : <p className="empty-answer">لا توجد اختبارات مسلّمة حتى الآن. ستظهر هنا فور تسليم المتقدم للاختبار.</p>}
           </section>
+          {adminView==='audit' && <section className="ranking-workspace employee-workspace">
+            <div className="ranking-heading"><div><span className="eyebrow">الحوكمة والأمن</span><h2>سجل التدقيق والتنبيهات الأمنية</h2><p>يسجل تغييرات البيانات الإدارية الحساسة دون نسخ أرقام الهوية أو الرواتب أو محتوى المستندات إلى السجل.</p></div><button className="secondary-btn" type="button" onClick={async()=>{if(!supabase)return;setAuditLoading(true);const {data,error}=await supabase.from('hr_audit_log').select('id,actor_id,action,entity_type,entity_id,details,created_at').order('created_at',{ascending:false}).limit(500);if(error)setDashboardError(error.message);else{setAuditRows(data||[]);setDashboardError('')}setAuditLoading(false)}}>تحديث السجل</button></div>
+            <div className="ranking-summary"><article><span>الأحداث المسجلة</span><strong>{auditRows.length}</strong></article><article><span>تعديلات</span><strong>{auditRows.filter((x:any)=>String(x.action).endsWith('UPDATE')).length}</strong></article><article><span>عمليات حذف</span><strong>{auditRows.filter((x:any)=>String(x.action).endsWith('DELETE')).length}</strong></article><article><span>آخر تسجيل</span><strong>{auditRows[0]?.created_at?new Date(auditRows[0].created_at).toLocaleDateString('ar'):'—'}</strong></article></div>
+            {auditLoading?<p className="empty-answer">جارٍ تحميل سجل التدقيق...</p>:<div className="ranking-table-wrap"><table className="ranking-table"><thead><tr><th>التاريخ</th><th>العملية</th><th>الكيان</th><th>المعرف</th><th>الحقول المتغيرة</th><th>المنفذ</th></tr></thead><tbody>
+              {auditRows.map((x:any)=><tr key={x.id}><td>{new Date(x.created_at).toLocaleString('ar')}</td><td>{x.action}</td><td>{x.entity_type}</td><td>{x.entity_id||'—'}</td><td>{(x.details?.changed_fields||[]).join('، ')||'—'}</td><td>{x.actor_id||'نظام / رابط متقدم'}</td></tr>)}
+              {!auditRows.length&&<tr><td colSpan={6} className="ranking-empty">لا توجد أحداث مسجلة بعد.</td></tr>}
+            </tbody></table></div>}
+            <p className="ranking-disclaimer">التنبيهات الفورية تعتمد على اشتراك إشعارات المدير على جهازه، وعلى سماح المتصفح بالإشعارات. لا تعرض هذه الصفحة سجلات محاولات الدخول الفاشلة من مزود المصادقة.</p>
+          </section>}
           {adminView==='feedback' && <section className="ranking-workspace employee-workspace">
             <div className="ranking-heading"><div><span className="eyebrow">صوت المتقدمين</span><h2>آراء ومقترحات المتقدمين</h2><p>الصعوبات والمعوقات والمميزات والاقتراحات الواردة من المتقدمين.</p></div><button type="button" className="secondary-btn" onClick={async()=>{setFeedbackLoading(true);const {data,error}=await supabase!.from('candidate_platform_feedback').select('id,created_at,experience_rating,difficulties,obstacles,useful_features,suggestions,additional_notes').order('created_at',{ascending:false}).limit(500);if(error)setDashboardError(error.message);else{setFeedbackRows(data||[]);setDashboardError('')}setFeedbackLoading(false)}}>تحديث الآراء</button></div>
             {feedbackLoading?<p className="empty-answer">جارٍ تحميل آراء المتقدمين...</p>:<><div className="ranking-summary"><article><span>إجمالي الآراء</span><strong>{feedbackRows.length}</strong></article><article><span>متوسط التقييم</span><strong>{feedbackRows.length?(feedbackRows.reduce((n:any,x:any)=>n+(x.experience_rating||0),0)/feedbackRows.length).toFixed(1):'—'} / 5</strong></article><article><span>آراء تتضمن اقتراحات</span><strong>{feedbackRows.filter((x:any)=>x.suggestions).length}</strong></article><article><span>بلاغات صعوبات/معوقات</span><strong>{feedbackRows.filter((x:any)=>x.difficulties||x.obstacles).length}</strong></article></div>
