@@ -982,7 +982,7 @@ function App() {
               </div>
               <div className="admin-upload">
                 <label>إضافة ملف إلى ملف المتقدم
-                  <select id="admin-document-type"><option value="cv">السيرة الذاتية</option><option value="national_id">الهوية</option><option value="qualification">المؤهل</option><option value="experience">شهادة خبرة</option><option value="courses">دورات</option><option value="photo">صورة شخصية</option><option value="other">مرفق آخر</option></select>
+                  <select id="admin-document-type"><option value="cv">السيرة الذاتية</option><option value="national_id">الهوية</option><option value="qualification">المؤهل</option><option value="experience">شهادة خبرة</option><option value="clearance">إخلاء طرف</option><option value="courses">دورات</option><option value="photo">صورة شخصية</option><option value="other">مرفق آخر</option></select>
                   <input type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp" disabled={adminFileBusy} onChange={async e=>{
                     const file=e.target.files?.[0]; if(!file)return;
                     if(file.size>10*1024*1024){setDashboardError('حجم الملف أكبر من 10 ميجابايت.');e.target.value='';return;}
@@ -1110,6 +1110,7 @@ function App() {
           <div className="candidate-mini"><span>{name.slice(0, 1)}</span><div><b>{name}</b><small>{position}</small></div></div>
         </header>
         <main className="exam-main">
+          {candidateUploadNotice && <p className="candidate-upload-status" role="status">{candidateUploadNotice}</p>}
           <aside className="question-nav">
             <div className="progress-label"><span>تقدم الاختبار</span><b>{answeredCount} / {testQuestions.length}</b></div>
             <div className="progress-track"><div style={{ width: `${progress}%` }} /></div>
