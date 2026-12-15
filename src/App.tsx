@@ -184,6 +184,7 @@ function App() {
   const [dashboardLoading, setDashboardLoading] = useState(false)
   const [liveNotice, setLiveNotice] = useState('')
   const seenAttemptIds = useRef<Set<string>>(new Set())
+  const seenRetakeRequestIds = useRef<Set<string>>(new Set())
   const [dashboardError, setDashboardError] = useState('')
   const [questionBank, setQuestionBank] = useState<any[]>([])
   const [questionDrafts, setQuestionDrafts] = useState<Record<string,{answer:string;rubric:string}>>({})
@@ -495,6 +496,39 @@ function App() {
   useEffect(() => {
     void loadPlatformSettings()
   }, [])
+
+  useEffect(() => {
+    if (!supabase || !adminAuthorized || screen !== 'dashboard') return
+    const client = supabase
+    let active = true
+    let initialized = false
+    const checkRetakeRequests = async () => {
+      const { data, error } = await client.rpc('get_admin_exam_retake_requests')
+      if (!active || error || !Array.isArray(data)) return
+      const pending = data.filter((item: any) => item.status === 'pending')
+      if (!initialized) {
+        pending.forEach((item: any) => seenRetakeRequestIds.current.add(String(item.id)))
+        initialized = true
+      } else {
+        const fresh = pending.filter((item: any) => !seenRetakeRequestIds.current.has(String(item.id)))
+        fresh.forEach((item: any) => seenRetakeRequestIds.current.add(String(item.id)))
+        if (fresh.length) {
+          const first = fresh[0]
+          const message = fresh.length === 1
+            ? `طلب إعادة اختبار جديد: ${first.full_name || 'متقدم'} يريد إعادة الاختبار.`
+            : `وصلت ${fresh.length} طلبات جديدة لإعادة الاختبار، منها طلب ${first.full_name || 'متقدم'}.`
+          setLiveNotice(message)
+          if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+            new Notification('طلب إعادة اختبار جديد', { body: message, icon: '/icons/icon-192.png', tag: 'candidate-retake-' + String(first.id) })
+          }
+        }
+      }
+      if (adminView === 'retakes') setRetakeRows(data)
+    }
+    void checkRetakeRequests()
+    const timer = window.setInterval(() => { void checkRetakeRequests() }, 15000)
+    return () => { active = false; window.clearInterval(timer) }
+  }, [adminAuthorized, screen, adminView])
 
   useEffect(() => {
     if (!supabase || !testToken || (screen !== 'result' && screen !== 'candidateReview')) { setRetakeStatus(null); return }
