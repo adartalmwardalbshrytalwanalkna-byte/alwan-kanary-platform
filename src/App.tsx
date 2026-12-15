@@ -1792,7 +1792,7 @@ function App() {
               <button type="button" className="candidate-enter-link" onClick={() => document.getElementById('applicant-registration-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>الدخول إلى التقديم والمفاضلة</button>
             </div>
           </div>
-          {platformSettings.announcement && <div className="platform-public-announcement" role="status">{platformSettings.announcement}</div>}
+          {platformSettings.maintenance_mode && platformSettings.announcement && <div className="platform-public-announcement" role="status">{platformSettings.announcement}</div>}
           {!platformSettingsReady ? <div id="applicant-registration-form" className="platform-closed-card"><h2>جارٍ تجهيز صفحة التقديم</h2><p>يرجى الانتظار قليلاً حتى تحميل إعدادات المنصة.</p></div> : platformSettings.maintenance_mode || !platformSettings.registration_open ? <div id="applicant-registration-form" className="platform-closed-card"><h2>{platformSettings.maintenance_mode?'المنصة تحت الصيانة':'التسجيل غير متاح حالياً'}</h2><p>{platformSettings.maintenance_mode?'نعمل على تحسين المنصة. يرجى العودة لاحقاً.':'نشكرك على اهتمامك بالانضمام إلى فريقنا. لا نستقبل طلبات جديدة في الوقت الحالي.'}</p>{platformSettings.support_phone && <p>للاستفسار: {platformSettings.support_phone}</p>}</div> : <form id="applicant-registration-form" className="register-form" onSubmit={startExam}>
             <div className="form-heading"><span>تسجيل المتقدم</span><h1>أدخل بياناتك للبدء</h1><p>يرجى التأكد من صحة البيانات قبل بدء الاختبار</p></div>
             <div className="form-section-title">البيانات الشخصية ووسائل التواصل</div>
