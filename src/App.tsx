@@ -160,7 +160,8 @@ function App() {
   const [questionBankError, setQuestionBankError] = useState('')
   const [adminSearch, setAdminSearch] = useState('')
   const [adminStatusFilter, setAdminStatusFilter] = useState('all')
-  const [adminView, setAdminView] = useState<'overview'|'ranking'|'employees'|'operations'|'contracts'|'cases'|'departments'|'feedback'|'audit'|'settings'|'control'|'reports'>('overview')\n  const [reportsMode, setReportsMode] = useState<'analytics'|'conditional'|'individual'>('analytics')\n  const [reportJobFilter, setReportJobFilter] = useState('all')\n  const [reportStatusFilter, setReportStatusFilter] = useState('all')\n  const [reportMinScore, setReportMinScore] = useState('')\n  const [reportMaxScore, setReportMaxScore] = useState('')\n  const [reportFromDate, setReportFromDate] = useState('')\n  const [reportToDate, setReportToDate] = useState('')\n  const [reportApplicantId, setReportApplicantId] = useState('')
+  const [adminView, setAdminView] = useState<'overview'|'ranking'|'employees'|'operations'|'contracts'|'cases'|'departments'|'feedback'|'audit'|'settings'|'control'|'reports'>('overview')
+  const [reportsMode, setReportsMode] = useState<'analytics'|'conditional'|'individual'>('analytics')\n  const [reportJobFilter, setReportJobFilter] = useState('all')\n  const [reportStatusFilter, setReportStatusFilter] = useState('all')\n  const [reportMinScore, setReportMinScore] = useState('')\n  const [reportMaxScore, setReportMaxScore] = useState('')\n  const [reportFromDate, setReportFromDate] = useState('')\n  const [reportToDate, setReportToDate] = useState('')\n  const [reportApplicantId, setReportApplicantId] = useState('')
   const [auditRows, setAuditRows] = useState<any[]>([])
   const [auditLoading, setAuditLoading] = useState(false)
   const [controlAdmins, setControlAdmins] = useState<any[]>([])
@@ -942,7 +943,8 @@ function App() {
           <nav>
             <button className={adminView==='overview'?'nav-item active':'nav-item'} onClick={() => {setAdminView('overview');window.scrollTo({top:0,behavior:'smooth'})}}><LayoutDashboard size={19}/> لوحة التحكم</button>
             <button className="nav-item" onClick={() => {setAdminView('overview');window.setTimeout(()=>document.getElementById("applicants-table")?.scrollIntoView({behavior:"smooth"}),50)}}><UserRound size={19}/> ملفات المتقدمين</button>
-            <button className={adminView==='ranking'?'nav-item active':'nav-item'} onClick={()=>setAdminView('ranking')}><FileText size={19}/> ترتيب المتقدمين</button>\n            <button className={adminView==='reports'?'nav-item active':'nav-item'} onClick={()=>{setAdminView('reports');setReportsMode('analytics');window.scrollTo({top:0,behavior:'smooth'})}}><BarChart3 size={19}/> التقارير والتحليلات</button>
+            <button className={adminView==='ranking'?'nav-item active':'nav-item'} onClick={()=>setAdminView('ranking')}><FileText size={19}/> ترتيب المتقدمين</button>
+            <button className={adminView==='reports'?'nav-item active':'nav-item'} onClick={()=>{setAdminView('reports');setReportsMode('analytics');window.scrollTo({top:0,behavior:'smooth'})}}><BarChart3 size={19}/> التقارير والتحليلات</button>
             <button className={adminView==='employees'?'nav-item active':'nav-item'} onClick={()=>setAdminView('employees')}><UserRound size={19}/> إدارة الموظفين</button>
             <button className={adminView==='operations'?'nav-item active':'nav-item'} onClick={()=>setAdminView('operations')}><Clock3 size={19}/> الحضور والإجازات</button>
 
