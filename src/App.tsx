@@ -558,7 +558,7 @@ function App() {
       setAdminAuthorized(isAdmin)
       const wantsAdmin = window.location.pathname === '/admin' || window.location.pathname.startsWith('/admin/')
       if (reviewToken) { setTestToken(reviewToken); setScreen('candidateReview') }
-      else if (wantsAdmin && isAdmin) { const requestedView = params.get('view') as typeof adminView; const allowedViews: typeof adminView[] = ['overview','ranking','employees','operations','contracts','cases','departments','feedback','audit','settings','control','reports','retakes']; setAdminView(allowedViews.includes(requestedView) ? requestedView : 'overview'); setScreen('dashboard') }
+      else if (wantsAdmin && isAdmin) { const requestedView = params.get('view') as typeof adminView; const allowedViews: typeof adminView[] = ['overview','ranking','employees','operations','contracts','cases','departments','feedback','audit','settings','control','reports','retakes','leaves']; setAdminView(allowedViews.includes(requestedView) ? requestedView : 'overview'); setScreen('dashboard') }
       else if (wantsAdmin) setScreen('login')
       else setScreen('register')
     })
