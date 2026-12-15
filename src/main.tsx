@@ -16,7 +16,7 @@ if (window.location.pathname === '/admin' || window.location.pathname.startsWith
   document.title = 'إدارة ألوان الكناري'
   document.querySelector<HTMLMetaElement>('meta[name="application-name"]')?.setAttribute('content', 'إدارة ألوان الكناري')
   document.querySelector<HTMLMetaElement>('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', 'إدارة الكناري')
-  document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]')?.setAttribute('href', '/icons/admin-icon.svg')
+  document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]')?.setAttribute('href', '/icons/admin-192.png')
 }
 
 class AppErrorBoundary extends Component<
