@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, CheckCircle2, Clock3, FileText, LayoutDashboard, LogOut, Settings2, ShieldCheck, UserRound, Database, Activity, Users, Download, RefreshCw } from 'lucide-react'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
+import { COMPANY_LOGO_DATA_URI } from './companyLogo'
 import './App.css'
 
 type Screen = 'register' | 'exam' | 'result' | 'candidateReview' | 'login' | 'reset' | 'dashboard' | 'link'
@@ -73,7 +74,7 @@ function buildAttemptReport(person: any, attempt: any, managerCopy = false): str
   const title = managerCopy ? 'تقرير تقييم واختبار متقدم - نسخة المدير المباشر' : 'تقرير نتيجة الاختبار - نسخة المتقدم'
   return '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>' + title + '</title><style>' +
     'body{font-family:Arial,"Tahoma",sans-serif;color:#202a24;line-height:1.8;margin:28px}header{text-align:center;border-bottom:3px solid #c9152b;padding-bottom:16px;margin-bottom:22px}h1{font-size:23px;color:#a51227}h2{font-size:18px;color:#a51227}.meta{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#f5f7f5;padding:14px;border-radius:8px}.meta p{margin:3px}.score{display:flex;justify-content:space-around;background:#fff8e9;padding:16px;margin:18px 0;border:1px solid #e6d5ae;border-radius:8px}.question{border:1px solid #ddd;padding:14px;margin:12px 0;page-break-inside:avoid}.question h3{color:#263b30;margin-top:0}.sign{display:flex;justify-content:space-between;margin-top:45px}.muted{color:#666;font-size:12px}@media print{body{margin:12mm}.question{break-inside:avoid}}</style></head><body>' +
-    '<header class="official-letterhead"><img src="https://alwan-kanary-platform.vercel.app/alwan-logo-official.jpg" alt="شعار شركة ألوان الكناري للصناعات الغذائية" style="width:132px;height:132px;object-fit:contain;display:block;margin:0 auto 8px"/><h1>شركة ألوان الكناري للصناعات الغذائية</h1><h2>إدارة الموارد البشرية</h2><h2>قسم التسجيل والقبول</h2><p>محافظة إب – السحول – نقطة الأميرة – طريق شعب يافع</p><p>للتواصل والاستفسار: 778901496</p><h2>' + title + '</h2><p>وثيقة تقييم وظيفي رسمية</p></header>' +
+    '<header class="official-letterhead"><img src='+COMPANY_LOGO_DATA_URI+' alt="شعار شركة ألوان الكناري للصناعات الغذائية" style="width:132px;height:132px;object-fit:contain;display:block;margin:0 auto 8px"/><h1>شركة ألوان الكناري للصناعات الغذائية</h1><h2>إدارة الموارد البشرية</h2><h2>قسم التسجيل والقبول</h2><p>محافظة إب – السحول – نقطة الأميرة – طريق شعب يافع</p><p>للتواصل والاستفسار: 778901496</p><h2>' + title + '</h2><p>وثيقة تقييم وظيفي رسمية</p></header>' +
     '<div class="meta"><p><b>اسم المتقدم:</b> ' + reportEscape(person?.full_name) + '</p><p><b>الوظيفة:</b> ' + reportEscape(person?.job_title) + '</p><p><b>رقم الملف:</b> ' + reportEscape(person?.id) + '</p><p><b>النموذج:</b> ' + reportEscape(attempt?.test_title || 'الاختبار الوظيفي') + '</p><p><b>تاريخ التسليم:</b> ' + reportEscape(attempt?.submitted_at ? new Date(attempt.submitted_at).toLocaleString('ar') : '—') + '</p><p><b>حالة التصحيح:</b> ' + (attempt?.status === 'completed' ? 'مكتمل ومعتمد آلياً/يدوياً' : 'قيد المراجعة') + '</p></div>' +
     '<div class="score"><div><b>النتيجة النهائية</b><br>' + score + ' / ' + total + '</div><div><b>النسبة المئوية</b><br>' + percent + '%</div><div><b>عدد الأسئلة</b><br>' + responses.length + '</div></div>' +
     (managerCopy ? '<h2>ملخص الموارد البشرية</h2><p><b>حالة الترشيح:</b> ' + reportEscape(person?.hiring_status) + '</p><p><b>ملاحظات الإدارة الداخلية:</b> ' + reportEscape(person?.admin_notes) + '</p>' : '') +
@@ -902,7 +903,7 @@ function App() {
     return (
       <div className="result-shell" dir="rtl">
         <form className="result-card" onSubmit={(event) => { event.preventDefault(); void signInAdmin() }}>
-          <img className="company-logo login-company-logo" src="/alwan-logo-official.jpg" alt="شعار شركة ألوان الكناري للصناعات الغذائية" />
+          <img className="company-logo login-company-logo" src={COMPANY_LOGO_DATA_URI} alt="شعار شركة ألوان الكناري للصناعات الغذائية" />
           <span className="eyebrow">دخول آمن</span>
           <h1>مدير منصة ألوان الكناري</h1>
           <p>الدخول مخصص لحسابات الإدارة المعتمدة فقط.</p>
@@ -922,7 +923,7 @@ function App() {
     return (
       <div className="app-shell dashboard-shell" dir="rtl">
         <aside className="sidebar">
-          <div className="brand"><img className="company-logo sidebar-company-logo" src="/alwan-logo-official.jpg" alt="شعار شركة ألوان الكناري"/><div><strong>ألوان الكناري</strong><span>بوابة التوظيف</span></div></div>
+          <div className="brand"><img className="company-logo sidebar-company-logo" src={COMPANY_LOGO_DATA_URI} alt="شعار شركة ألوان الكناري"/><div><strong>ألوان الكناري</strong><span>بوابة التوظيف</span></div></div>
           <nav>
             <button className={adminView==='overview'?'nav-item active':'nav-item'} onClick={() => {setAdminView('overview');window.scrollTo({top:0,behavior:'smooth'})}}><LayoutDashboard size={19}/> لوحة التحكم</button>
             <button className="nav-item" onClick={() => {setAdminView('overview');window.setTimeout(()=>document.getElementById("applicants-table")?.scrollIntoView({behavior:"smooth"}),50)}}><UserRound size={19}/> ملفات المتقدمين</button>
@@ -943,7 +944,7 @@ function App() {
           <button className="nav-item logout" onClick={async () => { await supabase?.auth.signOut(); setAdminAuthorized(false); setScreen('register') }}><LogOut size={19} /> خروج</button>
         </aside>
         <main className="dashboard-main">
-          <header className="dashboard-header"><div className="dashboard-heading-brand"><img className="company-logo dashboard-company-logo" src="/alwan-logo-official.jpg" alt="شعار شركة ألوان الكناري"/><div><span>مرحباً بك</span><h1>لوحة الموارد البشرية</h1></div></div><div className="dashboard-header-actions">{platformSettings.notifications_enabled && <button className="install-app-btn" type="button" onClick={enablePushNotifications}>🔔 تفعيل إشعارات الجوال</button>}{platformSettings.allow_pwa_install && !appInstalled && <button className="install-app-btn" type="button" onClick={installApp}>＋ تثبيت التطبيق</button>}<div className="avatar">HR</div></div></header>
+          <header className="dashboard-header"><div className="dashboard-heading-brand"><img className="company-logo dashboard-company-logo" src={COMPANY_LOGO_DATA_URI} alt="شعار شركة ألوان الكناري"/><div><span>مرحباً بك</span><h1>لوحة الموارد البشرية</h1></div></div><div className="dashboard-header-actions">{platformSettings.notifications_enabled && <button className="install-app-btn" type="button" onClick={enablePushNotifications}>🔔 تفعيل إشعارات الجوال</button>}{platformSettings.allow_pwa_install && !appInstalled && <button className="install-app-btn" type="button" onClick={installApp}>＋ تثبيت التطبيق</button>}<div className="avatar">HR</div></div></header>
           {pushNotice && <div className="admin-health-note" role="status">{pushNotice}</div>}
           <section className="table-card hr-notifications" aria-live="polite">
             <div className="table-title"><div><h2>إشعارات الاختبارات والطلبات الجديدة</h2><p>تتحدث تلقائياً عند تسليم اختبار أو وصول مستند جديد، وتبقى تفاصيل كل متقدم داخل ملفه.</p></div><span className="admin-live-status">تحديث تلقائي كل 15 ثانية</span></div>
@@ -992,7 +993,7 @@ function App() {
               </nav>
               <div className="platform-settings-content">
                 {settingsSection==='identity'&&<section className="platform-settings-card">
-                  <div className="platform-settings-card-heading"><img className="company-logo settings-company-logo" src="/alwan-logo-official.jpg" alt="شعار الشركة الحالي"/><div><h3>هوية الشركة والمنصة</h3><p>الشعار الرسمي المعتمد والبيانات التي تظهر للمتقدمين وفي واجهات المنصة.</p></div></div>
+                  <div className="platform-settings-card-heading"><img className="company-logo settings-company-logo" src={COMPANY_LOGO_DATA_URI} alt="شعار الشركة الحالي"/><div><h3>هوية الشركة والمنصة</h3><p>الشعار الرسمي المعتمد والبيانات التي تظهر للمتقدمين وفي واجهات المنصة.</p></div></div>
                   <div className="platform-settings-fields">
                     <label>اسم الشركة<input value={platformSettings.company_name} onChange={e=>setPlatformSettings({...platformSettings,company_name:e.target.value})} required /></label>
                     <label>اسم المنصة<input value={platformSettings.platform_title} onChange={e=>setPlatformSettings({...platformSettings,platform_title:e.target.value})} required /></label>
@@ -1556,7 +1557,7 @@ function App() {
     return (
       <div className="exam-shell" dir="rtl">
         <header className="exam-header">
-          <div className="exam-official-letterhead"><img className="company-logo exam-logo" src="/alwan-logo-official.jpg" alt="شعار شركة ألوان الكناري للصناعات الغذائية" /><div><strong>{platformSettings.company_name}</strong><b>إدارة الموارد البشرية – قسم التسجيل والقبول</b><small>محافظة إب – السحول – نقطة الأميرة – طريق شعب يافع | 778901496</small></div></div>
+          <div className="exam-official-letterhead"><img className="company-logo exam-logo" src={COMPANY_LOGO_DATA_URI} alt="شعار شركة ألوان الكناري للصناعات الغذائية" /><div><strong>{platformSettings.company_name}</strong><b>إدارة الموارد البشرية – قسم التسجيل والقبول</b><small>محافظة إب – السحول – نقطة الأميرة – طريق شعب يافع | 778901496</small></div></div>
           <div className="brand exam-brand"><div><strong>ألوان الكناري</strong><span>{isFoodEngineeringTrack ? 'الاختبار التخصصي للجودة والكيمياء والهندسة الغذائية' : /جودة|quality/i.test(position) ? 'اختبار مراقب جودة الصناعات الغذائية' : 'اختبار القبول التخصصي – ' + position}</span></div></div>
           <div className="timer"><Clock3 size={20} /><span>{String(minutes).padStart(2, '0')}:{String(seconds).padStart(2, '0')}</span></div>
           <div className="candidate-mini"><span>{name.slice(0, 1)}</span><div><b>{name}</b><small>{position}</small></div></div>
@@ -1607,7 +1608,7 @@ function App() {
   return (
     <div className="register-shell" dir="rtl">
       <header className="register-header">
-        <div className="brand"><img className="company-logo public-company-logo" src="/alwan-logo-official.jpg" alt="شعار شركة ألوان الكناري للصناعات الغذائية"/><div><strong>{platformSettings.company_name}</strong><span>{platformSettings.platform_title}</span></div></div>
+        <div className="brand"><img className="company-logo public-company-logo" src={COMPANY_LOGO_DATA_URI} alt="شعار شركة ألوان الكناري للصناعات الغذائية"/><div><strong>{platformSettings.company_name}</strong><span>{platformSettings.platform_title}</span></div></div>
         <div className="register-header-actions">
           {platformSettings.allow_pwa_install && !appInstalled && <button className="install-app-btn" type="button" onClick={installApp}><span>＋</span> تثبيت التطبيق</button>}
           <button className="hr-link" onClick={() => { window.history.replaceState({}, '', '/?admin=1'); setScreen(adminAuthorized ? 'dashboard' : 'login') }}>دخول الموارد البشرية</button>
