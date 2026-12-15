@@ -42,11 +42,12 @@ export default function LeaveManagement({ mode }: Props) {
     const {data,error} = await supabase.from('hr_employee_access').select('employee_id,hr_employees!inner(id,employee_no,full_name,job_title,employee_category,section_name,shift_name,department_id,direct_manager_id,hr_departments(name))').eq('user_id',currentUser.id).eq('role_key','employee').eq('is_active',true).maybeSingle()
     if (error) { setNotice('تعذر تحميل ملف الموظف: '+error.message); return }
     const employeeRecord:any=Array.isArray(data?.hr_employees)?data.hr_employees[0]:data?.hr_employees
-    if (!employeeRecord) { setNotice('هذا الحساب غير مربوط بملف موظف. يرجى مراجعة الموارد البشرية.'); return }
+    const employeeId=data?.employee_id
+    if (!employeeRecord || !employeeId) { setNotice('هذا الحساب غير مربوط بملف موظف. يرجى مراجعة الموارد البشرية.'); return }
     if(Array.isArray(employeeRecord.hr_departments)) employeeRecord.hr_departments=employeeRecord.hr_departments[0]||null
     setEmployee(employeeRecord)
     if(employeeRecord.direct_manager_id){const {data:manager}=await supabase.from('hr_employees').select('full_name').eq('id',employeeRecord.direct_manager_id).maybeSingle();setManagerName(manager?.full_name||'')}else setManagerName('')
-    const {data:own,error:ownError} = await supabase.from('hr_leave_requests').select('id,leave_type,start_date,end_date,reason,status,decision_notes,created_at,final_approved_at,substitute_name,substitute_employee_no,substitute_signature').eq('employee_id',data.employee_id).order('created_at',{ascending:false})
+    const {data:own,error:ownError} = await supabase.from('hr_leave_requests').select('id,leave_type,start_date,end_date,reason,status,decision_notes,created_at,final_approved_at,substitute_name,substitute_employee_no,substitute_signature').eq('employee_id',employeeId).order('created_at',{ascending:false})
     if (!ownError) setRequests(own||[])
     const {data:notes}=await supabase.from('hr_notifications').select('id,title,body,created_at,read_at,request_id').order('created_at',{ascending:false}).limit(50)
     setNotifications(notes||[])
