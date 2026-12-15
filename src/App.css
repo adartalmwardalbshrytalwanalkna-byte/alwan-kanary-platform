@@ -1013,3 +1013,8 @@ button:disabled { opacity: .62; cursor: not-allowed; }
  .reports-individual-card{grid-template-columns:1fr}
  .reports-mode-tabs button{font-size:10px}
 }
+
+/* حماية إضافية لواجهة الاختبار: تعطيل التحديد والطباعة (لا تمنع لقطات نظام التشغيل). */
+.exam-shell{ -webkit-user-select:none; user-select:none; }
+.exam-shell textarea{ -webkit-user-select:text; user-select:text; }
+@media print{.exam-shell{display:none!important}body:has(.exam-shell)::after{content:'محتوى اختبار محمي — الطباعة غير مسموحة';display:block;text-align:center;font-size:22px;padding:40px}}
