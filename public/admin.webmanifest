@@ -1,0 +1,22 @@
+{
+  "id": "/admin",
+  "name": "إدارة منصة شركة ألوان الكناري للصناعات الغذائية",
+  "short_name": "إدارة الكناري",
+  "description": "الاختصار الرسمي للدخول إلى لوحة إدارة منصة التوظيف والمفاضلة.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/admin",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#102a22",
+  "theme_color": "#174b36",
+  "icons": [
+    {
+      "src": "/icons/admin-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
