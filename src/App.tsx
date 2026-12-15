@@ -1871,21 +1871,17 @@ function App() {
             <div className="candidate-entry-actions">
               <button type="button" className={candidateEntryTab === 'register' ? 'candidate-enter-link' : 'candidate-copy-link'} onClick={() => setCandidateEntryTab('register')}>التقديم والمفاضلة</button>
               <button type="button" className={candidateEntryTab === 'retake' ? 'candidate-enter-link' : 'candidate-copy-link'} onClick={() => { setCandidateEntryTab('retake'); setRetakeNotice('') }}>طلب إعادة الاختبار</button>
-            </div>
-            {candidateEntryTab === 'retake' && <form className="register-form" onSubmit={submitPortalRetakeRequest}>
-              <div className="form-heading"><span>خدمة المتقدمين</span><h2>طلب إعادة الاختبار</h2><p>أدخل رابط اختبارك السابق ورقمك الوطني، ثم وضّح سبب طلب الإعادة. سيصل الطلب إلى إدارة الموارد البشرية للمراجعة.</p></div>
-              <label>رابط الاختبار السابق<input type="url" value={retakeAccessLink} onChange={e=>setRetakeAccessLink(e.target.value)} placeholder="الصق رابط الاختبار الذي وصلك سابقاً" required /></label>
-              <label>الرقم الوطني<input inputMode="numeric" value={retakeNationalId} onChange={e=>setRetakeNationalId(e.target.value.replace(/\\D/g,'').slice(0,11))} placeholder="11 رقماً كما في البطاقة الشخصية" minLength={11} maxLength={11} required /></label>
-              <label>سبب طلب إعادة الاختبار<textarea rows={4} value={retakeReason} onChange={e=>setRetakeReason(e.target.value)} minLength={10} placeholder="اشرح سبب طلب إعادة الاختبار بالتفصيل..." required /></label>
-              {retakeNotice && <p className="setup-note" role="status">{retakeNotice}</p>}
-              <button className="candidate-enter-link" type="submit" disabled={retakeBusy}>{retakeBusy ? 'جارٍ التحقق وإرسال الطلب...' : 'إرسال طلب إعادة الاختبار'}</button>
-            </form>}
-          </>}
-
               <button type="button" className="candidate-copy-link" onClick={() => { void navigator.clipboard.writeText(window.location.origin + '/').then(() => window.alert('تم نسخ رابط المتقدمين بنجاح.')).catch(() => window.prompt('انسخ رابط المتقدمين:', window.location.origin + '/')) }}>نسخ رابط المتقدمين</button>
-              <button type="button" className="candidate-enter-link" onClick={() => document.getElementById('applicant-registration-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>الدخول إلى التقديم والمفاضلة</button>
             </div>
           </div>
+          {candidateEntryTab === 'retake' && <form className="register-form" onSubmit={submitPortalRetakeRequest}>
+            <div className="form-heading"><span>خدمة المتقدمين</span><h2>طلب إعادة الاختبار</h2><p>أدخل رابط اختبارك السابق ورقمك الوطني، ثم وضّح سبب طلب الإعادة. سيصل الطلب إلى مدير المنصة للمراجعة والاعتماد.</p></div>
+            <label>رابط الاختبار السابق<input type="url" value={retakeAccessLink} onChange={e=>setRetakeAccessLink(e.target.value)} placeholder="الصق رابط الاختبار الذي وصلك سابقاً" required /></label>
+            <label>الرقم الوطني<input inputMode="numeric" value={retakeNationalId} onChange={e=>setRetakeNationalId(e.target.value.replace(/\D/g,'').slice(0,11))} placeholder="11 رقماً كما في البطاقة الشخصية" minLength={11} maxLength={11} required /></label>
+            <label>سبب طلب إعادة الاختبار<textarea rows={4} value={retakeReason} onChange={e=>setRetakeReason(e.target.value)} minLength={10} placeholder="اشرح سبب طلب إعادة الاختبار بالتفصيل..." required /></label>
+            {retakeNotice && <p className="setup-note" role="status">{retakeNotice}</p>}
+            <button className="candidate-enter-link" type="submit" disabled={retakeBusy}>{retakeBusy ? 'جارٍ التحقق وإرسال الطلب...' : 'إرسال طلب إعادة الاختبار'}</button>
+          </form>}
           {candidateEntryTab === 'register' && <>
           {platformSettings.maintenance_mode && platformSettings.announcement && <div className="platform-public-announcement" role="status">{platformSettings.announcement}</div>}
           {!platformSettingsReady ? <div id="applicant-registration-form" className="platform-closed-card"><h2>جارٍ تجهيز صفحة التقديم</h2><p>يرجى الانتظار قليلاً حتى تحميل إعدادات المنصة.</p></div> : platformSettings.maintenance_mode || !platformSettings.registration_open ? <div id="applicant-registration-form" className="platform-closed-card"><h2>{platformSettings.maintenance_mode?'المنصة تحت الصيانة':'التسجيل غير متاح حالياً'}</h2><p>{platformSettings.maintenance_mode?'نعمل على تحسين المنصة. يرجى العودة لاحقاً.':'نشكرك على اهتمامك بالانضمام إلى فريقنا. لا نستقبل طلبات جديدة في الوقت الحالي.'}</p>{platformSettings.support_phone && <p>للاستفسار: {platformSettings.support_phone}</p>}</div> : <form id="applicant-registration-form" className="register-form" onSubmit={startExam}>
