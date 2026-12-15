@@ -501,7 +501,7 @@ function App() {
     supabase.auth.getSession().then(({ data }) => {
       const isAdmin = data.session?.user.app_metadata?.role === 'admin'
       setAdminAuthorized(isAdmin)
-      const wantsAdmin = window.location.pathname === '/admin' || params.get('admin') === '1'
+      const wantsAdmin = window.location.pathname === '/admin' || window.location.pathname.startsWith('/admin/')
       if (reviewToken) { setTestToken(reviewToken); setScreen('candidateReview') }
       else if (wantsAdmin && isAdmin) { setAdminView(params.get('view') === 'settings' ? 'settings' : params.get('view') === 'control' ? 'control' : params.get('view') === 'reports' ? 'reports' : 'overview'); setScreen('dashboard') }
       else if (wantsAdmin) setScreen('login')
@@ -544,7 +544,7 @@ function App() {
     setAdminError('')
     setResetNotice('')
     const { error } = await supabase.auth.resetPasswordForEmail(ADMIN_LOGIN_EMAIL, {
-      redirectTo: window.location.origin,
+      redirectTo: `${window.location.origin}/admin`,
     })
     setAdminLoading(false)
     if (error) setAdminError('تعذر إرسال رابط الاستعادة. تحقق من إعدادات البريد في Supabase ثم حاول مجدداً.')
@@ -978,8 +978,8 @@ function App() {
 
   if (screen === 'reset') {
     return (
-      <div className="result-shell" dir="rtl">
-        <form className="result-card" onSubmit={saveNewPassword}>
+      <div className="result-shell admin-auth-shell" dir="rtl">
+        <form className="result-card admin-auth-card" onSubmit={saveNewPassword}>
           <div className="result-icon"><ShieldCheck size={38} /></div>
           <span className="eyebrow">استعادة الحساب</span>
           <h1>تعيين كلمة مرور جديدة</h1>
@@ -996,8 +996,8 @@ function App() {
 
   if (screen === 'login') {
     return (
-      <div className="result-shell" dir="rtl">
-        <form className="result-card" onSubmit={(event) => { event.preventDefault(); void signInAdmin() }}>
+      <div className="result-shell admin-auth-shell" dir="rtl">
+        <form className="result-card admin-auth-card" onSubmit={(event) => { event.preventDefault(); void signInAdmin() }}>
           <img className="company-logo login-company-logo" src={COMPANY_LOGO_DATA_URI} alt="شعار شركة ألوان الكناري للصناعات الغذائية" />
           <span className="eyebrow">دخول آمن</span>
           <h1>مدير منصة ألوان الكناري</h1>
@@ -1008,7 +1008,7 @@ function App() {
           {resetNotice && <p role="status" className="setup-note">{resetNotice}</p>}
           {adminError && <p role="alert" className="setup-note">{adminError}</p>}
           <button className="primary-btn" type="button" onClick={() => { void signInAdmin() }} disabled={adminLoading}>{adminLoading ? 'جارٍ التحقق...' : 'تسجيل الدخول'}</button>
-          <button className="secondary-btn" type="button" onClick={() => { setScreen('register'); setAdminError('') }}>العودة لصفحة المتقدمين</button>
+          
         </form>
       </div>
     )
