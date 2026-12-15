@@ -1918,6 +1918,7 @@ function App() {
             {!isSupabaseConfigured && <p className="setup-note">الوضع التجريبي نشط: أضف متغيرات Supabase لربط التسجيلات بقاعدة البيانات.</p>}
             <button className="primary-btn start-btn" type="submit" disabled={registrationLoading}>{registrationLoading ? "جارٍ تسجيل البيانات..." : "بدء الاختبار"} <ArrowLeft size={19} /></button>
           </form>}
+          </>}
         </section>
       </main>
     </div>
