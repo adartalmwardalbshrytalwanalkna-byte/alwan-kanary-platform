@@ -1761,8 +1761,20 @@ function App() {
           <div className="visual-copy"><span>فرصتك تبدأ هنا</span><h1>انضم إلى فريق <strong>ألوان الكناري</strong></h1><p>اختبر مهاراتك وخطوتك القادمة نحو مستقبل مهني مميز.</p></div>
         </section>
         <section className="register-form-section">
+          <div className="candidate-entry-card" dir="rtl">
+            <div className="candidate-entry-copy">
+              <span>بوابة التوظيف الرسمية</span>
+              <h2>رابط المتقدمين لعملية المفاضلة</h2>
+              <p>انسخ الرابط وشاركه مع المتقدمين، أو انتقل مباشرة إلى نموذج التسجيل والتقديم.</p>
+              <code>{window.location.origin}/</code>
+            </div>
+            <div className="candidate-entry-actions">
+              <button type="button" className="candidate-copy-link" onClick={() => { void navigator.clipboard.writeText(window.location.origin + '/').then(() => window.alert('تم نسخ رابط المتقدمين بنجاح.')).catch(() => window.prompt('انسخ رابط المتقدمين:', window.location.origin + '/')) }}>نسخ رابط المتقدمين</button>
+              <button type="button" className="candidate-enter-link" onClick={() => document.getElementById('applicant-registration-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>الدخول إلى التقديم والمفاضلة</button>
+            </div>
+          </div>
           {platformSettings.announcement && <div className="platform-public-announcement" role="status">{platformSettings.announcement}</div>}
-          {!platformSettingsReady ? <div className="platform-closed-card"><h2>جارٍ تجهيز صفحة التقديم</h2><p>يرجى الانتظار قليلاً حتى تحميل إعدادات المنصة.</p></div> : platformSettings.maintenance_mode || !platformSettings.registration_open ? <div className="platform-closed-card"><h2>{platformSettings.maintenance_mode?'المنصة تحت الصيانة':'التسجيل غير متاح حالياً'}</h2><p>{platformSettings.maintenance_mode?'نعمل على تحسين المنصة. يرجى العودة لاحقاً.':'نشكرك على اهتمامك بالانضمام إلى فريقنا. لا نستقبل طلبات جديدة في الوقت الحالي.'}</p>{platformSettings.support_phone && <p>للاستفسار: {platformSettings.support_phone}</p>}</div> : <form className="register-form" onSubmit={startExam}>
+          {!platformSettingsReady ? <div id="applicant-registration-form" className="platform-closed-card"><h2>جارٍ تجهيز صفحة التقديم</h2><p>يرجى الانتظار قليلاً حتى تحميل إعدادات المنصة.</p></div> : platformSettings.maintenance_mode || !platformSettings.registration_open ? <div id="applicant-registration-form" className="platform-closed-card"><h2>{platformSettings.maintenance_mode?'المنصة تحت الصيانة':'التسجيل غير متاح حالياً'}</h2><p>{platformSettings.maintenance_mode?'نعمل على تحسين المنصة. يرجى العودة لاحقاً.':'نشكرك على اهتمامك بالانضمام إلى فريقنا. لا نستقبل طلبات جديدة في الوقت الحالي.'}</p>{platformSettings.support_phone && <p>للاستفسار: {platformSettings.support_phone}</p>}</div> : <form id="applicant-registration-form" className="register-form" onSubmit={startExam}>
             <div className="form-heading"><span>تسجيل المتقدم</span><h1>أدخل بياناتك للبدء</h1><p>يرجى التأكد من صحة البيانات قبل بدء الاختبار</p></div>
             <div className="form-section-title">البيانات الشخصية ووسائل التواصل</div>
             <label>الاسم الرباعي الكامل<input value={name} onChange={(e) => setName(e.target.value)} placeholder="الاسم الأول واسم الأب والجد واللقب" minLength={8} required /><small>أدخل أربعة أسماء على الأقل كما هي في البطاقة الشخصية.</small></label>
