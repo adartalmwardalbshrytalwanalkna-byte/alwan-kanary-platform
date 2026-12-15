@@ -1679,6 +1679,7 @@ function App() {
   }
 
   if (window.location.pathname === '/employee-leave') return <LeaveManagement mode="employee" />
+  if (window.location.pathname === '/leave-approvals') return <LeaveManagement mode="admin" />
 
   if (screen === 'link') {
     const whatsappMessage = encodeURIComponent(`مرحباً، هذا رابط الاختبار الوظيفي الخاص بك لدى شركة ألوان الكناري للصناعات الغذائية: ${testLink}`)
