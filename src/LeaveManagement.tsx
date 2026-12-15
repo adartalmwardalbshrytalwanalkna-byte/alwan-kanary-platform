@@ -43,6 +43,8 @@ export default function LeaveManagement({ mode }: Props) {
     setEmployee(data.hr_employees)
     const {data:own,error:ownError} = await supabase.from('hr_leave_requests').select('id,leave_type,start_date,end_date,reason,status,decision_notes,created_at,final_approved_at,substitute_name,substitute_employee_no,substitute_signature').eq('employee_id',data.employee_id).order('created_at',{ascending:false})
     if (!ownError) setRequests(own||[])
+    const {data:notes}=await supabase.from('hr_notifications').select('id,title,body,created_at,read_at,request_id').order('created_at',{ascending:false}).limit(50)
+    setNotifications(notes||[])
   },[])
 
   const loadAdmin = useCallback(async () => {
@@ -126,6 +128,7 @@ export default function LeaveManagement({ mode }: Props) {
     if(error){setNotice('لم يتم إرسال الطلب: '+error.message);return}
     setNotice('تم إرسال طلب الإجازة رقم '+String(data).slice(0,8)+'، وأُرسل إشعار إلى المسؤول المباشر.')
     setForm({leave_type:'special',start_date:'',end_date:'',reason:'',substitute_name:'',substitute_signature:'',substitute_employee_no:''})
+    await supabase.functions.invoke('send-hr-leave-push',{body:{request_id:data}})
     await loadEmployee(user)
   }
 
@@ -133,6 +136,8 @@ export default function LeaveManagement({ mode }: Props) {
     if(!supabase||!signature.trim()){setNotice('اكتب اسم المعتمد في خانة التوقيع الإلكتروني أولاً.');return}
     const {error}=await supabase.from('hr_leave_approvals').update({status:decision,signature_name:signature.trim(),signed_at:new Date().toISOString(),comments:decisionNotes[approval.id]?.trim()||null}).eq('id',approval.id)
     if(error){setNotice('تعذر حفظ الاعتماد: '+error.message);return}
+    if(user) await supabase.from('hr_notifications').update({read_at:new Date().toISOString()}).eq('request_id',approval.request_id).eq('user_id',user.id).is('read_at',null)
+    await supabase.functions.invoke('send-hr-leave-push',{body:{request_id:approval.request_id}})
     setSignature('');setNotice(decision==='approved'?'تم تسجيل الاعتماد الإلكتروني.':'تم رفض الطلب وتوثيق القرار.')
     await loadAdmin()
   }
@@ -167,6 +172,21 @@ export default function LeaveManagement({ mode }: Props) {
     w.document.write(html);w.document.close()
   }
 
+  async function enablePush() {
+    if(!supabase||!user||!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){setNotice('هذا المتصفح لا يدعم إشعارات الويب الفورية. استخدم Chrome على Android.');return}
+    const permission=await Notification.requestPermission()
+    if(permission!=='granted'){setNotice('لم تسمح بالإشعارات. فعّلها من إعدادات المتصفح.');return}
+    try{
+      const registration=await navigator.serviceWorker.register('/sw.js')
+      const existing=await registration.pushManager.getSubscription()
+      const subscription=existing||await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(atob('BJfr+eWGMnygsiin1UC2SrUDDs9VFUdksSqJhAIpk/6aOyRkK2J/ZeVb6/1YjI70IoWE99vGMRIFbCAFTYC9d7w='),c=>c.charCodeAt(0))})
+      const json=subscription.toJSON()
+      const {error}=await supabase.from('hr_push_subscriptions').upsert({user_id:user.id,endpoint:json.endpoint,p256dh:json.keys?.p256dh,auth:json.keys?.auth,updated_at:new Date().toISOString()},{onConflict:'endpoint'})
+      if(error)throw error
+      setNotice('تم تفعيل الإشعارات العاجلة لهذا الجهاز. ستصل التنبيهات حتى عند إغلاق صفحة المنصة ما دام المتصفح يسمح بإشعارات الخلفية.')
+    }catch(error){setNotice('تعذر تفعيل الإشعارات: '+(error instanceof Error?error.message:'خطأ غير معروف'))}
+  }
+
   async function markRead(id:string) {
     if(!supabase)return
     await supabase.from('hr_notifications').update({read_at:new Date().toISOString()}).eq('id',id)
@@ -178,7 +198,7 @@ export default function LeaveManagement({ mode }: Props) {
   if(mode==='employee' && !user) return <main className="leave-page" dir="rtl"><section className="leave-login"><h1>بوابة موظفي شركة ألوان الكناري</h1><p>تسجيل الدخول لتقديم طلب إجازة ومتابعة الاعتمادات.</p><form onSubmit={signIn}><label>البريد الإلكتروني<input type="email" value={email} onChange={e=>setEmail(e.target.value)} required /></label><label>كلمة المرور<input type="password" value={password} onChange={e=>setPassword(e.target.value)} required /></label><button disabled={signingIn}>{signingIn?'جارٍ الدخول...':'دخول الموظف'}</button></form>{notice&&<p className="leave-notice">{notice}</p>}</section></main>
 
   return <main className="leave-page" dir="rtl">
-    <header className="leave-header"><div><span>شركة ألوان الكناري للصناعات الغذائية</span><h1>{mode==='admin'?'إدارة الإجازات والبدلاء ومطابقة الدوام':'بوابة الموظف — طلب الإجازة'}</h1><p>{mode==='admin'?'مسارات اعتماد إلكترونية ومطابقة الورديات':'الخدمات الذاتية للموظفين'}</p></div><div className="leave-header-actions">{notifications.filter(n=>!n.read_at).length>0&&<span className="leave-unread">إشعارات غير مقروءة: {notifications.filter(n=>!n.read_at).length}</span>}{user&&<button className="leave-quiet" onClick={async()=>{await supabase.auth.signOut();setUser(null);setEmployee(null)}}>تسجيل الخروج</button>}</div></header>
+    <header className="leave-header"><div><span>شركة ألوان الكناري للصناعات الغذائية</span><h1>{mode==='admin'?'إدارة الإجازات والبدلاء ومطابقة الدوام':'بوابة الموظف — طلب الإجازة'}</h1><p>{mode==='admin'?'مسارات اعتماد إلكترونية ومطابقة الورديات':'الخدمات الذاتية للموظفين'}</p></div><div className="leave-header-actions">{notifications.filter(n=>!n.read_at).length>0&&<span className="leave-unread">إشعارات غير مقروءة: {notifications.filter(n=>!n.read_at).length}</span>}{user&&<button className="leave-quiet" onClick={()=>void enablePush()}>تفعيل الإشعارات العاجلة</button>}{user&&<button className="leave-quiet" onClick={async()=>{await supabase.auth.signOut();setUser(null);setEmployee(null)}}>تسجيل الخروج</button>}</div></header>
     {notice&&<div className="leave-notice" role="status">{notice}<button onClick={()=>setNotice('')}>إخفاء</button></div>}
     {mode==='admin'?<>
       <nav className="leave-tabs"><button className={tab==='approvals'?'active':''} onClick={()=>setTab('approvals')}>اعتماداتي ({myApprovals.length})</button><button className={tab==='requests'?'active':''} onClick={()=>setTab('requests')}>كل طلبات الإجازة</button><button className={tab==='shifts'?'active':''} onClick={()=>setTab('shifts')}>مطابقة الورديات</button><button className={tab==='access'?'active':''} onClick={()=>setTab('access')}>الصلاحيات والموظفون</button><button className="leave-quiet" onClick={()=>void loadAdmin()}>تحديث</button></nav>
