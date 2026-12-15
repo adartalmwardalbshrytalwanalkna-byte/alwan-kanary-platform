@@ -946,3 +946,23 @@ button:disabled { opacity: .62; cursor: not-allowed; }
  .platform-constants-grid{grid-template-columns:1fr}
  .platform-settings-topbar h2{font-size:20px}
 }
+
+
+/* Official company logo integration across platform */
+.company-logo{display:block;object-fit:contain;flex:none;background:#fff}
+.login-company-logo{width:142px;height:142px;margin:0 auto 12px;border-radius:18px}
+.sidebar-company-logo{width:50px;height:50px;border-radius:13px;padding:2px;box-shadow:0 3px 12px rgba(0,0,0,.12)}
+.public-company-logo{width:58px;height:58px;border-radius:12px;padding:2px;border:1px solid #f0e2e4}
+.settings-company-logo{width:66px;height:66px;border-radius:12px;padding:2px;border:1px solid var(--line)}
+.platform-settings-card-heading .settings-company-logo{align-self:center}
+.dashboard-shell .brand{gap:11px}
+.dashboard-shell .brand-mark{display:none}
+@media(max-width:900px){.sidebar-company-logo{width:44px;height:44px}}
+@media(max-width:700px){
+ .dashboard-shell .sidebar-company-logo{display:none}
+ .public-company-logo{width:48px;height:48px}
+ .register-header .brand{gap:8px;min-width:0}
+ .register-header .brand strong{font-size:12px}
+ .register-header .brand span{font-size:9px}
+ .login-company-logo{width:118px;height:118px}
+}
