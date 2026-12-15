@@ -890,10 +890,10 @@ function App() {
   const startExam = async (event: React.FormEvent) => {
     event.preventDefault()
     if (registrationLoading) return
-    const normalizedName = name.trim().replace(/\\s+/g, ' ')
+    const normalizedName = name.trim().replace(/\s+/g, ' ')
     if (normalizedName.split(' ').length < 4) { setRegistrationNotice('الاسم الرباعي إلزامي. أدخل أربعة أسماء على الأقل كما هي في الهوية.'); return }
     if (!/^\d{11}$/.test(nationalId)) { setRegistrationNotice('الرقم الوطني يجب أن يتكون من 11 رقماً مطابقاً للبطاقة الشخصية.'); return }
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(email.trim())) { setRegistrationNotice('البريد الإلكتروني إلزامي ويجب إدخاله بصيغة صحيحة.'); return }
+    if (!/^[^\s@]+@[^\s@]+\\.[^\s@]{2,}$/.test(email.trim())) { setRegistrationNotice('البريد الإلكتروني إلزامي ويجب إدخاله بصيغة صحيحة.'); return }
     if (calculateAge(profile.date_of_birth) < 22) { setRegistrationNotice('التقديم متاح لمن بلغ 22 سنة على الأقل.'); return }
     if (phone.length !== 9) { setRegistrationNotice('رقم الجوال يجب أن يتكون من 9 أرقام بعد مفتاح اليمن.'); return }
     if (!(applicantFiles.national_id || []).length) { setRegistrationNotice('إرفاق صورة واضحة للبطاقة الشخصية إلزامي للتحقق من مطابقة الرقم الوطني.'); return }
