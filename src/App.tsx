@@ -169,7 +169,8 @@ function App() {
   const [secondsLeft, setSecondsLeft] = useState(3600)
   const [questionSecondsLeft, setQuestionSecondsLeft] = useState(60)
   const submitExamRef = useRef<() => Promise<void>>(async () => {})
-  const [adminEmail, setAdminEmail] = useState('adartalmwardalbshrytalwanalkna@gmail.com')
+  const ADMIN_LOGIN_EMAIL = 'adartalmwardalbshrytalwanalkna@gmail.com'
+  const [adminUsername, setAdminUsername] = useState('alwan.admin')
   const [adminPassword, setAdminPassword] = useState('')
   const [adminAuthorized, setAdminAuthorized] = useState(false)
   const [adminError, setAdminError] = useState('')
@@ -535,14 +536,14 @@ function App() {
       setAdminError('الاتصال بقاعدة البيانات غير مكتمل. يرجى مراجعة إعدادات Supabase.')
       return
     }
-    if (!adminEmail.trim()) {
-      setAdminError('أدخل البريد الإلكتروني أولاً ثم اضغط نسيت كلمة المرور؟')
+    if (!ADMIN_LOGIN_EMAIL) {
+      setAdminError('بيانات استعادة حساب المدير غير مكتملة.')
       return
     }
     setAdminLoading(true)
     setAdminError('')
     setResetNotice('')
-    const { error } = await supabase.auth.resetPasswordForEmail(adminEmail.trim(), {
+    const { error } = await supabase.auth.resetPasswordForEmail(ADMIN_LOGIN_EMAIL, {
       redirectTo: window.location.origin,
     })
     setAdminLoading(false)
@@ -584,8 +585,13 @@ function App() {
     setAdminLoading(true)
     setAdminError('جارٍ الاتصال والتحقق من بيانات المدير...')
     try {
+      if (adminUsername.trim().toLowerCase() !== 'alwan.admin') {
+        setAdminAuthorized(false)
+        setAdminError('اسم المستخدم أو كلمة المرور غير صحيحة.')
+        return
+      }
       const { data, error } = await supabase.auth.signInWithPassword({
-        email: adminEmail.trim(),
+        email: ADMIN_LOGIN_EMAIL,
         password: adminPassword,
       })
       if (error || data.user?.app_metadata?.role !== 'admin') {
@@ -996,7 +1002,7 @@ function App() {
           <span className="eyebrow">دخول آمن</span>
           <h1>مدير منصة ألوان الكناري</h1>
           <p>الدخول مخصص لحسابات الإدارة المعتمدة فقط.</p>
-          <label>البريد الإلكتروني<input type="email" autoComplete="username" value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} required /></label>
+          <label>اسم المستخدم<input type="text" autoComplete="username" value={adminUsername} onChange={(e) => setAdminUsername(e.target.value)} placeholder="اسم مستخدم مدير النظام" required /></label>
           <label>كلمة المرور<input type="password" autoComplete="current-password" value={adminPassword} onChange={(e) => setAdminPassword(e.target.value)} required /></label>
           <button className="forgot-password" type="button" onClick={requestPasswordReset} disabled={adminLoading}>نسيت كلمة المرور؟</button>
           {resetNotice && <p role="status" className="setup-note">{resetNotice}</p>}
@@ -1746,7 +1752,7 @@ function App() {
         <div className="brand"><img className="company-logo public-company-logo" src={COMPANY_LOGO_DATA_URI} alt="شعار شركة ألوان الكناري للصناعات الغذائية"/><div><strong>{platformSettings.company_name}</strong><span>{platformSettings.platform_title}</span></div></div>
         <div className="register-header-actions">
           {platformSettings.allow_pwa_install && !appInstalled && <button className="install-app-btn" type="button" onClick={installApp}><span>＋</span> تثبيت التطبيق</button>}
-          <button className="hr-link" onClick={() => { window.history.replaceState({}, '', '/?admin=1'); setScreen(adminAuthorized ? 'dashboard' : 'login') }}>دخول الموارد البشرية</button>
+
         </div>
       </header>
       <main className="register-main">
