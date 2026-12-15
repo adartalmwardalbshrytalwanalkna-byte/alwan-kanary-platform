@@ -996,21 +996,40 @@ function App() {
 
   if (screen === 'login') {
     return (
-      <div className="result-shell admin-auth-shell" dir="rtl">
-        <form className="result-card admin-auth-card" onSubmit={(event) => { event.preventDefault(); void signInAdmin() }}>
-          <img className="company-logo login-company-logo" src={COMPANY_LOGO_DATA_URI} alt="شعار شركة ألوان الكناري للصناعات الغذائية" />
-          <span className="eyebrow">دخول آمن</span>
-          <h1>مدير منصة ألوان الكناري</h1>
-          <p>الدخول مخصص لحسابات الإدارة المعتمدة فقط.</p>
-          <label>اسم المستخدم<input type="text" autoComplete="username" value={adminUsername} onChange={(e) => setAdminUsername(e.target.value)} placeholder="اسم مستخدم مدير النظام" required /></label>
-          <label>كلمة المرور<input type="password" autoComplete="current-password" value={adminPassword} onChange={(e) => setAdminPassword(e.target.value)} required /></label>
-          <button className="forgot-password" type="button" onClick={requestPasswordReset} disabled={adminLoading}>نسيت كلمة المرور؟</button>
-          {resetNotice && <p role="status" className="setup-note">{resetNotice}</p>}
-          {adminError && <p role="alert" className="setup-note">{adminError}</p>}
-          <button className="primary-btn" type="button" onClick={() => { void signInAdmin() }} disabled={adminLoading}>{adminLoading ? 'جارٍ التحقق...' : 'تسجيل الدخول'}</button>
-          
-        </form>
-      </div>
+      <main className="admin-auth-shell" dir="rtl">
+        <div className="admin-auth-layout">
+          <section className="admin-auth-brand-panel">
+            <img className="company-logo admin-auth-brand-logo" src={COMPANY_LOGO_DATA_URI} alt="شعار شركة ألوان الكناري للصناعات الغذائية" />
+            <span className="admin-auth-kicker">شركة ألوان الكناري للصناعات الغذائية</span>
+            <h1>بوابة الإدارة<br /><strong>والتحكم بالمنصة</strong></h1>
+            <p>مساحة عمل آمنة لإدارة طلبات التوظيف والاختبارات ومراجعة نتائج المفاضلة.</p>
+            <div className="admin-auth-security"><ShieldCheck size={19} /><span>دخول مخصص للمستخدمين الإداريين المعتمدين</span></div>
+          </section>
+          <section className="admin-auth-form-panel">
+            <form className="admin-auth-card" onSubmit={(event) => { event.preventDefault(); void signInAdmin() }}>
+              <div className="admin-auth-form-heading">
+                <span>مرحباً بعودتك</span>
+                <h2>تسجيل دخول الإدارة</h2>
+                <p>أدخل بيانات حساب الإدارة للمتابعة إلى لوحة التحكم.</p>
+              </div>
+              <label className="admin-auth-field">اسم المستخدم
+                <input type="text" autoComplete="username" value={adminUsername} onChange={(e) => setAdminUsername(e.target.value)} placeholder="alwan.admin" required />
+              </label>
+              <label className="admin-auth-field">كلمة المرور
+                <input type="password" autoComplete="current-password" value={adminPassword} onChange={(e) => setAdminPassword(e.target.value)} placeholder="أدخل كلمة المرور" required />
+              </label>
+              <button className="forgot-password" type="button" onClick={requestPasswordReset} disabled={adminLoading}>نسيت كلمة المرور؟</button>
+              {resetNotice && <p role="status" className="admin-auth-message success">{resetNotice}</p>}
+              {adminError && <p role="alert" className="admin-auth-message error">{adminError}</p>}
+              <button className="primary-btn admin-auth-submit" type="submit" disabled={adminLoading}>
+                {adminLoading ? 'جارٍ التحقق من الحساب...' : 'دخول إلى لوحة الإدارة'}
+              </button>
+              <div className="admin-auth-footnote"><ShieldCheck size={15} /><span>تتم مراجعة صلاحية الحساب قبل فتح لوحة الإدارة.</span></div>
+            </form>
+          </section>
+        </div>
+        <footer className="admin-auth-footer">© شركة ألوان الكناري للصناعات الغذائية — منصة التوظيف والمفاضلة</footer>
+      </main>
     )
   }
 
