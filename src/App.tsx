@@ -892,7 +892,7 @@ function App() {
     if (registrationLoading) return
     const normalizedName = name.trim().replace(/\\s+/g, ' ')
     if (normalizedName.split(' ').length < 4) { setRegistrationNotice('الاسم الرباعي إلزامي. أدخل أربعة أسماء على الأقل كما هي في الهوية.'); return }
-    if (!/^\\d{11}$/.test(nationalId)) { setRegistrationNotice('الرقم الوطني يجب أن يتكون من 11 رقماً مطابقاً للبطاقة الشخصية.'); return }
+    if (!/^\d{11}$/.test(nationalId)) { setRegistrationNotice('الرقم الوطني يجب أن يتكون من 11 رقماً مطابقاً للبطاقة الشخصية.'); return }
     if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(email.trim())) { setRegistrationNotice('البريد الإلكتروني إلزامي ويجب إدخاله بصيغة صحيحة.'); return }
     if (calculateAge(profile.date_of_birth) < 22) { setRegistrationNotice('التقديم متاح لمن بلغ 22 سنة على الأقل.'); return }
     if (phone.length !== 9) { setRegistrationNotice('رقم الجوال يجب أن يتكون من 9 أرقام بعد مفتاح اليمن.'); return }
@@ -1759,7 +1759,7 @@ function App() {
             <div className="form-heading"><span>تسجيل المتقدم</span><h1>أدخل بياناتك للبدء</h1><p>يرجى التأكد من صحة البيانات قبل بدء الاختبار</p></div>
             <div className="form-section-title">البيانات الشخصية ووسائل التواصل</div>
             <label>الاسم الرباعي الكامل<input value={name} onChange={(e) => setName(e.target.value)} placeholder="الاسم الأول واسم الأب والجد واللقب" minLength={8} required /><small>أدخل أربعة أسماء على الأقل كما هي في البطاقة الشخصية.</small></label>
-            <label>رقم الهوية الوطنية<input value={nationalId} onChange={(e) => setNationalId(e.target.value.replace(/\D/g, '').slice(0, 20))} placeholder="رقم الهوية" minLength={6} required /></label>
+            <label>الرقم الوطني<input inputMode="numeric" value={nationalId} onChange={(e) => setNationalId(e.target.value.replace(/\D/g, '').slice(0, 11))} placeholder="11 رقماً كما في البطاقة الشخصية" minLength={11} maxLength={11} pattern="[0-9]{11}" required /><small>يجب أن يطابق الرقم المكتوب في صورة البطاقة المرفقة.</small></label>
             <label>تاريخ الميلاد (يشترط 22 سنة فأكثر)<input type="date" value={profile.date_of_birth} max={new Date(new Date().setFullYear(new Date().getFullYear()-22)).toISOString().slice(0,10)} onChange={e=>setProfile({...profile,date_of_birth:e.target.value})} required /></label>
             <label>الجنس<select value={profile.gender} onChange={e=>setProfile({...profile,gender:e.target.value})}><option value="">اختر</option><option>ذكر</option><option>أنثى</option></select></label>
             <label>الحالة الاجتماعية<select value={profile.marital_status} onChange={e=>setProfile({...profile,marital_status:e.target.value})}><option value="">اختر</option><option>أعزب</option><option>متزوج</option><option>أخرى</option></select></label>
