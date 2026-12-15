@@ -498,9 +498,10 @@ function App() {
 
   useEffect(() => {
     if (!supabase || !testToken || (screen !== 'result' && screen !== 'candidateReview')) { setRetakeStatus(null); return }
+    const client = supabase
     let active = true
     const refreshRetakeStatus = async () => {
-      const { data, error } = await supabase.rpc('get_candidate_exam_retake_status', { p_token: testToken })
+      const { data, error } = await client.rpc('get_candidate_exam_retake_status', { p_token: testToken })
       if (active && !error) setRetakeStatus(data || null)
     }
     setRetakeStatusLoading(true)
