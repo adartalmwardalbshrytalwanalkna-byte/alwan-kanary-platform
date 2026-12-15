@@ -148,6 +148,9 @@ function App() {
   const [feedbackBusy, setFeedbackBusy] = useState(false)
   const [feedbackRows, setFeedbackRows] = useState<any[]>([])
   const [feedbackLoading, setFeedbackLoading] = useState(false)
+  const [feedbackSearch, setFeedbackSearch] = useState('')
+  const [feedbackFromDate, setFeedbackFromDate] = useState('')
+  const [feedbackToDate, setFeedbackToDate] = useState('')
   const [position, setPosition] = useState('محاسب')
   const isFoodEngineeringTrack = /مهندس غذائي|مهندس تصنيع غذائي|كيميائي أغذية|كيميائي غذائي|أخصائي تصنيع غذائي|اخصائي تصنيع غذائي|هندسة غذائية|كيمياء غذائية|food engineer|food technologist|food chemist/i.test(position)
   const [current, setCurrent] = useState(0)
@@ -836,6 +839,19 @@ function App() {
     pending:adminApplicants.reduce((sum:number,p:any)=>sum+(p.attempts||[]).reduce((n:number,t:any)=>n+(t.responses||[]).filter((r:any)=>r.requires_manual_grading && r.id && r.answer!==null && r.answer!=='' && r.grading_status!=='graded').length,0),0),
     unanswered:adminApplicants.reduce((sum:number,p:any)=>sum+(p.attempts||[]).reduce((n:number,t:any)=>n+(t.responses||[]).filter((r:any)=>!r.id || r.answer===null || r.answer==='').length,0),0)
   }
+  const filteredFeedbackRows = feedbackRows.filter((f:any) => {
+    const haystack=[f.feedback_type,f.difficulties,f.obstacles,(f.useful_features||[]).join(' '),f.suggestions,f.additional_notes].join(' ').toLowerCase()
+    const query=feedbackSearch.trim().toLowerCase()
+    const day=String(f.created_at||'').slice(0,10)
+    return (!query || haystack.includes(query)) && (!feedbackFromDate || day>=feedbackFromDate) && (!feedbackToDate || day<=feedbackToDate)
+  })
+  const exportCandidateFeedback = () => {
+    const rows=[['التاريخ','نوع الملاحظة','تقييم التجربة','الصعوبات','المعوقات','المميزات','الاقتراحات','ملاحظات أخرى'],
+      ...filteredFeedbackRows.map((f:any)=>[new Date(f.created_at).toLocaleString('ar'),f.feedback_type,f.experience_rating,f.difficulties,f.obstacles,(f.useful_features||[]).join('، '),f.suggestions,f.additional_notes])]
+    const csv='\\uFEFF'+rows.map(row=>row.map((v:any)=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\\r\\n')
+    const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}))
+    const link=document.createElement('a');link.href=url;link.download='alwan-kanary-candidate-feedback.csv';link.click();URL.revokeObjectURL(url)
+  }
   const exportAdminApplicants = () => {
     const rows=[['الاسم','الوظيفة','الهوية','الجوال','البريد','المدينة','الحالة','الدرجة','الدرجة الكلية','عدد الملفات','عدد المحاولات'],
       ...filteredAdminApplicants.map((p:any)=>[p.full_name,p.job_title,p.national_id,p.phone,p.email,p.city,p.attempt_status,p.total_score,p.total_points,p.documents?.length||0,p.attempts?.length||0])]
@@ -979,7 +995,7 @@ function App() {
             <button className={adminView==='cases'?'nav-item active':'nav-item'} onClick={()=>setAdminView('cases')}><ShieldCheck size={19}/> الشكاوى والتحقيقات</button>
             <button className={adminView==='departments'?'nav-item active':'nav-item'} onClick={()=>setAdminView('departments')}><LayoutDashboard size={19}/> الإدارات والأقسام</button>
             <button className={adminView==='audit'?'nav-item active':'nav-item'} onClick={()=>setAdminView('audit')}><ShieldCheck size={19}/> سجل التدقيق والتنبيهات الأمنية</button>
-            <button className={adminView==='feedback'?'nav-item active':'nav-item'} onClick={async()=>{setAdminView('feedback');setFeedbackLoading(true);const {data,error}=await supabase!.from('candidate_platform_feedback').select('id,created_at,experience_rating,difficulties,obstacles,useful_features,suggestions,additional_notes').order('created_at',{ascending:false}).limit(500);if(error)setDashboardError('تعذر تحميل آراء المتقدمين: '+error.message);else{setFeedbackRows(data||[]);setDashboardError('')}setFeedbackLoading(false)}}><FileText size={19}/> آراء ومقترحات المتقدمين</button>
+            <button className={adminView==='feedback'?'nav-item active':'nav-item'} onClick={async()=>{setAdminView('feedback');setFeedbackLoading(true);const {data,error}=await supabase!.from('candidate_platform_feedback').select('id,created_at,feedback_type,experience_rating,difficulties,obstacles,useful_features,suggestions,additional_notes').order('created_at',{ascending:false}).limit(500);if(error)setDashboardError('تعذر تحميل آراء المتقدمين: '+error.message);else{setFeedbackRows(data||[]);setDashboardError('')}setFeedbackLoading(false)}}><FileText size={19}/> آراء ومقترحات المتقدمين</button>
             <button className={adminView==='settings'?'nav-item active':'nav-item'} onClick={()=>{setAdminView('settings');window.scrollTo({top:0,behavior:'smooth'})}}><Settings2 size={19}/> إعدادات المنصة والتطبيق</button>
             <button className={adminView==='control'?'nav-item active':'nav-item'} onClick={()=>{setAdminView('control');window.scrollTo({top:0,behavior:'smooth'})}}><ShieldCheck size={19}/> مركز الإدارة والحماية</button>
             <button className="nav-item" onClick={() => {setAdminView('overview');window.setTimeout(()=>document.getElementById("stats-grid")?.scrollIntoView({behavior:"smooth"}),50)}}><FileText size={19}/> الاختبارات والإحصائيات</button>
@@ -1180,9 +1196,15 @@ function App() {
             <p className="ranking-disclaimer">التنبيهات الفورية تعتمد على اشتراك إشعارات المدير على جهازه، وعلى سماح المتصفح بالإشعارات. لا تعرض هذه الصفحة سجلات محاولات الدخول الفاشلة من مزود المصادقة.</p>
           </section>}
           {adminView==='feedback' && <section className="ranking-workspace employee-workspace">
-            <div className="ranking-heading"><div><span className="eyebrow">صوت المتقدمين</span><h2>آراء ومقترحات المتقدمين</h2><p>الصعوبات والمعوقات والمميزات والاقتراحات الواردة من المتقدمين.</p></div><button type="button" className="secondary-btn" onClick={async()=>{setFeedbackLoading(true);const {data,error}=await supabase!.from('candidate_platform_feedback').select('id,created_at,experience_rating,difficulties,obstacles,useful_features,suggestions,additional_notes').order('created_at',{ascending:false}).limit(500);if(error)setDashboardError(error.message);else{setFeedbackRows(data||[]);setDashboardError('')}setFeedbackLoading(false)}}>تحديث الآراء</button></div>
-            {feedbackLoading?<p className="empty-answer">جارٍ تحميل آراء المتقدمين...</p>:<><div className="ranking-summary"><article><span>إجمالي الآراء</span><strong>{feedbackRows.length}</strong></article><article><span>متوسط التقييم</span><strong>{feedbackRows.length?(feedbackRows.reduce((n:any,x:any)=>n+(x.experience_rating||0),0)/feedbackRows.length).toFixed(1):'—'} / 5</strong></article><article><span>آراء تتضمن اقتراحات</span><strong>{feedbackRows.filter((x:any)=>x.suggestions).length}</strong></article><article><span>بلاغات صعوبات/معوقات</span><strong>{feedbackRows.filter((x:any)=>x.difficulties||x.obstacles).length}</strong></article></div>
-            <div className="candidate-feedback-admin-list">{feedbackRows.map((f:any)=><article key={f.id}><header><b>تقييم التجربة: {f.experience_rating??'—'} / 5</b><small>{new Date(f.created_at).toLocaleString('ar')}</small></header>{f.difficulties&&<p><b>الصعوبات:</b> {f.difficulties}</p>}{f.obstacles&&<p><b>المعوقات:</b> {f.obstacles}</p>}{f.useful_features?.length>0&&<p><b>المميزات المستفاد منها:</b> {f.useful_features.join('، ')}</p>}{f.suggestions&&<p><b>اقتراحات التطوير:</b> {f.suggestions}</p>}{f.additional_notes&&<p><b>ملاحظات أخرى:</b> {f.additional_notes}</p>}</article>)}{!feedbackRows.length&&<p className="empty-answer">لم تصل آراء من المتقدمين بعد.</p>}</div></>}</section>}
+            <div className="ranking-heading"><div><span className="eyebrow">صوت المتقدمين</span><h2>تقرير ملاحظات وآراء المتقدمين</h2><p>مراجعة الصعوبات والمعوقات والمميزات والاقتراحات الواردة من المتقدمين.</p></div><div className="dashboard-header-actions"><button type="button" className="secondary-btn" onClick={exportCandidateFeedback} disabled={!filteredFeedbackRows.length}>تصدير التقرير CSV</button><button type="button" className="secondary-btn" onClick={async()=>{setFeedbackLoading(true);const {data,error}=await supabase!.from('candidate_platform_feedback').select('id,created_at,feedback_type,experience_rating,difficulties,obstacles,useful_features,suggestions,additional_notes').order('created_at',{ascending:false}).limit(500);if(error)setDashboardError(error.message);else{setFeedbackRows(data||[]);setDashboardError('')}setFeedbackLoading(false)}}>تحديث التقرير</button></div></div>
+            <div className="employee-form-grid feedback-report-filters">
+              <label>بحث في الملاحظات<input value={feedbackSearch} onChange={e=>setFeedbackSearch(e.target.value)} placeholder="ابحث في الصعوبات والاقتراحات والملاحظات..."/></label>
+              <label>من تاريخ<input type="date" value={feedbackFromDate} onChange={e=>setFeedbackFromDate(e.target.value)}/></label>
+              <label>إلى تاريخ<input type="date" value={feedbackToDate} onChange={e=>setFeedbackToDate(e.target.value)}/></label>
+              <button type="button" className="secondary-btn" onClick={()=>{setFeedbackSearch('');setFeedbackFromDate('');setFeedbackToDate('')}}>مسح عوامل التصفية</button>
+            </div>
+            {feedbackLoading?<p className="empty-answer">جارٍ تحميل آراء المتقدمين...</p>:<><div className="ranking-summary"><article><span>إجمالي الآراء</span><strong>{filteredFeedbackRows.length} من {feedbackRows.length}</strong></article><article><span>متوسط التقييم</span><strong>{filteredFeedbackRows.length?(filteredFeedbackRows.reduce((n:any,x:any)=>n+(x.experience_rating||0),0)/Math.max(1,filteredFeedbackRows.filter((x:any)=>x.experience_rating).length)).toFixed(1):'—'} / 5</strong></article><article><span>آراء تتضمن اقتراحات</span><strong>{filteredFeedbackRows.filter((x:any)=>x.suggestions).length}</strong></article><article><span>بلاغات صعوبات/معوقات</span><strong>{filteredFeedbackRows.filter((x:any)=>x.difficulties||x.obstacles).length}</strong></article></div>
+            <div className="candidate-feedback-admin-list">{filteredFeedbackRows.map((f:any)=><article key={f.id}><header><b>تقييم التجربة: {f.experience_rating??'—'} / 5</b><small>{new Date(f.created_at).toLocaleString('ar')} · {f.feedback_type==='suggestion'?'اقتراح':f.feedback_type==='difficulty'?'صعوبة':f.feedback_type==='obstacle'?'معوق':f.feedback_type==='feature'?'ميزة':'ملاحظة عامة'}</small></header>{f.difficulties&&<p><b>الصعوبات:</b> {f.difficulties}</p>}{f.obstacles&&<p><b>المعوقات:</b> {f.obstacles}</p>}{f.useful_features?.length>0&&<p><b>المميزات المستفاد منها:</b> {f.useful_features.join('، ')}</p>}{f.suggestions&&<p><b>اقتراحات التطوير:</b> {f.suggestions}</p>}{f.additional_notes&&<p><b>ملاحظات أخرى:</b> {f.additional_notes}</p>}</article>)}{!filteredFeedbackRows.length&&<p className="empty-answer">لا توجد ملاحظات تطابق عوامل البحث والتصفية الحالية.</p>}</div></>}</section>}
           {adminView==='operations' && <section className="ranking-workspace employee-workspace">
             <div className="ranking-heading"><div><span className="eyebrow">إدارة الدوام</span><h2>الحضور والانصراف والإجازات</h2><p>تسجيل حالة الدوام ومراجعة طلبات الإجازة.</p></div><span className="admin-live-status">{leaveRows.filter((l:any)=>l.status==='pending').length} طلبات معلقة</span></div>
             <div className="employee-form-grid">
