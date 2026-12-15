@@ -93,13 +93,14 @@ export default function LeaveManagement({ mode }: Props) {
 
   useEffect(()=>{
     if(!supabase||!user)return
-    const channel=supabase.channel('hr-leave-notifications-'+user.id)
+    const client=supabase
+    const channel=client.channel('hr-leave-notifications-'+user.id)
       .on('postgres_changes',{event:'INSERT',schema:'public',table:'hr_notifications',filter:'user_id=eq.'+user.id},payload=>{
         setNotifications(old=>[payload.new as any,...old].slice(0,50))
         if('Notification' in window && Notification.permission==='granted') new Notification((payload.new as any).title,{body:(payload.new as any).body})
         if(mode==='admin') void loadAdmin()
       }).subscribe()
-    return ()=>{void supabase.removeChannel(channel)}
+    return ()=>{void client.removeChannel(channel)}
   },[user,mode,loadAdmin])
 
   const myApprovals=useMemo(()=>{
@@ -194,11 +195,12 @@ export default function LeaveManagement({ mode }: Props) {
   }
 
   if(!supabase) return <section className="leave-page" dir="rtl"><p>تعذر الاتصال بقاعدة البيانات.</p></section>
+  const client=supabase
 
   if(mode==='employee' && !user) return <main className="leave-page" dir="rtl"><section className="leave-login"><h1>بوابة موظفي شركة ألوان الكناري</h1><p>تسجيل الدخول لتقديم طلب إجازة ومتابعة الاعتمادات.</p><form onSubmit={signIn}><label>البريد الإلكتروني<input type="email" value={email} onChange={e=>setEmail(e.target.value)} required /></label><label>كلمة المرور<input type="password" value={password} onChange={e=>setPassword(e.target.value)} required /></label><button disabled={signingIn}>{signingIn?'جارٍ الدخول...':'دخول الموظف'}</button></form>{notice&&<p className="leave-notice">{notice}</p>}</section></main>
 
   return <main className="leave-page" dir="rtl">
-    <header className="leave-header"><div><span>شركة ألوان الكناري للصناعات الغذائية</span><h1>{mode==='admin'?'إدارة الإجازات والبدلاء ومطابقة الدوام':'بوابة الموظف — طلب الإجازة'}</h1><p>{mode==='admin'?'مسارات اعتماد إلكترونية ومطابقة الورديات':'الخدمات الذاتية للموظفين'}</p></div><div className="leave-header-actions">{notifications.filter(n=>!n.read_at).length>0&&<span className="leave-unread">إشعارات غير مقروءة: {notifications.filter(n=>!n.read_at).length}</span>}{user&&<button className="leave-quiet" onClick={()=>void enablePush()}>تفعيل الإشعارات العاجلة</button>}{user&&<button className="leave-quiet" onClick={async()=>{await supabase.auth.signOut();setUser(null);setEmployee(null)}}>تسجيل الخروج</button>}</div></header>
+    <header className="leave-header"><div><span>شركة ألوان الكناري للصناعات الغذائية</span><h1>{mode==='admin'?'إدارة الإجازات والبدلاء ومطابقة الدوام':'بوابة الموظف — طلب الإجازة'}</h1><p>{mode==='admin'?'مسارات اعتماد إلكترونية ومطابقة الورديات':'الخدمات الذاتية للموظفين'}</p></div><div className="leave-header-actions">{notifications.filter(n=>!n.read_at).length>0&&<span className="leave-unread">إشعارات غير مقروءة: {notifications.filter(n=>!n.read_at).length}</span>}{user&&<button className="leave-quiet" onClick={()=>void enablePush()}>تفعيل الإشعارات العاجلة</button>}{user&&<button className="leave-quiet" onClick={async()=>{await client.auth.signOut();setUser(null);setEmployee(null)}}>تسجيل الخروج</button>}</div></header>
     {notice&&<div className="leave-notice" role="status">{notice}<button onClick={()=>setNotice('')}>إخفاء</button></div>}
     {mode==='admin'?<>
       <nav className="leave-tabs"><button className={tab==='approvals'?'active':''} onClick={()=>setTab('approvals')}>اعتماداتي ({myApprovals.length})</button><button className={tab==='requests'?'active':''} onClick={()=>setTab('requests')}>كل طلبات الإجازة</button><button className={tab==='shifts'?'active':''} onClick={()=>setTab('shifts')}>مطابقة الورديات</button><button className={tab==='access'?'active':''} onClick={()=>setTab('access')}>الصلاحيات والموظفون</button><button className="leave-quiet" onClick={()=>void loadAdmin()}>تحديث</button></nav>
