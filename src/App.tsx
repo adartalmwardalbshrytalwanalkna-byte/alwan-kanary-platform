@@ -144,6 +144,11 @@ function App() {
   const [feedbackFeatures, setFeedbackFeatures] = useState<string[]>([])
   const [feedbackSuggestions, setFeedbackSuggestions] = useState('')
   const [feedbackNotes, setFeedbackNotes] = useState('')
+  const [retakeReason, setRetakeReason] = useState('')
+  const [retakeNotice, setRetakeNotice] = useState('')
+  const [retakeBusy, setRetakeBusy] = useState(false)
+  const [retakeRows, setRetakeRows] = useState<any[]>([])
+  const [retakeLoading, setRetakeLoading] = useState(false)
   const [feedbackNotice, setFeedbackNotice] = useState('')
   const [feedbackBusy, setFeedbackBusy] = useState(false)
   const [feedbackRows, setFeedbackRows] = useState<any[]>([])
@@ -183,7 +188,7 @@ function App() {
   const [questionBankError, setQuestionBankError] = useState('')
   const [adminSearch, setAdminSearch] = useState('')
   const [adminStatusFilter, setAdminStatusFilter] = useState('all')
-  const [adminView, setAdminView] = useState<'overview'|'ranking'|'employees'|'operations'|'contracts'|'cases'|'departments'|'feedback'|'audit'|'settings'|'control'|'reports'>('overview')
+  const [adminView, setAdminView] = useState<'overview'|'ranking'|'employees'|'operations'|'contracts'|'cases'|'departments'|'feedback'|'audit'|'settings'|'control'|'reports'|'retakes'>('overview')
   const [reportsMode, setReportsMode] = useState<'analytics'|'conditional'|'individual'>('analytics')
   const [reportJobFilter, setReportJobFilter] = useState('all')
   const [reportStatusFilter, setReportStatusFilter] = useState('all')
@@ -704,14 +709,34 @@ function App() {
   }, [screen, testToken, attemptId, current, answers])
 
   useEffect(() => {
-    let wasHidden = document.visibilityState === 'hidden'
-    const refreshOnReturn = () => {
-      if (document.visibilityState === 'hidden') { wasHidden = true; return }
-      if (wasHidden) { wasHidden = false; window.location.reload() }
+    if (screen !== 'exam' || !testToken || !attemptId || !supabase) return
+    let cancelled = false
+    let exitHandled = false
+    const cancelForLeaving = () => {
+      if (exitHandled || cancelled) return
+      exitHandled = true
+      void supabase!.rpc('cancel_exam_on_exit', { p_token: testToken, p_attempt_id: attemptId })
+      try { localStorage.removeItem(`alwan-exam-progress:${testToken}`) } catch { /* تجاهل */ }
+      window.history.replaceState({}, '', '/')
+      setTestToken(''); setAttemptId(''); setAnswers({}); setTestQuestions([]); setScreen('register')
+      setRegistrationNotice('تم إلغاء محاولة الاختبار بسبب مغادرة الصفحة. يلزم تقديم طلب تسجيل جديد.')
     }
-    document.addEventListener('visibilitychange', refreshOnReturn)
-    return () => document.removeEventListener('visibilitychange', refreshOnReturn)
-  }, [])
+    const onVisibility = () => { if (document.visibilityState === 'hidden') cancelForLeaving() }
+    const onPageHide = () => cancelForLeaving()
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'PrintScreen') { event.preventDefault(); setExamError('التصوير غير مسموح أثناء الاختبار.'); try { void navigator.clipboard.writeText('') } catch { /* لا يدعم المتصفح ذلك */ } }
+      if ((event.ctrlKey || event.metaKey) && ['c','x','v','p','s'].includes(event.key.toLowerCase())) event.preventDefault()
+    }
+    const onCopy = (event: ClipboardEvent) => event.preventDefault()
+    const onPaste = (event: ClipboardEvent) => { event.preventDefault(); setExamError('اللصق غير مسموح. اكتب إجابتك بنفسك.') }
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('pagehide', onPageHide)
+    document.addEventListener('keydown', onKeyDown, true)
+    document.addEventListener('copy', onCopy, true)
+    document.addEventListener('cut', onCopy, true)
+    document.addEventListener('paste', onPaste, true)
+    return () => { cancelled = true; document.removeEventListener('visibilitychange', onVisibility); window.removeEventListener('pagehide', onPageHide); document.removeEventListener('keydown', onKeyDown, true); document.removeEventListener('copy', onCopy, true); document.removeEventListener('cut', onCopy, true); document.removeEventListener('paste', onPaste, true) }
+  }, [screen, testToken, attemptId])
 
   const objectiveScore = finalObjectiveScore
   const answeredCount = Object.keys(answers).length
@@ -860,13 +885,18 @@ function App() {
     const link=document.createElement('a');link.href=url;link.download='alwan-kanary-applicants.csv';link.click();URL.revokeObjectURL(url)
   }
 
+  const calculateAge = (birthDate: string) => { const birth = new Date(`${birthDate}T00:00:00`); if (!birthDate || Number.isNaN(birth.getTime())) return -1; const today = new Date(); let age = today.getFullYear() - birth.getFullYear(); const beforeBirthday = today.getMonth() < birth.getMonth() || (today.getMonth() === birth.getMonth() && today.getDate() < birth.getDate()); if (beforeBirthday) age--; return age }
+
   const startExam = async (event: React.FormEvent) => {
     event.preventDefault()
     if (registrationLoading) return
-    if (!name.trim() || nationalId.length < 10 || phone.length !== 9) {
-      setRegistrationNotice('يرجى استكمال الاسم ورقم الهوية ورقم الجوال بشكل صحيح.')
-      return
-    }
+    const normalizedName = name.trim().replace(/\\s+/g, ' ')
+    if (normalizedName.split(' ').length < 4) { setRegistrationNotice('الاسم الرباعي إلزامي. أدخل أربعة أسماء على الأقل كما هي في الهوية.'); return }
+    if (!/^\\d{11}$/.test(nationalId)) { setRegistrationNotice('الرقم الوطني يجب أن يتكون من 11 رقماً مطابقاً للبطاقة الشخصية.'); return }
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(email.trim())) { setRegistrationNotice('البريد الإلكتروني إلزامي ويجب إدخاله بصيغة صحيحة.'); return }
+    if (calculateAge(profile.date_of_birth) < 22) { setRegistrationNotice('التقديم متاح لمن بلغ 22 سنة على الأقل.'); return }
+    if (phone.length !== 9) { setRegistrationNotice('رقم الجوال يجب أن يتكون من 9 أرقام بعد مفتاح اليمن.'); return }
+    if (!(applicantFiles.national_id || []).length) { setRegistrationNotice('إرفاق صورة واضحة للبطاقة الشخصية إلزامي للتحقق من مطابقة الرقم الوطني.'); return }
     if (!supabase) {
       setRegistrationNotice('تعذر الاتصال بقاعدة البيانات. يرجى المحاولة لاحقاً.')
       return
@@ -875,7 +905,7 @@ function App() {
     setRegistrationNotice('جارٍ تسجيل بياناتك وإنشاء رابط الاختبار...')
     try {
       const { data, error } = await supabase.rpc('register_applicant_and_create_test_link_v2', {
-        p_full_name: name.trim(), p_national_id: nationalId, p_phone: phone,
+        p_full_name: normalizedName, p_national_id: nationalId, p_phone: phone,
         p_email: email.trim(), p_job_title: position, p_profile: profile,
       })
       if (error || !data?.access_token || !data?.applicant_id) {
@@ -995,6 +1025,7 @@ function App() {
             <button className={adminView==='cases'?'nav-item active':'nav-item'} onClick={()=>setAdminView('cases')}><ShieldCheck size={19}/> الشكاوى والتحقيقات</button>
             <button className={adminView==='departments'?'nav-item active':'nav-item'} onClick={()=>setAdminView('departments')}><LayoutDashboard size={19}/> الإدارات والأقسام</button>
             <button className={adminView==='audit'?'nav-item active':'nav-item'} onClick={()=>setAdminView('audit')}><ShieldCheck size={19}/> سجل التدقيق والتنبيهات الأمنية</button>
+            <button className={adminView==='retakes'?'nav-item active':'nav-item'} onClick={async()=>{setAdminView('retakes');setRetakeLoading(true);const {data,error}=await supabase!.rpc('get_admin_exam_retake_requests');if(error)setDashboardError('تعذر تحميل طلبات إعادة الاختبار: '+error.message);else{setRetakeRows(data||[]);setDashboardError('')}setRetakeLoading(false)}}><RefreshCw size={19}/> طلبات إعادة الاختبار</button>
             <button className={adminView==='feedback'?'nav-item active':'nav-item'} onClick={async()=>{setAdminView('feedback');setFeedbackLoading(true);const {data,error}=await supabase!.from('candidate_platform_feedback').select('id,created_at,feedback_type,experience_rating,difficulties,obstacles,useful_features,suggestions,additional_notes').order('created_at',{ascending:false}).limit(500);if(error)setDashboardError('تعذر تحميل آراء المتقدمين: '+error.message);else{setFeedbackRows(data||[]);setDashboardError('')}setFeedbackLoading(false)}}><FileText size={19}/> آراء ومقترحات المتقدمين</button>
             <button className={adminView==='settings'?'nav-item active':'nav-item'} onClick={()=>{setAdminView('settings');window.scrollTo({top:0,behavior:'smooth'})}}><Settings2 size={19}/> إعدادات المنصة والتطبيق</button>
             <button className={adminView==='control'?'nav-item active':'nav-item'} onClick={()=>{setAdminView('control');window.scrollTo({top:0,behavior:'smooth'})}}><ShieldCheck size={19}/> مركز الإدارة والحماية</button>
@@ -1195,6 +1226,7 @@ function App() {
             </tbody></table></div>}
             <p className="ranking-disclaimer">التنبيهات الفورية تعتمد على اشتراك إشعارات المدير على جهازه، وعلى سماح المتصفح بالإشعارات. لا تعرض هذه الصفحة سجلات محاولات الدخول الفاشلة من مزود المصادقة.</p>
           </section>}
+          {adminView==='retakes' && <section className="ranking-workspace employee-workspace"><div className="ranking-heading"><div><span className="eyebrow">مراجعة إدارية</span><h2>طلبات إعادة الاختبار</h2><p>لا تصدر أي محاولة جديدة إلا بعد موافقة الإدارة على الطلب الرسمي.</p></div><button type="button" className="secondary-btn" onClick={async()=>{setRetakeLoading(true);const {data,error}=await supabase!.rpc('get_admin_exam_retake_requests');if(error)setDashboardError(error.message);else setRetakeRows(data||[]);setRetakeLoading(false)}}>تحديث الطلبات</button></div>{retakeLoading?<p>جارٍ تحميل الطلبات...</p>:<div className="candidate-feedback-admin-list">{retakeRows.map((r:any)=><article key={r.id}><header><b>{r.full_name} — {r.job_title||'دون تخصص'}</b><small>{new Date(r.created_at).toLocaleString('ar')} · {r.status==='pending'?'بانتظار المراجعة':r.status==='approved'?'تمت الموافقة':'مرفوض'}</small></header><p><b>الرقم الوطني:</b> {r.national_id||'—'}</p><p><b>البريد:</b> {r.email||'—'}</p><p><b>سبب الطلب:</b> {r.reason}</p>{r.new_access_token&&<p dir="ltr"><a href={'/?token='+r.new_access_token} target="_blank" rel="noreferrer">رابط محاولة الإعادة المعتمدة</a></p>}{r.status==='pending'&&<div className="dashboard-header-actions"><button className="primary-btn" type="button" onClick={async()=>{const {data,error}=await supabase!.rpc('review_candidate_exam_retake',{p_request_id:r.id,p_decision:'approved'});if(error){setDashboardError(error.message);return}const {data:rows}=await supabase!.rpc('get_admin_exam_retake_requests');setRetakeRows(rows||[]);setDashboardError(data?.access_token?'تمت الموافقة. رابط الإعادة الجديد ظاهر في الطلب ويمكن إرساله للمتقدم.':'تمت الموافقة على الطلب.')}}>الموافقة وإصدار رابط جديد</button><button className="secondary-btn" type="button" onClick={async()=>{const {error}=await supabase!.rpc('review_candidate_exam_retake',{p_request_id:r.id,p_decision:'rejected'});if(error){setDashboardError(error.message);return}const {data}=await supabase!.rpc('get_admin_exam_retake_requests');setRetakeRows(data||[]);}}>رفض الطلب</button></div>}</article>)}{!retakeRows.length&&<p className="empty-answer">لا توجد طلبات إعادة اختبار حتى الآن.</p>}</div>}</section>}
           {adminView==='feedback' && <section className="ranking-workspace employee-workspace">
             <div className="ranking-heading"><div><span className="eyebrow">صوت المتقدمين</span><h2>تقرير ملاحظات وآراء المتقدمين</h2><p>مراجعة الصعوبات والمعوقات والمميزات والاقتراحات الواردة من المتقدمين.</p></div><div className="dashboard-header-actions"><button type="button" className="secondary-btn" onClick={exportCandidateFeedback} disabled={!filteredFeedbackRows.length}>تصدير التقرير CSV</button><button type="button" className="secondary-btn" onClick={async()=>{setFeedbackLoading(true);const {data,error}=await supabase!.from('candidate_platform_feedback').select('id,created_at,feedback_type,experience_rating,difficulties,obstacles,useful_features,suggestions,additional_notes').order('created_at',{ascending:false}).limit(500);if(error)setDashboardError(error.message);else{setFeedbackRows(data||[]);setDashboardError('')}setFeedbackLoading(false)}}>تحديث التقرير</button></div></div>
             <div className="employee-form-grid feedback-report-filters">
@@ -1573,6 +1605,7 @@ function App() {
           <span className="eyebrow">تم تسليم الاختبار</span>
           <h1>شكراً لك يا {name}</h1>
           <p>تم حفظ إجاباتك في قاعدة البيانات، وأصبح طلبك ونتيجتك متاحين لقسم الموارد البشرية داخل المنصة. إذا وجدت إجابات مقالية فستُستكمل درجتها بعد المراجعة.</p>
+          <section className="candidate-feedback-card"><h2>طلب إعادة الاختبار</h2><p>لا يمكن إعادة الاختبار تلقائياً. أرسل طلباً رسمياً موضحاً السبب، وستراجعه إدارة الموارد البشرية وتقرر الموافقة أو الرفض.</p><label>سبب طلب إعادة الاختبار<textarea rows={3} value={retakeReason} onChange={e=>setRetakeReason(e.target.value)} minLength={10} placeholder="اكتب سبب طلب الإعادة بالتفصيل..." /></label>{retakeNotice&&<p className="setup-note" role="status">{retakeNotice}</p>}<button className="secondary-btn" type="button" disabled={retakeBusy} onClick={async()=>{if(!supabase||!testToken){setRetakeNotice('تعذر التحقق من رابط الاختبار.');return}if(retakeReason.trim().length<10){setRetakeNotice('يرجى كتابة سبب واضح لا يقل عن 10 أحرف.');return}setRetakeBusy(true);const {data,error}=await supabase.rpc('request_candidate_exam_retake',{p_token:testToken,p_reason:retakeReason.trim()});setRetakeBusy(false);setRetakeNotice(error?'تعذر إرسال الطلب: '+error.message:(data?.message||'تم إرسال الطلب إلى الإدارة.'));}}>إرسال طلب رسمي إلى الإدارة</button></section>
           <section className="candidate-feedback-card">
             <h2>شاركنا رأيك لتطوير منصة التوظيف</h2>
             <p>رأيك يساعدنا على تحسين تجربة المتقدمين. إجابتك اختيارية ولا تؤثر في نتيجة الاختبار أو قرار التوظيف.</p>
@@ -1656,7 +1689,7 @@ function App() {
 
     if (!question) return <div className="result-shell" dir="rtl"><div className="result-card"><h1>جارٍ تحميل الاختبار</h1><p>يرجى الانتظار أو إعادة فتح رابط الاختبار.</p></div></div>
     return (
-      <div className="exam-shell" dir="rtl">
+      <div className="exam-shell" dir="rtl" onContextMenu={(event)=>event.preventDefault()} onCopy={(event)=>event.preventDefault()} onCut={(event)=>event.preventDefault()} onPaste={(event)=>{event.preventDefault();setExamError('اللصق غير مسموح. اكتب إجابتك بنفسك.')}}>
         <header className="exam-header">
           <div className="exam-official-letterhead"><img className="company-logo exam-logo" src={COMPANY_LOGO_DATA_URI} alt="شعار شركة ألوان الكناري للصناعات الغذائية" /><div><strong>{platformSettings.company_name}</strong><b>إدارة الموارد البشرية – قسم التسجيل والقبول</b><small>محافظة إب – السحول – نقطة الأميرة – طريق شعب يافع | 778901496</small></div></div>
           <div className="brand exam-brand"><div><strong>ألوان الكناري</strong><span>{isFoodEngineeringTrack ? 'الاختبار التخصصي للجودة والكيمياء والهندسة الغذائية' : /جودة|quality/i.test(position) ? 'اختبار مراقب جودة الصناعات الغذائية' : 'اختبار القبول التخصصي – ' + position}</span></div></div>
@@ -1690,7 +1723,7 @@ function App() {
                 ))}
               </div>
             ) : (
-              <textarea value={answers[question.id] || ''} onChange={(event) => setAnswers({ ...answers, [question.id]: event.target.value })} placeholder="اكتب إجابتك هنا..." />
+              <textarea value={answers[question.id] || ''} onChange={(event) => setAnswers({ ...answers, [question.id]: event.target.value })} onPaste={(event)=>{event.preventDefault();setExamError('اللصق غير مسموح. اكتب إجابتك بنفسك.')}} onDrop={(event)=>event.preventDefault()} autoComplete="off" spellCheck={false} placeholder="اكتب إجابتك هنا..." />
             )}
             {examError && <p role="alert" className="setup-note">{examError}</p>}
             <footer className="question-footer">
@@ -1725,18 +1758,18 @@ function App() {
           {!platformSettingsReady ? <div className="platform-closed-card"><h2>جارٍ تجهيز صفحة التقديم</h2><p>يرجى الانتظار قليلاً حتى تحميل إعدادات المنصة.</p></div> : platformSettings.maintenance_mode || !platformSettings.registration_open ? <div className="platform-closed-card"><h2>{platformSettings.maintenance_mode?'المنصة تحت الصيانة':'التسجيل غير متاح حالياً'}</h2><p>{platformSettings.maintenance_mode?'نعمل على تحسين المنصة. يرجى العودة لاحقاً.':'نشكرك على اهتمامك بالانضمام إلى فريقنا. لا نستقبل طلبات جديدة في الوقت الحالي.'}</p>{platformSettings.support_phone && <p>للاستفسار: {platformSettings.support_phone}</p>}</div> : <form className="register-form" onSubmit={startExam}>
             <div className="form-heading"><span>تسجيل المتقدم</span><h1>أدخل بياناتك للبدء</h1><p>يرجى التأكد من صحة البيانات قبل بدء الاختبار</p></div>
             <div className="form-section-title">البيانات الشخصية ووسائل التواصل</div>
-            <label>الاسم الرباعي الكامل<input value={name} onChange={(e) => setName(e.target.value)} placeholder="الاسم كما في الهوية" required /></label>
+            <label>الاسم الرباعي الكامل<input value={name} onChange={(e) => setName(e.target.value)} placeholder="الاسم الأول واسم الأب والجد واللقب" minLength={8} required /><small>أدخل أربعة أسماء على الأقل كما هي في البطاقة الشخصية.</small></label>
             <label>رقم الهوية الوطنية<input value={nationalId} onChange={(e) => setNationalId(e.target.value.replace(/\D/g, '').slice(0, 20))} placeholder="رقم الهوية" minLength={6} required /></label>
-            <label>تاريخ الميلاد<input type="date" value={profile.date_of_birth} onChange={e=>setProfile({...profile,date_of_birth:e.target.value})} /></label>
+            <label>تاريخ الميلاد (يشترط 22 سنة فأكثر)<input type="date" value={profile.date_of_birth} max={new Date(new Date().setFullYear(new Date().getFullYear()-22)).toISOString().slice(0,10)} onChange={e=>setProfile({...profile,date_of_birth:e.target.value})} required /></label>
             <label>الجنس<select value={profile.gender} onChange={e=>setProfile({...profile,gender:e.target.value})}><option value="">اختر</option><option>ذكر</option><option>أنثى</option></select></label>
             <label>الحالة الاجتماعية<select value={profile.marital_status} onChange={e=>setProfile({...profile,marital_status:e.target.value})}><option value="">اختر</option><option>أعزب</option><option>متزوج</option><option>أخرى</option></select></label>
-            <label>البريد الإلكتروني<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" /></label>
+            <label>البريد الإلكتروني<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" autoComplete="email" required /></label>
             <label>رقم الجوال<div className="phone-input"><span>+967</span><input value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 9))} placeholder="7xxxxxxxx" minLength={9} maxLength={9} required /></div></label>
             <label>المدينة / المحافظة<input value={profile.city} onChange={e=>setProfile({...profile,city:e.target.value})} placeholder="مثال: إب" /></label>
             <label>العنوان التفصيلي<input value={profile.address} onChange={e=>setProfile({...profile,address:e.target.value})} /></label>
             <div className="form-section-title">المؤهلات والخبرات</div>
             <label>الوظيفة المتقدم إليها<select value={position} onChange={(e) => setPosition(e.target.value)}><option>محاسب</option><option>محاسب تكاليف</option><option>محاسب مبيعات</option><option>مدقق مالي</option><option>مراقب جودة</option><option>مراقبة جودة</option><option>أخصائي جودة</option><option>مهندس غذائي</option><option>مهندس تصنيع غذائي</option><option>كيميائي أغذية</option><option>كيميائي غذائي</option><option>أخصائي تصنيع غذائي</option><option>إدارة أعمال</option><option>إدارة عامة</option><option>مدير إداري</option><option>قانوني</option><option>محامي</option><option>أخصائي موارد بشرية</option><option>شؤون موظفين</option><option>مشرف</option><option>مفتش</option><option>سائق</option><option>سائق رافعة شوكية</option><option>مندوب مبيعات</option><option>مشغل مكائن</option><option>عامل إنتاج</option><option>فني كهرباء</option><option>فني ميكانيكي</option><option>ميكاترونكس</option><option>فني تحكم صناعي</option><option>فني تكييف وتبريد</option><option>أمين مخزن</option><option>مدخل بيانات</option></select></label>
-            <label>المؤهل العلمي<input value={profile.qualification} onChange={e=>setProfile({...profile,qualification:e.target.value})} placeholder="ثانوي / دبلوم / بكالوريوس..." /></label>
+            <label>المستوى التعليمي<select value={profile.qualification} onChange={e=>setProfile({...profile,qualification:e.target.value})} required><option value="">اختر المستوى التعليمي</option><option>أساسي</option><option>ثانوي</option><option>دبلوم</option><option>بكالوريوس</option><option>دبلوم عالي</option><option>ماجستير</option><option>دكتوراه</option><option>أخرى</option></select></label>
             <label>التخصص<input value={profile.major} onChange={e=>setProfile({...profile,major:e.target.value})} /></label>
             <label>الجامعة أو المعهد<input value={profile.university} onChange={e=>setProfile({...profile,university:e.target.value})} /></label>
             <label>سنة التخرج<input type="number" min="1950" max="2100" value={profile.graduation_year} onChange={e=>setProfile({...profile,graduation_year:e.target.value})} /></label>
@@ -1749,7 +1782,7 @@ function App() {
             <div className="form-section-title">إرفاق المستندات (PDF أو Word أو صور، حتى 10 ميجابايت لكل ملف)</div>
             <div className="form-section-title">المرفقات (اختيارية – لا تؤثر على دخول الاختبار)</div>
             <p className="optional-documents-note">يمكنك إرفاق ملفات PDF أو Word أو صور، حتى 25 ميجابايت للملف الواحد وبحد أقصى 10 ملفات. يمكنك تخطي هذه الخطوة والبدء بالاختبار فوراً، أو اختيار أكثر من ملف لكل تصنيف.</p>
-            {([{key:'cv',label:'السيرة الذاتية'},{key:'national_id',label:'صورة الهوية'},{key:'qualification',label:'المؤهل والشهادة الدراسية'},{key:'experience',label:'شهادات الخبرة'},{key:'clearance',label:'إخلاء الطرف'},{key:'courses',label:'الدورات التدريبية'},{key:'photo',label:'الصورة الشخصية'},{key:'other',label:'مرفقات إضافية'}] as const).map(item=><label key={item.key}>{item.label} <span className="optional-document">(اختياري – متعدد الملفات)</span><input type="file" multiple accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp" onChange={e=>{const files=Array.from(e.target.files||[]);if(files.some(f=>f.size>25*1024*1024)){setRegistrationNotice('حجم الملف الواحد يجب ألا يتجاوز 25 ميجابايت.');e.target.value='';return;}const count=Object.entries(applicantFiles).reduce((n,[key,list])=>n+(key===item.key?0:(list||[]).length),0)+files.length;if(count>10){setRegistrationNotice('الحد الأعلى 10 ملفات لكل متقدم.');e.target.value='';return;}setApplicantFiles({...applicantFiles,[item.key]:files});setRegistrationNotice('تم اختيار '+files.length+' ملف. يمكنك بدء الاختبار دون انتظار رفعها.')}} /></label>)}
+            {([{key:'cv',label:'السيرة الذاتية'},{key:'national_id',label:'صورة الهوية'},{key:'qualification',label:'المؤهل والشهادة الدراسية'},{key:'experience',label:'شهادات الخبرة'},{key:'clearance',label:'إخلاء الطرف'},{key:'courses',label:'الدورات التدريبية'},{key:'photo',label:'الصورة الشخصية'},{key:'other',label:'مرفقات إضافية'}] as const).map(item=><label key={item.key}>{item.label} <span className="optional-document">(اختياري – متعدد الملفات)</span><input type="file" multiple required={item.key==='national_id'} accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp" onChange={e=>{const files=Array.from(e.target.files||[]);if(files.some(f=>f.size>25*1024*1024)){setRegistrationNotice('حجم الملف الواحد يجب ألا يتجاوز 25 ميجابايت.');e.target.value='';return;}const count=Object.entries(applicantFiles).reduce((n,[key,list])=>n+(key===item.key?0:(list||[]).length),0)+files.length;if(count>10){setRegistrationNotice('الحد الأعلى 10 ملفات لكل متقدم.');e.target.value='';return;}setApplicantFiles({...applicantFiles,[item.key]:files});setRegistrationNotice('تم اختيار '+files.length+' ملف. يمكنك بدء الاختبار دون انتظار رفعها.')}} /></label>)}
             <label>ملاحظات إضافية<textarea rows={3} value={profile.application_notes} onChange={e=>setProfile({...profile,application_notes:e.target.value})} /></label>
             <div className="exam-info"><div><Clock3 size={20}/><span><b>تُحدد تلقائياً</b><small>مدة الاختبار حسب النموذج المخصص</small></span></div><div><ShieldCheck size={20}/><span><b>تُحسب تلقائياً</b><small>الدرجة الكلية حسب أسئلة التخصص</small></span></div></div>
             {registrationNotice && <p className="setup-note" role="status">{registrationNotice}</p>}
