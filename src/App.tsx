@@ -451,7 +451,7 @@ function openPrintDocument(html: string) {\n  const w = window.open('', '_blank'
       setAdminAuthorized(isAdmin)
       const wantsAdmin = window.location.pathname === '/admin' || params.get('admin') === '1'
       if (reviewToken) setScreen('candidateReview')
-      else if (wantsAdmin && isAdmin) { setAdminView(params.get('view') === 'settings' ? 'settings' : params.get('view') === 'control' ? 'control' : 'overview'); setScreen('dashboard') }
+      else if (wantsAdmin && isAdmin) { setAdminView(params.get('view') === 'settings' ? 'settings' : params.get('view') === 'control' ? 'control' : params.get('view') === 'reports' ? 'reports' : 'overview'); setScreen('dashboard') }
       else if (wantsAdmin) setScreen('login')
       else setScreen('register')
     })
