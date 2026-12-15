@@ -149,6 +149,8 @@ function App() {
   const [retakeBusy, setRetakeBusy] = useState(false)
   const [retakeRows, setRetakeRows] = useState<any[]>([])
   const [retakeLoading, setRetakeLoading] = useState(false)
+  const [retakeStatus, setRetakeStatus] = useState<any>(null)
+  const [retakeStatusLoading, setRetakeStatusLoading] = useState(false)
   const [feedbackNotice, setFeedbackNotice] = useState('')
   const [feedbackBusy, setFeedbackBusy] = useState(false)
   const [feedbackRows, setFeedbackRows] = useState<any[]>([])
@@ -493,6 +495,19 @@ function App() {
   useEffect(() => {
     void loadPlatformSettings()
   }, [])
+
+  useEffect(() => {
+    if (!supabase || !testToken || (screen !== 'result' && screen !== 'candidateReview')) { setRetakeStatus(null); return }
+    let active = true
+    const refreshRetakeStatus = async () => {
+      const { data, error } = await supabase.rpc('get_candidate_exam_retake_status', { p_token: testToken })
+      if (active && !error) setRetakeStatus(data || null)
+    }
+    setRetakeStatusLoading(true)
+    void refreshRetakeStatus().finally(() => { if (active) setRetakeStatusLoading(false) })
+    const refreshInterval = window.setInterval(() => { void refreshRetakeStatus() }, 15000)
+    return () => { active = false; window.clearInterval(refreshInterval) }
+  }, [testToken, screen])
 
   useEffect(() => {
     if (!supabase) return
@@ -1050,7 +1065,7 @@ function App() {
             <button className={adminView==='cases'?'nav-item active':'nav-item'} onClick={()=>setAdminView('cases')}><ShieldCheck size={19}/> الشكاوى والتحقيقات</button>
             <button className={adminView==='departments'?'nav-item active':'nav-item'} onClick={()=>setAdminView('departments')}><LayoutDashboard size={19}/> الإدارات والأقسام</button>
             <button className={adminView==='audit'?'nav-item active':'nav-item'} onClick={()=>setAdminView('audit')}><ShieldCheck size={19}/> سجل التدقيق والتنبيهات الأمنية</button>
-            <button className={adminView==='retakes'?'nav-item active':'nav-item'} onClick={async()=>{setAdminView('retakes');setRetakeLoading(true);const {data,error}=await supabase!.rpc('get_admin_exam_retake_requests');if(error)setDashboardError('تعذر تحميل طلبات إعادة الاختبار: '+error.message);else{setRetakeRows(data||[]);setDashboardError('')}setRetakeLoading(false)}}><RefreshCw size={19}/> طلبات إعادة الاختبار</button>
+            <button className={adminView==='retakes'?'nav-item active':'nav-item'} onClick={async()=>{setAdminView('retakes');setRetakeLoading(true);const {data,error}=await supabase!.rpc('get_admin_exam_retake_requests');if(error)setDashboardError('تعذر تحميل طلبات إعادة الاختبار: '+error.message);else{setRetakeRows(data||[]);setDashboardError('')}setRetakeLoading(false)}}><RefreshCw size={19}/> نافذة اعتماد طلبات إعادة الاختبار</button>
             <button className={adminView==='feedback'?'nav-item active':'nav-item'} onClick={async()=>{setAdminView('feedback');setFeedbackLoading(true);const {data,error}=await supabase!.from('candidate_platform_feedback').select('id,created_at,feedback_type,experience_rating,difficulties,obstacles,useful_features,suggestions,additional_notes').order('created_at',{ascending:false}).limit(500);if(error)setDashboardError('تعذر تحميل آراء المتقدمين: '+error.message);else{setFeedbackRows(data||[]);setDashboardError('')}setFeedbackLoading(false)}}><FileText size={19}/> آراء ومقترحات المتقدمين</button>
             <button className={adminView==='settings'?'nav-item active':'nav-item'} onClick={()=>{setAdminView('settings');window.scrollTo({top:0,behavior:'smooth'})}}><Settings2 size={19}/> إعدادات المنصة والتطبيق</button>
             <button className={adminView==='control'?'nav-item active':'nav-item'} onClick={()=>{setAdminView('control');window.scrollTo({top:0,behavior:'smooth'})}}><ShieldCheck size={19}/> مركز الإدارة والحماية</button>
@@ -1630,7 +1645,7 @@ function App() {
           <span className="eyebrow">تم تسليم الاختبار</span>
           <h1>شكراً لك يا {name}</h1>
           <p>تم حفظ إجاباتك في قاعدة البيانات، وأصبح طلبك ونتيجتك متاحين لقسم الموارد البشرية داخل المنصة. إذا وجدت إجابات مقالية فستُستكمل درجتها بعد المراجعة.</p>
-          <section className="candidate-feedback-card"><h2>طلب إعادة الاختبار</h2><p>لا يمكن إعادة الاختبار تلقائياً. أرسل طلباً رسمياً موضحاً السبب، وستراجعه إدارة الموارد البشرية وتقرر الموافقة أو الرفض.</p><label>سبب طلب إعادة الاختبار<textarea rows={3} value={retakeReason} onChange={e=>setRetakeReason(e.target.value)} minLength={10} placeholder="اكتب سبب طلب الإعادة بالتفصيل..." /></label>{retakeNotice&&<p className="setup-note" role="status">{retakeNotice}</p>}<button className="secondary-btn" type="button" disabled={retakeBusy} onClick={async()=>{if(!supabase||!testToken){setRetakeNotice('تعذر التحقق من رابط الاختبار.');return}if(retakeReason.trim().length<10){setRetakeNotice('يرجى كتابة سبب واضح لا يقل عن 10 أحرف.');return}setRetakeBusy(true);const {data,error}=await supabase.rpc('request_candidate_exam_retake',{p_token:testToken,p_reason:retakeReason.trim()});setRetakeBusy(false);setRetakeNotice(error?'تعذر إرسال الطلب: '+error.message:(data?.message||'تم إرسال الطلب إلى الإدارة.'));}}>إرسال طلب رسمي إلى الإدارة</button></section>
+          <section className="candidate-feedback-card"><h2>طلب إعادة الاختبار</h2><p>لا يمكن إعادة الاختبار تلقائياً. أرسل طلباً رسمياً موضحاً السبب، وستراجعه إدارة الموارد البشرية وتقرر الموافقة أو الرفض.</p><label>سبب طلب إعادة الاختبار<textarea rows={3} value={retakeReason} onChange={e=>setRetakeReason(e.target.value)} minLength={10} placeholder="اكتب سبب طلب الإعادة بالتفصيل..." /></label>{retakeNotice&&<p className="setup-note" role="status">{retakeNotice}</p>}<button className="secondary-btn" type="button" disabled={retakeBusy} onClick={async()=>{if(!supabase||!testToken){setRetakeNotice('تعذر التحقق من رابط الاختبار.');return}if(retakeReason.trim().length<10){setRetakeNotice('يرجى كتابة سبب واضح لا يقل عن 10 أحرف.');return}setRetakeBusy(true);const {data,error}=await supabase.rpc('request_candidate_exam_retake',{p_token:testToken,p_reason:retakeReason.trim()});setRetakeBusy(false);setRetakeNotice(error?'تعذر إرسال الطلب: '+error.message:(data?.message||'تم إرسال الطلب إلى الإدارة.'));if(!error)setRetakeStatus({status:'pending'});}}>إرسال طلب رسمي إلى الإدارة</button></section>
           <section className="candidate-feedback-card">
             <h2>شاركنا رأيك لتطوير منصة التوظيف</h2>
             <p>رأيك يساعدنا على تحسين تجربة المتقدمين. إجابتك اختيارية ولا تؤثر في نتيجة الاختبار أو قرار التوظيف.</p>
@@ -1653,6 +1668,10 @@ function App() {
           <div className="score-box"><span>الدرجة الآلية الأولية</span><strong>{objectiveScore}<small> / {finalObjectiveTotal} نقطة</small></strong><p>النسبة المئوية: {finalObjectiveTotal ? Math.round((objectiveScore / finalObjectiveTotal) * 10000) / 100 : 0}%</p></div>
           <p>سيظهر تقريرك التفصيلي بعد اكتمال أي تصحيح يدوي واعتماد النتيجة. احتفظ برابط الاختبار للعودة إلى تقريرك.</p>
           <button className="primary-btn" type="button" onClick={()=>void loadCandidateReview(testToken)}>عرض تقرير الإجابات والتصحيح</button>
+          {retakeStatus?.status === 'pending' && <div className="platform-public-announcement" role="status"><b>إشعار: طلب إعادة الاختبار قيد المراجعة.</b><p>ستظهر نتيجة قرار الإدارة هنا تلقائياً دون الحاجة إلى إرسال طلب جديد.</p></div>}
+          {retakeStatus?.status === 'approved' && retakeStatus?.new_access_token && <div className="platform-public-announcement" role="status"><b>تمت الموافقة على طلب إعادة الاختبار.</b><p>أصدرت الإدارة رابطاً جديداً صالحاً لمدة 7 أيام.</p><a className="candidate-enter-link" href={'/?token='+retakeStatus.new_access_token}>ابدأ الاختبار المعتمد الآن</a></div>}
+          {retakeStatus?.status === 'rejected' && <div className="platform-public-announcement" role="status"><b>تم رفض طلب إعادة الاختبار.</b><p>يمكنك التواصل مع إدارة الموارد البشرية للاستفسار.</p></div>}
+          {retakeStatusLoading && <p className="ranking-disclaimer">جارٍ التحقق من حالة طلب إعادة الاختبار...</p>}
         </div>
       </div>
     )
@@ -1667,7 +1686,10 @@ function App() {
           <div className="result-icon"><FileText size={38} /></div>
           <span className="eyebrow">تقرير الاختبار الرسمي</span>
           <h1>مراجعة إجابات المتقدم</h1>
-          <section className="candidate-feedback-card"><h2>طلب إعادة الاختبار</h2><p>إعادة الاختبار لا تتم تلقائياً. أرسل طلباً رسمياً مع توضيح السبب إلى إدارة الموارد البشرية للمراجعة والقرار.</p><label>سبب طلب الإعادة<textarea rows={3} value={retakeReason} onChange={e=>setRetakeReason(e.target.value)} minLength={10} placeholder="اكتب سبب طلب الإعادة بالتفصيل..." /></label>{retakeNotice&&<p className="setup-note" role="status">{retakeNotice}</p>}<button className="secondary-btn" type="button" disabled={retakeBusy} onClick={async()=>{if(!supabase||!testToken){setRetakeNotice('تعذر التحقق من رابط التقرير.');return}if(retakeReason.trim().length<10){setRetakeNotice('يرجى كتابة سبب واضح لا يقل عن 10 أحرف.');return}setRetakeBusy(true);const {data,error}=await supabase.rpc('request_candidate_exam_retake',{p_token:testToken,p_reason:retakeReason.trim()});setRetakeBusy(false);setRetakeNotice(error?'تعذر إرسال الطلب: '+error.message:(data?.message||'تم إرسال الطلب إلى الإدارة.'));}}>إرسال طلب رسمي إلى الإدارة</button></section>
+          <section className="candidate-feedback-card"><h2>طلب إعادة الاختبار</h2><p>إعادة الاختبار لا تتم تلقائياً. أرسل طلباً رسمياً مع توضيح السبب إلى إدارة الموارد البشرية للمراجعة والقرار.</p><label>سبب طلب الإعادة<textarea rows={3} value={retakeReason} onChange={e=>setRetakeReason(e.target.value)} minLength={10} placeholder="اكتب سبب طلب الإعادة بالتفصيل..." /></label>{retakeNotice&&<p className="setup-note" role="status">{retakeNotice}</p>}<button className="secondary-btn" type="button" disabled={retakeBusy} onClick={async()=>{if(!supabase||!testToken){setRetakeNotice('تعذر التحقق من رابط التقرير.');return}if(retakeReason.trim().length<10){setRetakeNotice('يرجى كتابة سبب واضح لا يقل عن 10 أحرف.');return}setRetakeBusy(true);const {data,error}=await supabase.rpc('request_candidate_exam_retake',{p_token:testToken,p_reason:retakeReason.trim()});setRetakeBusy(false);setRetakeNotice(error?'تعذر إرسال الطلب: '+error.message:(data?.message||'تم إرسال الطلب إلى الإدارة.'));if(!error)setRetakeStatus({status:'pending'});}}>إرسال طلب رسمي إلى الإدارة</button></section>
+          {retakeStatus?.status === 'pending' && <div className="platform-public-announcement" role="status"><b>إشعار: طلب إعادة الاختبار قيد المراجعة.</b><p>ستظهر نتيجة قرار الإدارة هنا تلقائياً.</p></div>}
+          {retakeStatus?.status === 'approved' && retakeStatus?.new_access_token && <div className="platform-public-announcement" role="status"><b>تمت الموافقة على طلب إعادة الاختبار.</b><p>أصدرت الإدارة رابطاً جديداً صالحاً لمدة 7 أيام.</p><a className="candidate-enter-link" href={'/?token='+retakeStatus.new_access_token}>ابدأ الاختبار المعتمد الآن</a></div>}
+          {retakeStatus?.status === 'rejected' && <div className="platform-public-announcement" role="status"><b>تم رفض طلب إعادة الاختبار.</b><p>يمكنك التواصل مع إدارة الموارد البشرية للاستفسار.</p></div>}
           {candidateReviewLoading && <p>جارٍ تحميل التقرير...</p>}
           {candidateReviewError && <p className="setup-note" role="alert">{candidateReviewError}</p>}
           {!candidateReviewLoading && candidateReview && (isReady ? <>
