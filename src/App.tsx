@@ -198,7 +198,8 @@ function App() {
   const [adminSearch, setAdminSearch] = useState('')
   const [adminStatusFilter, setAdminStatusFilter] = useState('all')
   const [adminView, setAdminView] = useState<'overview'|'ranking'|'employees'|'operations'|'contracts'|'cases'|'departments'|'feedback'|'audit'|'settings'|'control'|'reports'|'retakes'|'leaves'>('overview')
-  const [reportsMode, setReportsMode] = useState<'analytics'|'conditional'|'individual'>('analytics')  const [reportJobFilter, setReportJobFilter] = useState('all')
+  const [reportsMode, setReportsMode] = useState<'analytics'|'conditional'|'individual'>('analytics')
+  const [reportJobFilter, setReportJobFilter] = useState('all')
   const [reportStatusFilter, setReportStatusFilter] = useState('all')
   const [reportMinScore, setReportMinScore] = useState('')
   const [reportMaxScore, setReportMaxScore] = useState('')
@@ -398,6 +399,7 @@ function App() {
     else {setControlHealth(data);setControlNotice('اكتمل فحص اتصال قاعدة البيانات والجداول الرئيسية.')}
     setControlHealthBusy(false)
   }
+
   const changePlatformAdminAccess = async (grantAccess:boolean) => {
     if (!supabase || !controlAdminEmail.trim() || controlBusy) return
     const email=controlAdminEmail.trim()
@@ -596,7 +598,8 @@ function App() {
     const { data, error } = await supabase.rpc('request_candidate_exam_retake_by_identity', {
       p_full_name: fullName, p_national_id: nationalIdValue, p_reason: retakeReason.trim()
     })
-    setRetakeBusy(false)    if (error) setRetakeNotice(error.message || 'تعذر إرسال الطلب.')
+    setRetakeBusy(false)
+    if (error) setRetakeNotice(error.message || 'تعذر إرسال الطلب.')
     else { setRetakeNotice(data?.message || 'تم التحقق من بياناتك وإرسال طلب إعادة الاختبار إلى إدارة المنصة للمراجعة والاعتماد.'); setRetakeFullName(''); setRetakeNationalId(''); setRetakeReason('') }
   }
 
@@ -795,7 +798,8 @@ function App() {
       window.history.replaceState({}, '', '/')
       setTestToken(''); setAttemptId(''); setAnswers({}); setTestQuestions([]); setScreen('register')
       setRegistrationNotice('تم إلغاء محاولة الاختبار بسبب مغادرة الصفحة. يلزم تقديم طلب تسجيل جديد.')
-    }    const onVisibility = () => { if (document.visibilityState === 'hidden') cancelForLeaving() }
+    }
+    const onVisibility = () => { if (document.visibilityState === 'hidden') cancelForLeaving() }
     const onPageHide = () => cancelForLeaving()
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'PrintScreen') { event.preventDefault(); setExamError('التصوير غير مسموح أثناء الاختبار.'); try { void navigator.clipboard.writeText('') } catch { /* لا يدعم المتصفح ذلك */ } }
@@ -994,7 +998,8 @@ function App() {
             const documentRows: any[] = []
             for (const { documentType, file } of selectedFiles) {
               const path = `applicants/${data.applicant_id}/${data.access_token}/${crypto.randomUUID()}-${file.name.replace(/[^\\p{L}\\p{N}._-]/gu, '_')}`
-              const { error: uploadError } = await supabase!.storage.from('applicant-files').upload(path, file, { upsert: false, contentType: file.type })              if (uploadError) throw new Error(`تعذر رفع الملف ${file.name}: ${uploadError.message}`)
+              const { error: uploadError } = await supabase!.storage.from('applicant-files').upload(path, file, { upsert: false, contentType: file.type })
+              if (uploadError) throw new Error(`تعذر رفع الملف ${file.name}: ${uploadError.message}`)
               documentRows.push({ document_type: documentType, file_name: file.name, file_path: path, mime_type: file.type, size_bytes: file.size })
             }
             const { error: saveError } = await supabase!.rpc('save_candidate_applicant_documents', { p_token: data.access_token, p_documents: documentRows })
@@ -1194,7 +1199,8 @@ function App() {
                 <button className="secondary-btn" type="button" onClick={()=>{if(JSON.stringify(platformSettings)!==JSON.stringify(platformSettingsSaved)&&!window.confirm('سيتم استبدال التعديلات الحالية بآخر إعدادات محفوظة. هل تريد المتابعة؟'))return;setPlatformSettingsNotice('');void loadPlatformSettings()}} disabled={platformSettingsBusy}>إعادة تحميل</button>
               </div>
             </div>
-            <div className="platform-settings-status-grid">              <article><span>حالة استقبال الطلبات</span><strong className={platformSettings.registration_open&&!platformSettings.maintenance_mode?'is-enabled':'is-disabled'}>{platformSettings.maintenance_mode?'وضع الصيانة':platformSettings.registration_open?'مفتوح':'مغلق'}</strong></article>
+            <div className="platform-settings-status-grid">
+              <article><span>حالة استقبال الطلبات</span><strong className={platformSettings.registration_open&&!platformSettings.maintenance_mode?'is-enabled':'is-disabled'}>{platformSettings.maintenance_mode?'وضع الصيانة':platformSettings.registration_open?'مفتوح':'مغلق'}</strong></article>
               <article><span>إمكانية تثبيت التطبيق</span><strong>{platformSettings.allow_pwa_install?'مفعّلة':'متوقفة'}</strong></article>
               <article><span>حالة التطبيق على جهازك</span><strong>{appInstalled?'مثبت كتطبيق':'يعمل عبر المتصفح'}</strong></article>
               <article><span>صلاحية إشعارات المتصفح</span><strong>{typeof Notification!=='undefined'?({granted:'مسموح',denied:'محظور',default:'بانتظار الإذن'}[Notification.permission]||'غير معروف'):'غير مدعوم'}</strong></article>
@@ -1394,7 +1400,8 @@ function App() {
               <label>الإدارة / القسم<input value={employeeForm.department_name} onChange={e=>setEmployeeForm({...employeeForm,department_name:e.target.value})}/></label>
               <label>رقم الجوال<input value={employeeForm.phone} onChange={e=>setEmployeeForm({...employeeForm,phone:e.target.value})}/></label>
               <label>تاريخ التعيين<input type="date" value={employeeForm.hire_date} onChange={e=>setEmployeeForm({...employeeForm,hire_date:e.target.value})}/></label>
-              <button type="button" className="primary-btn" disabled={employeeLoading} onClick={async()=>{                if(!supabase||!employeeForm.employee_no.trim()||!employeeForm.full_name.trim()||!employeeForm.job_title.trim()){setEmployeeError('أدخل الرقم الوظيفي والاسم والمسمى الوظيفي.');return;}
+              <button type="button" className="primary-btn" disabled={employeeLoading} onClick={async()=>{
+                if(!supabase||!employeeForm.employee_no.trim()||!employeeForm.full_name.trim()||!employeeForm.job_title.trim()){setEmployeeError('أدخل الرقم الوظيفي والاسم والمسمى الوظيفي.');return;}
                 setEmployeeLoading(true);setEmployeeError('');
                 let departmentId:string|null=null;
                 if(employeeForm.department_name.trim()){
@@ -1593,7 +1600,8 @@ function App() {
                 const url=window.location.origin+'/?review='+data
                 try{await navigator.clipboard.writeText(url);setShareNotice('تم نسخ رابط تقرير المتقدم.') }
                 catch{window.prompt('انسخ رابط تقرير المتقدم:',url);setShareNotice('تم تجهيز رابط التقرير للمشاركة.')}
-                if(shareWindow)shareWindow.location.href='https://wa.me/?text='+encodeURIComponent('مرحباً، هذا رابط تقرير إجاباتك وتصحيح الاختبار لدى شركة ألوان الكناري للصناعات الغذائية: '+url)                else setShareNotice('تم نسخ الرابط. الصقه في محادثة واتساب مع المتقدم.')
+                if(shareWindow)shareWindow.location.href='https://wa.me/?text='+encodeURIComponent('مرحباً، هذا رابط تقرير إجاباتك وتصحيح الاختبار لدى شركة ألوان الكناري للصناعات الغذائية: '+url)
+                else setShareNotice('تم نسخ الرابط. الصقه في محادثة واتساب مع المتقدم.')
               }}>مشاركة التقرير مع المتقدم</button>{shareNotice&&<p role="status">{shareNotice}</p>}</div>}
               {attempt?.submitted_at && <div className="report-export-panel">
                 <div className="report-export-heading"><b>إصدار وطباعة تقرير الاختبار</b><small>اختر نسخة المتقدم أو نسخة المدير المباشر، ثم حدد صيغة الإخراج.</small></div>
@@ -1794,7 +1802,8 @@ function App() {
         <header className="exam-header">
           <div className="exam-official-letterhead"><img className="company-logo exam-logo" src={COMPANY_LOGO_DATA_URI} alt="شعار شركة ألوان الكناري للصناعات الغذائية" /><div><strong>{platformSettings.company_name}</strong><b>إدارة الموارد البشرية – قسم التسجيل والقبول</b><small>محافظة إب – السحول – نقطة الأميرة – طريق شعب يافع | 778901496</small></div></div>
           <div className="brand exam-brand"><div><strong>ألوان الكناري</strong><span>{isFoodEngineeringTrack ? 'الاختبار التخصصي للجودة والكيمياء والهندسة الغذائية' : /جودة|quality/i.test(position) ? 'اختبار مراقب جودة الصناعات الغذائية' : 'اختبار القبول التخصصي – ' + position}</span></div></div>
-          <div className="timer"><Clock3 size={20} /><span>{String(minutes).padStart(2, '0')}:{String(seconds).padStart(2, '0')}</span></div>          <div className="candidate-mini"><span>{name.slice(0, 1)}</span><div><b>{name}</b><small>{position}</small></div></div>
+          <div className="timer"><Clock3 size={20} /><span>{String(minutes).padStart(2, '0')}:{String(seconds).padStart(2, '0')}</span></div>
+          <div className="candidate-mini"><span>{name.slice(0, 1)}</span><div><b>{name}</b><small>{position}</small></div></div>
         </header>
         <main className="exam-main">
           {candidateUploadNotice && <p className="candidate-upload-status" role="status">{candidateUploadNotice}</p>}
