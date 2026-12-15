@@ -186,6 +186,8 @@ function App() {
   const [installPrompt, setInstallPrompt] = useState<any>(null)
   const [appInstalled, setAppInstalled] = useState(false)
   const [platformSettings, setPlatformSettings] = useState<PlatformSettings>(DEFAULT_PLATFORM_SETTINGS)
+  const [platformSettingsSaved, setPlatformSettingsSaved] = useState<PlatformSettings>(DEFAULT_PLATFORM_SETTINGS)
+  const [settingsSection, setSettingsSection] = useState<'identity'|'recruitment'|'exam'|'application'|'constants'>('identity')
   const [platformSettingsReady, setPlatformSettingsReady] = useState(false)
   const [platformSettingsBusy, setPlatformSettingsBusy] = useState(false)
   const [platformSettingsNotice, setPlatformSettingsNotice] = useState('')
@@ -294,10 +296,15 @@ function App() {
     }
     const { data, error } = await supabase.from('platform_admin_settings').select('settings,updated_at').eq('id','global').maybeSingle()
     if (!error && data?.settings) {
-      setPlatformSettings({ ...DEFAULT_PLATFORM_SETTINGS, ...data.settings })
+      const loadedSettings = { ...DEFAULT_PLATFORM_SETTINGS, ...data.settings }
+      setPlatformSettings(loadedSettings)
+      setPlatformSettingsSaved(loadedSettings)
       setPlatformSettingsUpdatedAt(data.updated_at || '')
     } else if (error) {
       console.error('تعذر تحميل إعدادات المنصة:', error.message)
+      setPlatformSettingsNotice('تعذر تحميل الإعدادات من قاعدة البيانات: ' + error.message)
+    } else {
+      setPlatformSettingsSaved(DEFAULT_PLATFORM_SETTINGS)
     }
     setPlatformSettingsReady(true)
   }
@@ -409,7 +416,8 @@ function App() {
       }, { onConflict: 'id' }).select('updated_at').single()
       if (error) throw error
       setPlatformSettingsUpdatedAt(data.updated_at || new Date().toISOString())
-      setPlatformSettingsNotice('تم حفظ إعدادات المنصة بنجاح وتطبيقها على واجهة المتقدمين.')
+      setPlatformSettingsSaved({ ...platformSettings })
+      setPlatformSettingsNotice('تم حفظ التغييرات وتطبيقها بنجاح على واجهة المتقدمين.')
       await supabase.from('hr_audit_log').insert({
         actor_id: userData.user.id,
         action: 'PLATFORM_SETTINGS_UPDATE',
@@ -958,62 +966,84 @@ function App() {
               : <p className="empty-answer">لا توجد اختبارات مسلّمة حتى الآن. ستظهر هنا فور تسليم المتقدم للاختبار.</p>}
           </section>
           {adminView==='settings' && <section className="ranking-workspace employee-workspace platform-settings-workspace">
-            <div className="ranking-heading">
-              <div><span className="eyebrow">مركز التحكم</span><h2>إعدادات المنصة والتطبيق</h2><p>تحكم في استقبال طلبات التوظيف، وبيانات الشركة، وإعدادات التطبيق من مكان واحد.</p></div>
-              <div className="platform-settings-actions">
-                <button className="secondary-btn" type="button" onClick={()=>{setPlatformSettingsNotice('');void loadPlatformSettings()}}>إعادة تحميل الإعدادات</button>
-                <button className="primary-btn" type="button" onClick={()=>void savePlatformSettings()} disabled={platformSettingsBusy}>{platformSettingsBusy?'جارٍ الحفظ...':'حفظ جميع الإعدادات'}</button>
+            <div className="platform-settings-topbar">
+              <div><span className="eyebrow">مركز التحكم الرئيسي</span><h2>إعدادات المنصة والتطبيق</h2><p>تحكم مبسط ومنظم. عدّل ما تحتاجه فقط، واترك الثوابت التقنية المحمية كما هي.</p></div>
+              <div className="platform-settings-top-actions">
+                <span className={JSON.stringify(platformSettings)!==JSON.stringify(platformSettingsSaved)?'settings-dirty':'settings-clean'}>{JSON.stringify(platformSettings)!==JSON.stringify(platformSettingsSaved)?'توجد تغييرات غير محفوظة':'جميع التغييرات محفوظة'}</span>
+                <button className="secondary-btn" type="button" onClick={()=>{if(JSON.stringify(platformSettings)!==JSON.stringify(platformSettingsSaved)&&!window.confirm('سيتم إلغاء التعديلات غير المحفوظة. هل تريد المتابعة؟'))return;setPlatformSettings({...platformSettingsSaved});setPlatformSettingsNotice('تم التراجع عن التغييرات غير المحفوظة.')}} disabled={platformSettingsBusy||JSON.stringify(platformSettings)===JSON.stringify(platformSettingsSaved)}>تراجع عن التغييرات</button>
+                <button className="secondary-btn" type="button" onClick={()=>{if(JSON.stringify(platformSettings)!==JSON.stringify(platformSettingsSaved)&&!window.confirm('سيتم استبدال التعديلات الحالية بآخر إعدادات محفوظة. هل تريد المتابعة؟'))return;setPlatformSettingsNotice('');void loadPlatformSettings()}} disabled={platformSettingsBusy}>إعادة تحميل</button>
               </div>
             </div>
             <div className="platform-settings-status-grid">
-              <article><span>استقبال الطلبات</span><strong className={platformSettings.registration_open&&!platformSettings.maintenance_mode?'is-enabled':'is-disabled'}>{platformSettings.maintenance_mode?'وضع الصيانة':platformSettings.registration_open?'مفتوح':'مغلق'}</strong></article>
-              <article><span>تثبيت التطبيق</span><strong>{platformSettings.allow_pwa_install?'متاح':'مخفي'}</strong></article>
-              <article><span>حالة التطبيق على هذا الجهاز</span><strong>{appInstalled?'مثبت':'يعمل عبر المتصفح'}</strong></article>
-              <article><span>إشعارات المتصفح</span><strong>{typeof Notification!=='undefined'?({granted:'مسموح',denied:'محظور',default:'لم يحدد'}[Notification.permission]||'غير معروف'):'غير مدعوم'}</strong></article>
+              <article><span>حالة استقبال الطلبات</span><strong className={platformSettings.registration_open&&!platformSettings.maintenance_mode?'is-enabled':'is-disabled'}>{platformSettings.maintenance_mode?'وضع الصيانة':platformSettings.registration_open?'مفتوح':'مغلق'}</strong></article>
+              <article><span>إمكانية تثبيت التطبيق</span><strong>{platformSettings.allow_pwa_install?'مفعّلة':'متوقفة'}</strong></article>
+              <article><span>حالة التطبيق على جهازك</span><strong>{appInstalled?'مثبت كتطبيق':'يعمل عبر المتصفح'}</strong></article>
+              <article><span>صلاحية إشعارات المتصفح</span><strong>{typeof Notification!=='undefined'?({granted:'مسموح',denied:'محظور',default:'بانتظار الإذن'}[Notification.permission]||'غير معروف'):'غير مدعوم'}</strong></article>
             </div>
             {platformSettingsNotice && <p className="admin-health-note" role="status">{platformSettingsNotice}</p>}
-            {!platformSettingsReady && <p className="empty-answer">جارٍ تحميل إعدادات المنصة...</p>}
-            <form className="platform-settings-form" onSubmit={(event)=>{event.preventDefault();void savePlatformSettings()}}>
-              <section className="platform-settings-card">
-                <div className="platform-settings-card-heading"><span>01</span><div><h3>البيانات العامة وهوية الشركة</h3><p>تظهر هذه البيانات في واجهة المتقدمين والتطبيق.</p></div></div>
-                <div className="platform-settings-fields">
-                  <label>اسم الشركة<input value={platformSettings.company_name} onChange={e=>setPlatformSettings({...platformSettings,company_name:e.target.value})} required /></label>
-                  <label>اسم المنصة الظاهر<input value={platformSettings.platform_title} onChange={e=>setPlatformSettings({...platformSettings,platform_title:e.target.value})} required /></label>
-                  <label>رقم التواصل<input value={platformSettings.support_phone} onChange={e=>setPlatformSettings({...platformSettings,support_phone:e.target.value})} /></label>
-                  <label>بريد الدعم<input type="email" value={platformSettings.support_email} onChange={e=>setPlatformSettings({...platformSettings,support_email:e.target.value})} /></label>
-                </div>
-              </section>
-              <section className="platform-settings-card">
-                <div className="platform-settings-card-heading"><span>02</span><div><h3>التحكم في استقبال المتقدمين</h3><p>تغييرات هذه الخيارات تنعكس على صفحة التسجيل العامة.</p></div></div>
-                <div className="platform-settings-switches">
-                  <label><span><b>فتح التسجيل للمتقدمين</b><small>عند الإيقاف لن يتمكن المتقدمون الجدد من إرسال طلباتهم.</small></span><input type="checkbox" checked={platformSettings.registration_open} onChange={e=>setPlatformSettings({...platformSettings,registration_open:e.target.checked})}/></label>
-                  <label><span><b>وضع الصيانة</b><small>يعرض رسالة صيانة بدلاً من نموذج التقديم العام.</small></span><input type="checkbox" checked={platformSettings.maintenance_mode} onChange={e=>setPlatformSettings({...platformSettings,maintenance_mode:e.target.checked})}/></label>
-                </div>
-                <label className="platform-settings-wide">إعلان يظهر للمتقدمين<textarea rows={3} value={platformSettings.announcement} onChange={e=>setPlatformSettings({...platformSettings,announcement:e.target.value})} placeholder="اكتب إعلاناً أو تنبيهاً يظهر أعلى نموذج التقديم..." /></label>
-              </section>
-              <section className="platform-settings-card">
-                <div className="platform-settings-card-heading"><span>03</span><div><h3>إعدادات الاختبارات</h3><p>تستخدم كقيمة افتراضية عند عدم تحديد مدة للاختبار في النموذج.</p></div></div>
-                <div className="platform-settings-fields single-field">
-                  <label>مدة الاختبار الافتراضية بالدقائق<input type="number" min="5" max="300" value={platformSettings.default_exam_duration_minutes} onChange={e=>setPlatformSettings({...platformSettings,default_exam_duration_minutes:Math.max(5,Math.min(300,Number(e.target.value)||5))})}/></label>
-                </div>
-              </section>
-              <section className="platform-settings-card">
-                <div className="platform-settings-card-heading"><span>04</span><div><h3>إعدادات التطبيق والإشعارات</h3><p>إدارة ظهور خيارات تثبيت التطبيق وتنبيهات المدير على الجوال.</p></div></div>
-                <div className="platform-settings-switches">
-                  <label><span><b>إظهار خيار تثبيت التطبيق</b><small>يظهر زر تثبيت المنصة على الأجهزة والمتصفحات المدعومة.</small></span><input type="checkbox" checked={platformSettings.allow_pwa_install} onChange={e=>setPlatformSettings({...platformSettings,allow_pwa_install:e.target.checked})}/></label>
-                  <label><span><b>إظهار إعداد تفعيل إشعارات المدير</b><small>يظهر زر ربط هذا الجهاز بإشعارات الطلبات والاختبارات الجديدة.</small></span><input type="checkbox" checked={platformSettings.notifications_enabled} onChange={e=>setPlatformSettings({...platformSettings,notifications_enabled:e.target.checked})}/></label>
-                </div>
-                <div className="platform-settings-device-actions">
-                  {platformSettings.notifications_enabled && <button className="secondary-btn" type="button" onClick={enablePushNotifications}>تفعيل إشعارات هذا الجهاز</button>}
-                  {platformSettings.allow_pwa_install && !appInstalled && <button className="secondary-btn" type="button" onClick={installApp}>تثبيت التطبيق على هذا الجهاز</button>}
-                  <button className="secondary-btn" type="button" onClick={()=>window.open('/','_blank','noopener,noreferrer')}>معاينة واجهة المتقدمين</button>
-                </div>
-              </section>
-              <div className="platform-settings-footer">
-                <span>{platformSettingsUpdatedAt?'آخر تحديث: '+new Date(platformSettingsUpdatedAt).toLocaleString('ar'):'لم يتم تسجيل تحديث بعد'}</span>
-                <button className="primary-btn" type="submit" disabled={platformSettingsBusy}>{platformSettingsBusy?'جارٍ الحفظ...':'حفظ وتطبيق التغييرات'}</button>
+            {!platformSettingsReady && <p className="empty-answer">جارٍ تحميل الإعدادات...</p>}
+            <div className="platform-settings-layout">
+              <nav className="platform-settings-tabs" aria-label="أقسام إعدادات المنصة">
+                <button type="button" className={settingsSection==='identity'?'active':''} onClick={()=>setSettingsSection('identity')}><UserRound size={17}/><span><b>هوية الشركة</b><small>الاسم وبيانات التواصل</small></span></button>
+                <button type="button" className={settingsSection==='recruitment'?'active':''} onClick={()=>setSettingsSection('recruitment')}><Users size={17}/><span><b>التوظيف والتسجيل</b><small>فتح التسجيل والإعلانات</small></span></button>
+                <button type="button" className={settingsSection==='exam'?'active':''} onClick={()=>setSettingsSection('exam')}><FileText size={17}/><span><b>إعدادات الاختبارات</b><small>المدة الافتراضية</small></span></button>
+                <button type="button" className={settingsSection==='application'?'active':''} onClick={()=>setSettingsSection('application')}><Settings2 size={17}/><span><b>التطبيق والإشعارات</b><small>التثبيت وتنبيهات المدير</small></span></button>
+                <button type="button" className={settingsSection==='constants'?'active':''} onClick={()=>setSettingsSection('constants')}><ShieldCheck size={17}/><span><b>الثوابت المحمية</b><small>معلومات تقنية للعرض فقط</small></span></button>
+              </nav>
+              <div className="platform-settings-content">
+                {settingsSection==='identity'&&<section className="platform-settings-card">
+                  <div className="platform-settings-card-heading"><span><UserRound size={18}/></span><div><h3>هوية الشركة والمنصة</h3><p>البيانات التي تظهر للمتقدمين وفي واجهات المنصة.</p></div></div>
+                  <div className="platform-settings-fields">
+                    <label>اسم الشركة<input value={platformSettings.company_name} onChange={e=>setPlatformSettings({...platformSettings,company_name:e.target.value})} required /></label>
+                    <label>اسم المنصة<input value={platformSettings.platform_title} onChange={e=>setPlatformSettings({...platformSettings,platform_title:e.target.value})} required /></label>
+                    <label>رقم التواصل<input value={platformSettings.support_phone} onChange={e=>setPlatformSettings({...platformSettings,support_phone:e.target.value})} inputMode="tel" /></label>
+                    <label>بريد الدعم<input type="email" value={platformSettings.support_email} onChange={e=>setPlatformSettings({...platformSettings,support_email:e.target.value})} /></label>
+                  </div>
+                </section>}
+                {settingsSection==='recruitment'&&<section className="platform-settings-card">
+                  <div className="platform-settings-card-heading"><span><Users size={18}/></span><div><h3>التحكم في التوظيف والتسجيل</h3><p>هذه الخيارات تؤثر مباشرة في نموذج التقديم العام.</p></div></div>
+                  <div className="platform-settings-switches">
+                    <label><span><b>استقبال طلبات التوظيف</b><small>عند الإيقاف لن يستطيع المتقدم الجديد إرسال طلب.</small></span><input type="checkbox" checked={platformSettings.registration_open} onChange={e=>setPlatformSettings({...platformSettings,registration_open:e.target.checked})}/></label>
+                    <label><span><b>وضع الصيانة</b><small>إيقاف واجهة التسجيل مؤقتاً وعرض تنبيه الصيانة.</small></span><input type="checkbox" checked={platformSettings.maintenance_mode} onChange={e=>setPlatformSettings({...platformSettings,maintenance_mode:e.target.checked})}/></label>
+                  </div>
+                  <label className="platform-settings-wide">إعلان أو تنبيه للمتقدمين<textarea rows={4} value={platformSettings.announcement} onChange={e=>setPlatformSettings({...platformSettings,announcement:e.target.value})} placeholder="اكتب الإعلان الذي سيظهر أعلى نموذج التقديم..." /></label>
+                </section>}
+                {settingsSection==='exam'&&<section className="platform-settings-card">
+                  <div className="platform-settings-card-heading"><span><Clock3 size={18}/></span><div><h3>الإعدادات الافتراضية للاختبارات</h3><p>قيمة افتراضية تستخدم عندما لا يحدد نموذج الاختبار مدة خاصة به.</p></div></div>
+                  <div className="platform-settings-fields single-field">
+                    <label>مدة الاختبار بالدقائق<input type="number" min="5" max="300" value={platformSettings.default_exam_duration_minutes} onChange={e=>setPlatformSettings({...platformSettings,default_exam_duration_minutes:Math.max(5,Math.min(300,Number(e.target.value)||5))})}/><small className="settings-field-help">الحد الأدنى 5 دقائق، والحد الأعلى 300 دقيقة.</small></label>
+                  </div>
+                </section>}
+                {settingsSection==='application'&&<section className="platform-settings-card">
+                  <div className="platform-settings-card-heading"><span><Settings2 size={18}/></span><div><h3>إعدادات التطبيق والإشعارات</h3><p>إدارة ظهور خيار تثبيت التطبيق وربط جهاز المدير بالتنبيهات.</p></div></div>
+                  <div className="platform-settings-switches">
+                    <label><span><b>السماح بإظهار تثبيت التطبيق</b><small>إظهار خيار تثبيت المنصة على الأجهزة والمتصفحات المدعومة.</small></span><input type="checkbox" checked={platformSettings.allow_pwa_install} onChange={e=>setPlatformSettings({...platformSettings,allow_pwa_install:e.target.checked})}/></label>
+                    <label><span><b>تفعيل خيار إشعارات المدير</b><small>إظهار خيار ربط جهاز المدير بتنبيهات الطلبات والاختبارات.</small></span><input type="checkbox" checked={platformSettings.notifications_enabled} onChange={e=>setPlatformSettings({...platformSettings,notifications_enabled:e.target.checked})}/></label>
+                  </div>
+                  <div className="platform-settings-device-actions">
+                    {platformSettings.notifications_enabled&&<button className="secondary-btn" type="button" onClick={enablePushNotifications}>ربط هذا الجهاز بالإشعارات</button>}
+                    {platformSettings.allow_pwa_install&&!appInstalled&&<button className="secondary-btn" type="button" onClick={installApp}>تثبيت التطبيق على هذا الجهاز</button>}
+                    <button className="secondary-btn" type="button" onClick={()=>window.open('/','_blank','noopener,noreferrer')}>معاينة واجهة المتقدمين</button>
+                  </div>
+                </section>}
+                {settingsSection==='constants'&&<section className="platform-settings-card">
+                  <div className="platform-settings-card-heading"><span><ShieldCheck size={18}/></span><div><h3>الثوابت التقنية المحمية</h3><p>معلومات تشغيلية للقراءة فقط. لا تظهر هنا مفاتيح أو كلمات مرور أو أسرار اتصال.</p></div></div>
+                  <div className="platform-constants-grid">
+                    <article><small>رابط المنصة الحالي</small><b dir="ltr">{window.location.origin}</b></article>
+                    <article><small>الاستضافة</small><b>Vercel</b></article>
+                    <article><small>قاعدة البيانات والمصادقة</small><b>Supabase</b></article>
+                    <article><small>نوع التطبيق</small><b>تطبيق ويب قابل للتثبيت (PWA)</b></article>
+                    <article><small>حماية الحسابات</small><b>مصادقة وصلاحيات من الخادم</b></article>
+                    <article><small>مفاتيح الخدمات</small><b>محفوظة في إعدادات البيئة، غير قابلة للعرض هنا</b></article>
+                  </div>
+                  <p className="ranking-disclaimer">لا تعدّل الثوابت من واجهة الإعدادات. تغيير النطاق أو مفاتيح الخدمات أو إعدادات المصادقة يحتاج إجراءً تقنياً منفصلاً مع اختبار قبل النشر.</p>
+                </section>}
               </div>
-            </form>
+            </div>
+            <div className="platform-settings-footer">
+              <span>{platformSettingsUpdatedAt?'آخر حفظ: '+new Date(platformSettingsUpdatedAt).toLocaleString('ar'):'لم يتم حفظ تغييرات بعد'}</span>
+              <button className="primary-btn" type="button" onClick={()=>void savePlatformSettings()} disabled={platformSettingsBusy||JSON.stringify(platformSettings)===JSON.stringify(platformSettingsSaved)}>{platformSettingsBusy?'جارٍ الحفظ...':'حفظ التغييرات'}</button>
+            </div>
           </section>}
           {adminView==='control' && <section className="ranking-workspace employee-workspace platform-control-workspace">
             <div className="ranking-heading"><div><span className="eyebrow">الإدارة المركزية</span><h2>مركز الإدارة والحماية</h2><p>إدارة حسابات المديرين، النسخ الاحتياطي، ومراقبة اتصال قاعدة البيانات.</p></div><button className="secondary-btn" type="button" onClick={()=>void loadAdminCenter()} disabled={controlBusy}><RefreshCw size={16}/> تحديث المركز</button></div>
