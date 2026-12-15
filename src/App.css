@@ -1018,3 +1018,13 @@ button:disabled { opacity: .62; cursor: not-allowed; }
 .exam-shell{ -webkit-user-select:none; user-select:none; }
 .exam-shell textarea{ -webkit-user-select:text; user-select:text; }
 @media print{.exam-shell{display:none!important}body:has(.exam-shell)::after{content:'محتوى اختبار محمي — الطباعة غير مسموحة';display:block;text-align:center;font-size:22px;padding:40px}}
+
+
+/* Dedicated administration portal: visually isolated from applicant experience */
+.admin-auth-shell{min-height:100vh;padding:28px 16px;background:radial-gradient(ellipse at top,#285b46 0%,#173b2f 52%,#102a22 100%);}
+.admin-auth-card{border:1px solid rgba(220,194,133,.35);border-radius:20px;box-shadow:0 24px 70px rgba(0,0,0,.28);padding:42px 38px;}
+.admin-auth-card .eyebrow{color:#9a7433;font-weight:800;letter-spacing:.08em;}
+.admin-auth-card h1{color:#183e31;}
+.admin-auth-card .primary-btn{background:#1c503b;border-radius:9px;min-height:48px;}
+.admin-auth-card .primary-btn:hover{background:#27684c;}
+@media(max-width:600px){.admin-auth-card{padding:30px 22px;border-radius:16px;}}
