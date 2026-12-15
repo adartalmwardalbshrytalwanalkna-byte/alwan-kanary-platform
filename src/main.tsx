@@ -3,6 +3,22 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
 
+// Give the dedicated admin portal its own install identity on mobile devices.
+if (window.location.pathname === '/admin' || window.location.pathname.startsWith('/admin/')) {
+  const manifest = document.querySelector<HTMLLinkElement>('link[rel="manifest"]')
+  if (manifest) manifest.href = '/admin.webmanifest'
+  else {
+    const link = document.createElement('link')
+    link.rel = 'manifest'
+    link.href = '/admin.webmanifest'
+    document.head.appendChild(link)
+  }
+  document.title = 'إدارة ألوان الكناري'
+  document.querySelector<HTMLMetaElement>('meta[name="application-name"]')?.setAttribute('content', 'إدارة ألوان الكناري')
+  document.querySelector<HTMLMetaElement>('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', 'إدارة الكناري')
+  document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]')?.setAttribute('href', '/icons/admin-icon.svg')
+}
+
 class AppErrorBoundary extends Component<
   { children: ReactNode },
   { hasError: boolean; message: string }
