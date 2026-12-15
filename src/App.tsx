@@ -1552,7 +1552,7 @@ function App() {
               <div className="admin-upload">
                 <label>إضافة ملف إلى ملف المتقدم
                   <select id="admin-document-type"><option value="cv">السيرة الذاتية</option><option value="national_id">الهوية</option><option value="qualification">المؤهل</option><option value="experience">شهادة خبرة</option><option value="clearance">إخلاء طرف</option><option value="courses">دورات</option><option value="photo">صورة شخصية</option><option value="other">مرفق آخر</option></select>
-                  <input type="file" accept={item.key==='national_id'?'.pdf,.jpg,.jpeg,.png,.webp':'.pdf,.doc,.docx,.jpg,.jpeg,.png,.webp'} disabled={adminFileBusy} onChange={async e=>{
+                  <input type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp" disabled={adminFileBusy} onChange={async e=>{
                     const file=e.target.files?.[0]; if(!file)return;
                     if(file.size>10*1024*1024){setDashboardError('حجم الملف أكبر من 10 ميجابايت.');e.target.value='';return;}
                     setAdminFileBusy(true);setDashboardError('');
