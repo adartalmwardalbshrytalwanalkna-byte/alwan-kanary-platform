@@ -41,9 +41,11 @@ export default function LeaveManagement({ mode }: Props) {
     if (!supabase || !currentUser) return
     const {data,error} = await supabase.from('hr_employee_access').select('employee_id,hr_employees!inner(id,employee_no,full_name,job_title,employee_category,section_name,shift_name,department_id,direct_manager_id,hr_departments(name))').eq('user_id',currentUser.id).eq('role_key','employee').eq('is_active',true).maybeSingle()
     if (error) { setNotice('تعذر تحميل ملف الموظف: '+error.message); return }
-    if (!data?.hr_employees) { setNotice('هذا الحساب غير مربوط بملف موظف. يرجى مراجعة الموارد البشرية.'); return }
-    setEmployee(data.hr_employees)
-    if(data.hr_employees.direct_manager_id){const {data:manager}=await supabase.from('hr_employees').select('full_name').eq('id',data.hr_employees.direct_manager_id).maybeSingle();setManagerName(manager?.full_name||'')}else setManagerName('')
+    const employeeRecord:any=Array.isArray(data?.hr_employees)?data.hr_employees[0]:data?.hr_employees
+    if (!employeeRecord) { setNotice('هذا الحساب غير مربوط بملف موظف. يرجى مراجعة الموارد البشرية.'); return }
+    if(Array.isArray(employeeRecord.hr_departments)) employeeRecord.hr_departments=employeeRecord.hr_departments[0]||null
+    setEmployee(employeeRecord)
+    if(employeeRecord.direct_manager_id){const {data:manager}=await supabase.from('hr_employees').select('full_name').eq('id',employeeRecord.direct_manager_id).maybeSingle();setManagerName(manager?.full_name||'')}else setManagerName('')
     const {data:own,error:ownError} = await supabase.from('hr_leave_requests').select('id,leave_type,start_date,end_date,reason,status,decision_notes,created_at,final_approved_at,substitute_name,substitute_employee_no,substitute_signature').eq('employee_id',data.employee_id).order('created_at',{ascending:false})
     if (!ownError) setRequests(own||[])
     const {data:notes}=await supabase.from('hr_notifications').select('id,title,body,created_at,read_at,request_id').order('created_at',{ascending:false}).limit(50)
@@ -62,7 +64,7 @@ export default function LeaveManagement({ mode }: Props) {
     ])
     const err=[e.error,d.error,r.error,a.error,n.error].find(Boolean)
     if(err) setNotice('تعذر تحميل بيانات الإجازات: '+err.message)
-    setEmployees(e.data||[]); setDepartments(d.data||[]); setRequests(r.data||[]); setApprovals(a.data||[]); setNotifications(n.data||[])
+    setEmployees((e.data||[]).map((x:any)=>({...x,hr_departments:Array.isArray(x.hr_departments)?x.hr_departments[0]:x.hr_departments}))); setDepartments(d.data||[]); setRequests((r.data||[]).map((x:any)=>({...x,hr_employees:Array.isArray(x.hr_employees)?{...x.hr_employees[0],hr_departments:Array.isArray(x.hr_employees[0]?.hr_departments)?x.hr_employees[0].hr_departments[0]:x.hr_employees[0]?.hr_departments}:x.hr_employees}))); setApprovals(a.data||[]); setNotifications(n.data||[])
     const {data:currentUser}=await supabase.auth.getUser()
     if(currentUser.user){const {data:roleRows}=await supabase.from('hr_employee_access').select('role_key').eq('user_id',currentUser.user.id).eq('is_active',true);setUserRoles((roleRows||[]).map(x=>x.role_key))}
     setLoading(false)
