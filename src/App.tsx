@@ -501,7 +501,7 @@ function App() {
       const isAdmin = data.session?.user.app_metadata?.role === 'admin'
       setAdminAuthorized(isAdmin)
       const wantsAdmin = window.location.pathname === '/admin' || params.get('admin') === '1'
-      if (reviewToken) setScreen('candidateReview')
+      if (reviewToken) { setTestToken(reviewToken); setScreen('candidateReview') }
       else if (wantsAdmin && isAdmin) { setAdminView(params.get('view') === 'settings' ? 'settings' : params.get('view') === 'control' ? 'control' : params.get('view') === 'reports' ? 'reports' : 'overview'); setScreen('dashboard') }
       else if (wantsAdmin) setScreen('login')
       else setScreen('register')
