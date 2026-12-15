@@ -557,7 +557,7 @@ function App() {
       setAdminAuthorized(isAdmin)
       const wantsAdmin = window.location.pathname === '/admin' || window.location.pathname.startsWith('/admin/')
       if (reviewToken) { setTestToken(reviewToken); setScreen('candidateReview') }
-      else if (wantsAdmin && isAdmin) { setAdminView(params.get('view') === 'settings' ? 'settings' : params.get('view') === 'control' ? 'control' : params.get('view') === 'reports' ? 'reports' : 'overview'); setScreen('dashboard') }
+      else if (wantsAdmin && isAdmin) { const requestedView = params.get('view') as typeof adminView; const allowedViews: typeof adminView[] = ['overview','ranking','employees','operations','contracts','cases','departments','feedback','audit','settings','control','reports','retakes']; setAdminView(allowedViews.includes(requestedView) ? requestedView : 'overview'); setScreen('dashboard') }
       else if (wantsAdmin) setScreen('login')
       else setScreen('register')
     })
@@ -677,7 +677,7 @@ function App() {
       setAdminAuthorized(true)
       setAdminPassword('')
       setAdminError('')
-      setAdminView(new URLSearchParams(window.location.search).get('view') === 'settings' ? 'settings' : new URLSearchParams(window.location.search).get('view') === 'control' ? 'control' : 'overview')
+      const requestedView = new URLSearchParams(window.location.search).get('view') as typeof adminView; const allowedViews: typeof adminView[] = ['overview','ranking','employees','operations','contracts','cases','departments','feedback','audit','settings','control','reports','retakes']; setAdminView(allowedViews.includes(requestedView) ? requestedView : 'overview')
       setScreen('dashboard')
     } catch {
       setAdminError('تعذر الاتصال بالخادم. تحقق من الإنترنت ثم أعد المحاولة.')
@@ -1851,8 +1851,8 @@ function App() {
       <header className="register-header">
         <div className="brand"><img className="company-logo public-company-logo" src={COMPANY_LOGO_DATA_URI} alt="شعار شركة ألوان الكناري للصناعات الغذائية"/><div><strong>{platformSettings.company_name}</strong><span>{platformSettings.platform_title}</span></div></div>
         <div className="register-header-actions">
+          <button className="install-app-btn" type="button" onClick={() => { window.location.href = '/admin' }}>دخول الإدارة</button>
           {platformSettings.allow_pwa_install && !appInstalled && <button className="install-app-btn" type="button" onClick={installApp}><span>＋</span> تثبيت التطبيق</button>}
-
         </div>
       </header>
       <main className="register-main">
