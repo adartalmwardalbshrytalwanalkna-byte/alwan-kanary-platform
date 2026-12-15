@@ -1028,3 +1028,16 @@ button:disabled { opacity: .62; cursor: not-allowed; }
 .admin-auth-card .primary-btn{background:#1c503b;border-radius:9px;min-height:48px;}
 .admin-auth-card .primary-btn:hover{background:#27684c;}
 @media(max-width:600px){.admin-auth-card{padding:30px 22px;border-radius:16px;}}
+
+
+/* Public applicant link and selection entry card */
+.candidate-entry-card{width:min(620px,100%);display:flex;flex-direction:column;gap:16px;margin:0 auto 20px;padding:20px;border:1px solid #dce7df;border-right:5px solid #1f5a43;border-radius:13px;background:linear-gradient(135deg,#f7fbf8,#fff);box-shadow:0 8px 24px rgba(20,55,38,.06);}
+.candidate-entry-copy>span{display:inline-block;color:#98763b;font-size:11px;font-weight:800;margin-bottom:5px;}
+.candidate-entry-copy h2{margin:0 0 6px;color:#173d2e;font-size:20px;}
+.candidate-entry-copy p{margin:0 0 10px;color:#68766e;font-size:13px;line-height:1.8;}
+.candidate-entry-copy code{display:block;direction:ltr;text-align:left;overflow-wrap:anywhere;padding:10px 12px;border:1px dashed #cbd9cf;border-radius:7px;background:#fff;color:#234b37;font-size:12px;user-select:all;}
+.candidate-entry-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.candidate-entry-actions button{min-height:44px;padding:9px 12px;border:0;border-radius:7px;font-weight:800;cursor:pointer;}
+.candidate-copy-link{background:#e9f0eb;color:#1e5138;}
+.candidate-enter-link{background:#1f5a43;color:#fff;}
+@media(max-width:600px){.candidate-entry-card{padding:16px;margin-bottom:16px;}.candidate-entry-actions{grid-template-columns:1fr;}.candidate-entry-copy h2{font-size:18px;}}
