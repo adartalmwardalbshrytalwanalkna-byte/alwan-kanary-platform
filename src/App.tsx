@@ -902,7 +902,7 @@ function App() {
     return (
       <div className="result-shell" dir="rtl">
         <form className="result-card" onSubmit={(event) => { event.preventDefault(); void signInAdmin() }}>
-          <div className="result-icon"><ShieldCheck size={38} /></div>
+          <img className="company-logo login-company-logo" src="/alwan-logo-official.jpg" alt="شعار شركة ألوان الكناري للصناعات الغذائية" />
           <span className="eyebrow">دخول آمن</span>
           <h1>مدير منصة ألوان الكناري</h1>
           <p>الدخول مخصص لحسابات الإدارة المعتمدة فقط.</p>
@@ -922,7 +922,7 @@ function App() {
     return (
       <div className="app-shell dashboard-shell" dir="rtl">
         <aside className="sidebar">
-          <div className="brand"><div className="brand-mark">أك</div><div><strong>ألوان الكناري</strong><span>بوابة التوظيف</span></div></div>
+          <div className="brand"><img className="company-logo sidebar-company-logo" src="/alwan-logo-official.jpg" alt="شعار شركة ألوان الكناري"/><div><strong>ألوان الكناري</strong><span>بوابة التوظيف</span></div></div>
           <nav>
             <button className={adminView==='overview'?'nav-item active':'nav-item'} onClick={() => {setAdminView('overview');window.scrollTo({top:0,behavior:'smooth'})}}><LayoutDashboard size={19}/> لوحة التحكم</button>
             <button className="nav-item" onClick={() => {setAdminView('overview');window.setTimeout(()=>document.getElementById("applicants-table")?.scrollIntoView({behavior:"smooth"}),50)}}><UserRound size={19}/> ملفات المتقدمين</button>
@@ -992,7 +992,7 @@ function App() {
               </nav>
               <div className="platform-settings-content">
                 {settingsSection==='identity'&&<section className="platform-settings-card">
-                  <div className="platform-settings-card-heading"><span><UserRound size={18}/></span><div><h3>هوية الشركة والمنصة</h3><p>البيانات التي تظهر للمتقدمين وفي واجهات المنصة.</p></div></div>
+                  <div className="platform-settings-card-heading"><img className="company-logo settings-company-logo" src="/alwan-logo-official.jpg" alt="شعار الشركة الحالي"/><div><h3>هوية الشركة والمنصة</h3><p>الشعار الرسمي المعتمد والبيانات التي تظهر للمتقدمين وفي واجهات المنصة.</p></div></div>
                   <div className="platform-settings-fields">
                     <label>اسم الشركة<input value={platformSettings.company_name} onChange={e=>setPlatformSettings({...platformSettings,company_name:e.target.value})} required /></label>
                     <label>اسم المنصة<input value={platformSettings.platform_title} onChange={e=>setPlatformSettings({...platformSettings,platform_title:e.target.value})} required /></label>
@@ -1607,7 +1607,7 @@ function App() {
   return (
     <div className="register-shell" dir="rtl">
       <header className="register-header">
-        <div className="brand"><div className="brand-mark">أك</div><div><strong>{platformSettings.company_name}</strong><span>{platformSettings.platform_title}</span></div></div>
+        <div className="brand"><img className="company-logo public-company-logo" src="/alwan-logo-official.jpg" alt="شعار شركة ألوان الكناري للصناعات الغذائية"/><div><strong>{platformSettings.company_name}</strong><span>{platformSettings.platform_title}</span></div></div>
         <div className="register-header-actions">
           {platformSettings.allow_pwa_install && !appInstalled && <button className="install-app-btn" type="button" onClick={installApp}><span>＋</span> تثبيت التطبيق</button>}
           <button className="hr-link" onClick={() => { window.history.replaceState({}, '', '/?admin=1'); setScreen(adminAuthorized ? 'dashboard' : 'login') }}>دخول الموارد البشرية</button>
