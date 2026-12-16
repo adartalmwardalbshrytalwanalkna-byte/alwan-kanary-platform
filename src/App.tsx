@@ -416,7 +416,8 @@ function App() {
     }
     try {
       const permission = await Notification.requestPermission()
-      if (permission !== 'granted') { setNotificationPermission(permission); setPushNotice('لم يتم السماح بالإشعارات. فعّلها من إعدادات Chrome.'); return }\n      setNotificationPermission(permission)
+      if (permission !== 'granted') { setNotificationPermission(permission); setPushNotice('لم يتم السماح بالإشعارات. فعّلها من إعدادات Chrome.'); return }
+      setNotificationPermission(permission)
       const registration = await navigator.serviceWorker.register('/sw.js')
       const existing = await registration.pushManager.getSubscription()
       const subscription = existing || await registration.pushManager.subscribe({
