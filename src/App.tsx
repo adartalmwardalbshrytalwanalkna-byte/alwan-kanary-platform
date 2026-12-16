@@ -792,7 +792,7 @@ function App() {
       setAdminAuthorized(true)
       setAdminPassword('')
       setAdminError('')
-      const requestedView = new URLSearchParams(window.location.search).get('view') as typeof adminView; const allowedViews: typeof adminView[] = ['home','overview','ranking','employees','operations','contracts','cases','departments','feedback','audit','settings','control','reports','retakes','exceptions']; setAdminView(allowedViews.includes(requestedView) ? requestedView : 'home')
+      const requestedView = new URLSearchParams(window.location.search).get('view') as typeof adminView; const allowedViews: typeof adminView[] = ['home','overview','ranking','employees','operations','contracts','cases','departments','feedback','audit','settings','control','reports','retakes','exceptions','employeeAccounts']; setAdminView(allowedViews.includes(requestedView) ? requestedView : 'home')
       setScreen('dashboard')
     } catch {
       setAdminError('تعذر الاتصال بالخادم. تحقق من الإنترنت ثم أعد المحاولة.')
