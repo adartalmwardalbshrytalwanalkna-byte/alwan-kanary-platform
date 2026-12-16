@@ -1541,3 +1541,48 @@ button:disabled { opacity: .62; cursor: not-allowed; }
 .admin-icon-launcher-grid > button:hover .nav-icon {
   transform: scale(1.06);
 }
+
+
+/* Official external landing page for Alwan Canary */
+.employee-portal-shell{min-height:100vh;background:linear-gradient(180deg,#fff 0%,#f7f8f6 100%);color:#202923;font-family:inherit}
+.employee-portal-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px clamp(18px,5vw,64px);background:#fff;border-bottom:1px solid #ece8e3}
+.employee-portal-brand{display:flex;align-items:center;gap:14px;min-width:0}
+.employee-portal-brand img{width:76px;height:76px;object-fit:contain;border:1px solid #eee5e5;border-radius:18px;padding:5px;background:#fff}
+.employee-portal-brand div{display:flex;flex-direction:column;gap:5px}
+.employee-portal-brand strong{color:#a51227;font-size:clamp(15px,2.2vw,21px);font-weight:900}
+.employee-portal-brand span{font-size:13px;color:#79817c}
+.employee-portal-admin-link{border:1px solid #e5d8bd;background:#fffaf0;color:#7c5c20;border-radius:11px;padding:10px 16px;font:inherit;font-size:13px;font-weight:800;cursor:pointer}
+.employee-portal-main{width:min(980px,calc(100% - 32px));margin:0 auto;padding:clamp(26px,5vw,52px) 0 30px}
+.employee-portal-intro{text-align:center;margin-bottom:30px}
+.employee-portal-eyebrow{display:inline-block;color:#a51227;background:#f9ecee;border:1px solid #f1d9dd;border-radius:999px;padding:7px 14px;font-size:12px;font-weight:850}
+.employee-portal-intro h1{font-size:clamp(25px,4vw,36px);line-height:1.5;margin:14px 0 7px;color:#1d2922}
+.employee-portal-intro h1 strong{color:#a51227}
+.employee-portal-intro p{margin:0;color:#747e77;font-size:15px}
+.employee-portal-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:18px;align-items:stretch}
+.employee-portal-card{background:#fff;border:1px solid #e8eae6;border-radius:20px;padding:clamp(18px,3vw,26px);box-shadow:0 10px 30px rgba(28,61,43,.055)}
+.employee-portal-card-heading{display:flex;align-items:flex-start;gap:12px;margin-bottom:22px;color:#a51227}
+.employee-portal-card-heading>svg{flex:0 0 auto;margin-top:3px}
+.employee-portal-card-heading h2{font-size:19px;margin:0 0 5px;color:#23382c}
+.employee-portal-card-heading p{font-size:12px;color:#7b847e;margin:0}
+.employee-portal-card label{display:block;font-size:13px;font-weight:800;color:#3e4b43;margin:14px 0}
+.employee-portal-card input{display:block;width:100%;margin-top:7px;padding:13px 14px;border:1px solid #e0e4df;border-radius:11px;background:#f7f8f7;color:#5c665f;font:inherit;box-sizing:border-box}
+.employee-portal-card input:disabled{opacity:1;color:#8b928d}
+.employee-portal-primary,.employee-portal-secondary{width:100%;min-height:48px;border-radius:12px;padding:11px 14px;font:inherit;font-size:14px;font-weight:850;cursor:pointer}
+.employee-portal-primary{border:1px solid #174d38;background:#174d38;color:#fff}
+.employee-portal-primary:disabled{background:#aab7af;border-color:#aab7af;cursor:not-allowed}
+.employee-portal-secondary{margin-top:10px;border:1px solid #e4d7b9;background:#fffaf0;color:#806020}
+.employee-portal-status{padding:11px 12px;border-radius:10px;background:#fff8e9;border:1px solid #f0e2bf;color:#765a25;font-size:12px;line-height:1.8}
+.employee-portal-setup-info{margin-top:12px;padding:13px;border-radius:11px;background:#f3f7f4;border:1px solid #dce8df;font-size:12px;line-height:1.8;color:#46564b}
+.employee-portal-setup-info p{margin:5px 0 0}
+.employee-portal-candidate{display:flex;flex-direction:column}
+.employee-portal-candidate-mark{width:62px;height:62px;display:grid;place-items:center;margin:10px auto 15px;border-radius:18px;background:#f9ecee;color:#a51227;font-size:38px;font-weight:400}
+.employee-portal-candidate>p{color:#727d75;font-size:13px;line-height:1.9;text-align:center;flex:1;margin:0 0 18px}
+.employee-portal-location{display:flex;align-items:center;gap:14px;margin-top:20px;padding:18px 20px;background:#fff;border:1px solid #e7e8e3;border-right:4px solid #c5a45b;border-radius:14px}
+.employee-portal-location-icon{width:44px;height:44px;flex:0 0 44px;display:grid;place-items:center;border-radius:12px;background:#f8f2e5;color:#8a6a2d}
+.employee-portal-location>div:nth-child(2){flex:1;min-width:0}
+.employee-portal-location strong{color:#253b2e;font-size:14px}
+.employee-portal-location p{margin:4px 0 0;color:#69756d;font-size:12px;line-height:1.9}
+.employee-portal-location a{color:#a51227;font-size:12px;font-weight:850;text-decoration:none;white-space:nowrap}
+.employee-portal-location a:hover{text-decoration:underline}
+.employee-portal-footer{text-align:center;padding:18px 12px 24px;color:#87918a;font-size:11px}
+@media(max-width:680px){.employee-portal-header{padding:12px 14px}.employee-portal-brand{gap:9px}.employee-portal-brand img{width:58px;height:58px;border-radius:14px}.employee-portal-brand span{font-size:11px}.employee-portal-admin-link{padding:9px 11px;font-size:11px}.employee-portal-main{width:calc(100% - 24px);padding-top:25px}.employee-portal-grid{grid-template-columns:1fr;gap:13px}.employee-portal-card{border-radius:16px}.employee-portal-location{align-items:flex-start;flex-wrap:wrap;padding:14px;gap:10px}.employee-portal-location a{margin-right:54px}.employee-portal-intro p{font-size:13px}}
