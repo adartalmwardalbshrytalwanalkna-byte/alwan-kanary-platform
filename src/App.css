@@ -1500,3 +1500,44 @@ button:disabled { opacity: .62; cursor: not-allowed; }
     line-height: 1.4;
   }
 }
+
+
+/* Distinct branded icon marks for each HR administration module */
+.admin-icon-launcher-grid > button .nav-icon {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid currentColor !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 5px 12px rgba(25,55,40,.07);
+  background: var(--module-bg, #edf5f0) !important;
+  color: var(--module-color, #17583d) !important;
+}
+.admin-icon-launcher-grid > button .nav-icon svg {
+  stroke: currentColor !important;
+  color: currentColor !important;
+  stroke-width: 2.15;
+}
+.admin-icon-launcher-grid > button:nth-child(1) { --module-color:#2563a6; --module-bg:#eaf2fc; }
+.admin-icon-launcher-grid > button:nth-child(2) { --module-color:#7250a2; --module-bg:#f1ebfa; }
+.admin-icon-launcher-grid > button:nth-child(3) { --module-color:#147b70; --module-bg:#e7f5f1; }
+.admin-icon-launcher-grid > button:nth-child(4) { --module-color:#9a641d; --module-bg:#fbf1df; }
+.admin-icon-launcher-grid > button:nth-child(5) { --module-color:#287d91; --module-bg:#e8f5f8; }
+.admin-icon-launcher-grid > button:nth-child(6) { --module-color:#28734d; --module-bg:#e9f5ed; }
+.admin-icon-launcher-grid > button:nth-child(7) { --module-color:#a04469; --module-bg:#faedf2; }
+.admin-icon-launcher-grid > button:nth-child(8) { --module-color:#b04a35; --module-bg:#fff0eb; }
+.admin-icon-launcher-grid > button:nth-child(9) { --module-color:#456a8c; --module-bg:#edf3f9; }
+.admin-icon-launcher-grid > button:nth-child(10) { --module-color:#a13d4a; --module-bg:#faecee; }
+.admin-icon-launcher-grid > button:nth-child(11) { --module-color:#277b72; --module-bg:#e8f5f2; }
+.admin-icon-launcher-grid > button:nth-child(12) { --module-color:#b45320; --module-bg:#fff1e7; }
+.admin-icon-launcher-grid > button:nth-child(13) { --module-color:#6b5a9b; --module-bg:#f0edfa; }
+.admin-icon-launcher-grid > button:nth-child(14) { --module-color:#586875; --module-bg:#eef2f4; }
+.admin-icon-launcher-grid > button:nth-child(15) { --module-color:#1e6948; --module-bg:#e9f5ee; }
+.admin-icon-launcher-grid > button:nth-child(16) { --module-color:#237d9b; --module-bg:#e9f5fa; }
+.admin-icon-launcher-grid > button:nth-child(17) { --module-color:#946a27; --module-bg:#faf3e5; }
+.admin-icon-launcher-grid > button .admin-icon-label {
+  color: #244d3b !important;
+}
+.admin-icon-launcher-grid > button:focus-visible .nav-icon,
+.admin-icon-launcher-grid > button:hover .nav-icon {
+  transform: scale(1.06);
+}
