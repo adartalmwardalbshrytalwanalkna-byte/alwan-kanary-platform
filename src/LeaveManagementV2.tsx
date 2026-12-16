@@ -123,13 +123,6 @@ export default function LeaveManagementV2({mode}:Props){
   const unread=notifications.filter(n=>!n.read_at).length
   const approvedRequests=useMemo(()=>requests.filter(r=>r.status==='approved'),[requests])
 
-  async function loadEmployeeVerification(){
-    if(!supabase||!user||mode!=='employee')return
-    const {data}=await supabase.rpc('hr_get_my_leave_employee')
-    if(data){setEmployeeIdentity(data);setForm(old=>({...old,employee_full_name:data.full_name,employee_no:data.employee_no}))}
-    else setEmployeeIdentity(null)
-  }
-
   async function verifyEmployee(e:React.FormEvent){
     e.preventDefault();if(!supabase||!user)return
     setBusy(true);setNotice('')
