@@ -257,7 +257,6 @@ function App() {
   const [bulkActionBusy, setBulkActionBusy] = useState(false)
   const [installPrompt, setInstallPrompt] = useState<any>(null)
   const [appInstalled, setAppInstalled] = useState(false)
-  const [employeeSetupOpen, setEmployeeSetupOpen] = useState(false)
   const [employeeCode, setEmployeeCode] = useState('')
   const [employeeFullName, setEmployeeFullName] = useState('')
   const [employeeRequestId, setEmployeeRequestId] = useState('')
