@@ -1607,3 +1607,13 @@ button:disabled { opacity: .62; cursor: not-allowed; }
 .employee-account-request-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:13px}
 .employee-account-request-actions button{min-width:120px}
 @media(max-width:600px){.employee-setup-screen{padding-top:18px}.employee-setup-card{border-radius:16px}.employee-setup-card h1{font-size:23px}.employee-account-request-actions button{flex:1}}
+
+
+.employee-account-welcome{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;width:min(1100px,calc(100% - 28px));margin:18px auto;padding:15px 18px;border:1px solid #e5e9e4;border-radius:14px;background:#fff}
+.employee-account-welcome>div{display:flex;flex-direction:column;gap:4px;color:#26392e}
+.employee-account-welcome span,.employee-account-welcome small{font-size:12px;color:#758078}
+.employee-account-profile-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px;margin:10px 0}
+.employee-account-profile-grid p{margin:3px 0;font-size:13px;color:#556259}
+.employee-account-permission{display:flex;flex-direction:column;gap:7px;margin:12px 0;color:#34483b;font-size:13px;font-weight:750}
+.employee-account-permission select{width:100%;min-height:42px;border:1px solid #dfe5df;border-radius:9px;padding:9px 12px;background:#fbfcfb;color:#26352c;font:inherit}
+@media(max-width:600px){.employee-account-profile-grid{grid-template-columns:1fr}.employee-account-welcome{align-items:flex-start}}
