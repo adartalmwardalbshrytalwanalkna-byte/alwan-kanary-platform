@@ -1617,3 +1617,32 @@ button:disabled { opacity: .62; cursor: not-allowed; }
 .employee-account-permission{display:flex;flex-direction:column;gap:7px;margin:12px 0;color:#34483b;font-size:13px;font-weight:750}
 .employee-account-permission select{width:100%;min-height:42px;border:1px solid #dfe5df;border-radius:9px;padding:9px 12px;background:#fbfcfb;color:#26352c;font:inherit}
 @media(max-width:600px){.employee-account-profile-grid{grid-template-columns:1fr}.employee-account-welcome{align-items:flex-start}}
+
+
+.notification-center-trigger{display:inline-flex;align-items:center;gap:8px}
+.notification-modal-backdrop{position:fixed;inset:0;z-index:10000;background:rgba(15,30,24,.55);display:grid;place-items:center;padding:16px;overflow:auto}
+.notification-manager{width:min(620px,100%);max-height:min(90vh,900px);overflow:auto;background:#fff;border:1px solid #e8e2dc;border-radius:22px;box-shadow:0 24px 80px rgba(0,0,0,.24);padding:22px;color:#25352d}
+.notification-manager-header{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:18px}
+.notification-manager-header h2{display:flex;align-items:center;gap:9px;margin:7px 0;color:#174b38;font-size:22px}
+.notification-manager-header p{margin:0;color:#7a8580;font-size:13px;line-height:1.8}
+.notification-kicker{font-size:12px;color:#b2934e;font-weight:800}
+.notification-close{width:38px;height:38px;border:1px solid #e8e8e8;border-radius:12px;background:#fff;color:#53645a;display:grid;place-items:center;cursor:pointer}
+.notification-status-row{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#f7f9f7;border:1px solid #e7eee9;border-radius:12px;padding:11px 13px;font-size:12px;color:#69766e}
+.notification-status-good{color:#167448;font-weight:800}.notification-status-warn{color:#a45d18;font-weight:800}
+.notification-actions{display:flex;gap:10px;margin:14px 0}
+.notification-actions button{min-height:42px;border-radius:11px;padding:0 14px;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:800;cursor:pointer}
+.primary-notification-action{background:#174b38;border:1px solid #174b38;color:#fff}.secondary-notification-action{background:#fff;border:1px solid #dce5df;color:#174b38}
+.notification-actions button:disabled{opacity:.5;cursor:not-allowed}
+.notification-master-toggle,.notification-preference-item{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:14px 2px;border-bottom:1px solid #edf0ed}
+.notification-master-toggle{border-top:1px solid #edf0ed;background:#f8faf8;padding:15px 12px;border-radius:12px}
+.notification-master-toggle strong,.notification-preference-item strong{display:block;font-size:14px;color:#263c31}
+.notification-master-toggle small,.notification-preference-item small{display:block;margin-top:4px;color:#7c8881;font-size:12px;line-height:1.6}
+.notification-preference-list{padding:2px 10px}
+.notification-switch{flex:0 0 auto;width:46px;height:26px;border:0;border-radius:20px;background:#c9ceca;padding:3px;display:flex;align-items:center;cursor:pointer;transition:background .18s}
+.notification-switch span{width:20px;height:20px;background:white;border-radius:50%;box-shadow:0 1px 3px #0002;transition:transform .18s}
+.notification-switch.on{background:#1d7550}.notification-switch.on span{transform:translateX(-20px)}
+.notification-switch:disabled{opacity:.45;cursor:not-allowed}
+.notification-feedback{margin-top:12px;padding:10px 12px;border-radius:10px;background:#f3f7f3;color:#315b43;font-size:13px;line-height:1.7}
+.notification-manager-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:16px;color:#89938c;font-size:11px}
+.notification-manager-footer button{border:0;background:#174b38;color:#fff;border-radius:10px;padding:9px 18px;font-weight:700;cursor:pointer}
+@media(max-width:560px){.notification-manager{padding:17px;border-radius:17px}.notification-manager-header h2{font-size:18px}.notification-actions{flex-direction:column}.notification-actions button{width:100%}.notification-status-row{align-items:flex-start;flex-direction:column}.notification-manager-footer{align-items:flex-start;flex-direction:column}}
