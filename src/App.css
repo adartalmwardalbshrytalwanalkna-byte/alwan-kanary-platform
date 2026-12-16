@@ -1238,3 +1238,141 @@ button:disabled { opacity: .62; cursor: not-allowed; }
     min-width: 18px;
   }
 }
+
+
+/* Icon-only administration experience: tap an icon to open its module */
+.dashboard-shell .sidebar nav[aria-label="قائمة الإدارة"] .nav-item > span:not(.nav-icon) {
+  display: none !important;
+}
+.dashboard-shell .sidebar nav[aria-label="قائمة الإدارة"] .nav-item {
+  justify-content: center !important;
+  align-items: center !important;
+  gap: 0 !important;
+  min-width: 48px;
+}
+.dashboard-shell .sidebar nav[aria-label="قائمة الإدارة"] .nav-icon {
+  width: 42px;
+  height: 42px;
+  min-width: 42px;
+  flex-basis: 42px;
+  border-radius: 14px;
+}
+.dashboard-shell .sidebar nav[aria-label="قائمة الإدارة"] .nav-item.active .nav-icon {
+  outline: 2px solid #e8c56f;
+  outline-offset: 2px;
+}
+.admin-icon-launcher {
+  width: min(100%, 920px);
+  margin: 18px auto 30px;
+  padding: clamp(18px, 4vw, 30px);
+  border: 1px solid #e8e5df;
+  border-radius: 24px;
+  background: linear-gradient(145deg, #ffffff 0%, #f7faf7 100%);
+  box-shadow: 0 12px 35px rgba(28, 67, 48, .07);
+}
+.admin-icon-launcher-heading {
+  text-align: center;
+  margin-bottom: 24px;
+}
+.admin-icon-launcher-heading > span {
+  display: inline-block;
+  color: #a91532;
+  font-size: 12px;
+  font-weight: 800;
+  margin-bottom: 6px;
+}
+.admin-icon-launcher-heading h2 {
+  margin: 0;
+  color: #174d38;
+  font-size: clamp(20px, 4vw, 27px);
+  font-weight: 850;
+}
+.admin-icon-launcher-heading p {
+  margin: 8px 0 0;
+  color: #7b8580;
+  font-size: 13px;
+}
+.admin-icon-launcher-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(12px, 3vw, 22px);
+}
+.admin-icon-launcher-grid > button {
+  aspect-ratio: 1;
+  min-width: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid #e7ebe7;
+  border-radius: 21px;
+  background: #fff;
+  box-shadow: 0 5px 15px rgba(25, 65, 45, .055);
+  cursor: pointer;
+  transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.admin-icon-launcher-grid > button:hover,
+.admin-icon-launcher-grid > button:focus-visible {
+  transform: translateY(-2px);
+  border-color: #d7bd72;
+  box-shadow: 0 9px 22px rgba(25, 65, 45, .12);
+  outline: none;
+}
+.admin-icon-launcher-grid > button .nav-icon {
+  width: clamp(48px, 9vw, 68px);
+  height: clamp(48px, 9vw, 68px);
+  min-width: clamp(48px, 9vw, 68px);
+  flex-basis: auto;
+  border-radius: 20px;
+}
+.admin-icon-launcher-grid > button .nav-icon svg {
+  width: clamp(25px, 4vw, 34px) !important;
+  height: clamp(25px, 4vw, 34px) !important;
+}
+@media (min-width: 701px) {
+  .dashboard-shell .sidebar nav[aria-label="قائمة الإدارة"] {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 9px;
+    overflow-y: auto;
+  }
+  .dashboard-shell .sidebar nav[aria-label="قائمة الإدارة"] .nav-item {
+    width: 100%;
+    height: 58px;
+    padding: 6px;
+  }
+}
+@media (max-width: 700px) {
+  .dashboard-shell .sidebar nav[aria-label="قائمة الإدارة"] {
+    gap: 7px !important;
+  }
+  .dashboard-shell .sidebar nav[aria-label="قائمة الإدارة"] .nav-item {
+    flex: 0 0 58px !important;
+    width: 58px;
+    min-width: 58px !important;
+    max-width: 58px;
+    height: 58px !important;
+    min-height: 58px !important;
+    padding: 5px !important;
+  }
+  .dashboard-shell .sidebar nav[aria-label="قائمة الإدارة"] .nav-icon {
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+    flex-basis: 38px;
+  }
+  .admin-icon-launcher {
+    margin: 10px auto 22px;
+    padding: 16px 13px 20px;
+    border-radius: 20px;
+  }
+  .admin-icon-launcher-heading {
+    margin-bottom: 17px;
+  }
+  .admin-icon-launcher-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 11px;
+  }
+  .admin-icon-launcher-grid > button {
+    border-radius: 17px;
+  }
+}
