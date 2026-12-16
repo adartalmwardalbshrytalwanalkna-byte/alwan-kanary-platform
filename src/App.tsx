@@ -4,7 +4,6 @@ import { isSupabaseConfigured, supabase } from './lib/supabase'
 import { COMPANY_LOGO_DATA_URI } from './companyLogo'
 import './App.css'
 import LeaveManagement from './LeaveManagementV2'
-import AdminExamExceptions from './AdminExamExceptions'
 
 type Screen = 'register' | 'exam' | 'result' | 'candidateReview' | 'login' | 'reset' | 'dashboard' | 'link'
 type PlatformSettings = {
@@ -205,7 +204,7 @@ function App() {
   const [questionBankError, setQuestionBankError] = useState('')
   const [adminSearch, setAdminSearch] = useState('')
   const [adminStatusFilter, setAdminStatusFilter] = useState('all')
-  const [adminView, setAdminView] = useState<'overview'|'ranking'|'employees'|'operations'|'contracts'|'cases'|'departments'|'feedback'|'audit'|'settings'|'control'|'reports'|'retakes'|'leaves'|'examExceptions'|'exceptions'>('overview')
+  const [adminView, setAdminView] = useState<'overview'|'ranking'|'employees'|'operations'|'contracts'|'cases'|'departments'|'feedback'|'audit'|'settings'|'control'|'reports'|'retakes'|'leaves'|'exceptions'>('overview')
   const [reportsMode, setReportsMode] = useState<'analytics'|'conditional'|'individual'>('analytics')
   const [reportJobFilter, setReportJobFilter] = useState('all')
   const [reportStatusFilter, setReportStatusFilter] = useState('all')
@@ -412,7 +411,7 @@ function App() {
   const createExamException = async () => {
     if (!supabase || exceptionBusy) return
     if (!exceptionApplicantId) { setExceptionNotice('حدد المتقدم أولاً.'); return }
-    if (exceptionReason.trim().length < 15) { setExceptionNotice('اكتب مبرراً واضحاً لا يقل عن 15 حرفاً.'); return }
+    if (exceptionReason.trim().length < 20) { setExceptionNotice('اكتب مبرراً تفصيلياً لا يقل عن 20 حرفاً.'); return }
     if (!window.confirm('سيتم إصدار رابط اختبار استثنائي خاص بهذا المتقدم وتسجيل المبرر باسم مدير المنصة. هل تريد المتابعة؟')) return
     setExceptionBusy(true)
     setExceptionNotice('')
@@ -611,7 +610,7 @@ function App() {
       setAdminAuthorized(isAdmin)
       const wantsAdmin = window.location.pathname === '/admin' || window.location.pathname.startsWith('/admin/')
       if (reviewToken) { setTestToken(reviewToken); setScreen('candidateReview') }
-      else if (wantsAdmin && isAdmin) { const requestedView = params.get('view') as typeof adminView; const allowedViews: typeof adminView[] = ['overview','ranking','employees','operations','contracts','cases','departments','feedback','audit','settings','control','reports','retakes','leaves','examExceptions','exceptions']; setAdminView(allowedViews.includes(requestedView) ? requestedView : 'overview'); setScreen('dashboard') }
+      else if (wantsAdmin && isAdmin) { const requestedView = params.get('view') as typeof adminView; const allowedViews: typeof adminView[] = ['overview','ranking','employees','operations','contracts','cases','departments','feedback','audit','settings','control','reports','retakes','leaves','exceptions']; setAdminView(allowedViews.includes(requestedView) ? requestedView : 'overview'); setScreen('dashboard') }
       else if (wantsAdmin) setScreen('login')
       else setScreen('register')
     })
@@ -1177,7 +1176,6 @@ function App() {
             <button className={adminView==='audit'?'nav-item active':'nav-item'} onClick={()=>setAdminView('audit')}><ShieldCheck size={19}/> سجل التدقيق والتنبيهات الأمنية</button>
             <button className={adminView==='retakes'?'nav-item active':'nav-item'} onClick={async()=>{setAdminView('retakes');setRetakeLoading(true);const {data,error}=await supabase!.rpc('get_admin_exam_retake_requests');if(error)setDashboardError('تعذر تحميل طلبات إعادة الاختبار: '+error.message);else{setRetakeRows(data||[]);setDashboardError('')}setRetakeLoading(false)}}><RefreshCw size={19}/> اعتماد طلبات إعادة الاختبار — مدير المنصة</button>
             <button className={adminView==='exceptions'?'nav-item active':'nav-item'} onClick={()=>{setAdminView('exceptions');void loadExamExceptions()}}><ShieldCheck size={19}/> الاستثناءات الطارئة لدخول الاختبار — مدير المنصة</button>
-            <button className={adminView==='examExceptions'?'nav-item active':'nav-item'} onClick={()=>{setAdminView('examExceptions');window.scrollTo({top:0,behavior:'smooth'})}}><ShieldCheck size={19}/> الاستثناءات الطارئة لدخول الاختبار — مدير المنصة</button>
             <button className={adminView==='feedback'?'nav-item active':'nav-item'} onClick={async()=>{setAdminView('feedback');setFeedbackLoading(true);const {data,error}=await supabase!.from('candidate_platform_feedback').select('id,created_at,feedback_type,experience_rating,difficulties,obstacles,useful_features,suggestions,additional_notes').order('created_at',{ascending:false}).limit(500);if(error)setDashboardError('تعذر تحميل آراء المتقدمين: '+error.message);else{setFeedbackRows(data||[]);setDashboardError('')}setFeedbackLoading(false)}}><FileText size={19}/> آراء ومقترحات المتقدمين</button>
             <button className={adminView==='settings'?'nav-item active':'nav-item'} onClick={()=>{setAdminView('settings');window.scrollTo({top:0,behavior:'smooth'})}}><Settings2 size={19}/> إعدادات المنصة والتطبيق</button>
             <button className={adminView==='control'?'nav-item active':'nav-item'} onClick={()=>{setAdminView('control');window.scrollTo({top:0,behavior:'smooth'})}}><ShieldCheck size={19}/> مركز الإدارة والحماية</button>
@@ -1187,7 +1185,6 @@ function App() {
           <button className="nav-item logout" onClick={async () => { await supabase?.auth.signOut(); setAdminAuthorized(false); setScreen('register') }}><LogOut size={19} /> خروج</button>
         </aside>
         <main className="dashboard-main">
-          {adminView==='examExceptions' && <AdminExamExceptions supabase={supabase} applicants={adminApplicants} /> }
           <header className="dashboard-header"><div className="dashboard-heading-brand"><img className="company-logo dashboard-company-logo" src={COMPANY_LOGO_DATA_URI} alt="شعار شركة ألوان الكناري"/><div><span>مرحباً بك</span><h1>لوحة الموارد البشرية</h1></div></div><div className="dashboard-header-actions">{platformSettings.notifications_enabled && <button className="install-app-btn" type="button" onClick={enablePushNotifications}>🔔 تفعيل إشعارات الجوال</button>}{platformSettings.allow_pwa_install && !appInstalled && <button className="install-app-btn" type="button" onClick={installApp}>＋ تثبيت التطبيق</button>}<div className="avatar">HR</div></div></header>
           {pushNotice && <div className="admin-health-note" role="status">{pushNotice}</div>}
           <section className="table-card hr-notifications" aria-live="polite">
@@ -1385,7 +1382,7 @@ function App() {
               <div className="platform-settings-card-heading"><span><ShieldCheck size={18}/></span><div><h3>إنشاء استثناء طارئ جديد</h3><p>لا يظهر هذا الإجراء إلا بعد تسجيل الدخول بصلاحية مدير المنصة.</p></div></div>
               <div className="employee-form-grid">
                 <label>المتقدم المستفيد<select value={exceptionApplicantId} onChange={e=>setExceptionApplicantId(e.target.value)}><option value="">اختر المتقدم</option>{adminApplicants.map((p:any)=><option key={p.id} value={p.id}>{p.full_name} — {p.job_title||'دون تخصص'} — {p.national_id||'دون رقم وطني'}</option>)}</select></label>
-                <label>مدة صلاحية الرابط<select value={exceptionExpiryHours} onChange={e=>setExceptionExpiryHours(e.target.value)}><option value="1">ساعة واحدة</option><option value="6">6 ساعات</option><option value="12">12 ساعة</option><option value="24">24 ساعة</option><option value="48">48 ساعة</option><option value="72">72 ساعة</option></select></label>
+                <label>مدة صلاحية الرابط<select value={exceptionExpiryHours} onChange={e=>setExceptionExpiryHours(e.target.value)}><option value="1">ساعة واحدة</option><option value="6">6 ساعات</option><option value="12">12 ساعة</option><option value="24">24 ساعة</option><option value="48">48 ساعة</option></select></label>
                 <label style={{gridColumn:'1 / -1'}}>سبب الاستثناء والمبرر التفصيلي<textarea rows={4} value={exceptionReason} onChange={e=>setExceptionReason(e.target.value)} placeholder="مثال: تعذر على المتقدم فتح رابط الاختبار بسبب خلل تقني موثق في المنصة بتاريخ... يرجى ذكر تفاصيل الحالة والإجراء المتخذ." /></label>
               </div>
               <div className="platform-control-actions"><button className="primary-btn" type="button" disabled={exceptionBusy||!exceptionApplicantId||exceptionReason.trim().length<15} onClick={()=>void createExamException()}>{exceptionBusy?'جارٍ إصدار الاستثناء...':'إصدار رابط استثناء طارئ'}</button></div>
