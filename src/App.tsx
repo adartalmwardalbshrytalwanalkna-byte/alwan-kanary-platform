@@ -204,7 +204,7 @@ function App() {
   const [questionBankError, setQuestionBankError] = useState('')
   const [adminSearch, setAdminSearch] = useState('')
   const [adminStatusFilter, setAdminStatusFilter] = useState('all')
-  const [adminView, setAdminView] = useState<'overview'|'ranking'|'employees'|'operations'|'contracts'|'cases'|'departments'|'feedback'|'audit'|'settings'|'control'|'reports'|'retakes'|'leaves'|'exceptions'>('overview')
+  const [adminView, setAdminView] = useState<'home'|'overview'|'ranking'|'employees'|'operations'|'contracts'|'cases'|'departments'|'feedback'|'audit'|'settings'|'control'|'reports'|'retakes'|'leaves'|'exceptions'>('overview')
   const [reportsMode, setReportsMode] = useState<'analytics'|'conditional'|'individual'>('analytics')
   const [reportJobFilter, setReportJobFilter] = useState('all')
   const [reportStatusFilter, setReportStatusFilter] = useState('all')
@@ -610,7 +610,7 @@ function App() {
       setAdminAuthorized(isAdmin)
       const wantsAdmin = window.location.pathname === '/admin' || window.location.pathname.startsWith('/admin/')
       if (reviewToken) { setTestToken(reviewToken); setScreen('candidateReview') }
-      else if (wantsAdmin && isAdmin) { const requestedView = params.get('view') as typeof adminView; const allowedViews: typeof adminView[] = ['overview','ranking','employees','operations','contracts','cases','departments','feedback','audit','settings','control','reports','retakes','leaves','exceptions']; setAdminView(allowedViews.includes(requestedView) ? requestedView : 'overview'); setScreen('dashboard') }
+      else if (wantsAdmin && isAdmin) { const requestedView = params.get('view') as typeof adminView; const allowedViews: typeof adminView[] = ['home','overview','ranking','employees','operations','contracts','cases','departments','feedback','audit','settings','control','reports','retakes','leaves','exceptions']; setAdminView(allowedViews.includes(requestedView) ? requestedView : 'home'); setScreen('dashboard') }
       else if (wantsAdmin) setScreen('login')
       else setScreen('register')
     })
@@ -727,7 +727,7 @@ function App() {
       setAdminAuthorized(true)
       setAdminPassword('')
       setAdminError('')
-      const requestedView = new URLSearchParams(window.location.search).get('view') as typeof adminView; const allowedViews: typeof adminView[] = ['overview','ranking','employees','operations','contracts','cases','departments','feedback','audit','settings','control','reports','retakes','exceptions']; setAdminView(allowedViews.includes(requestedView) ? requestedView : 'overview')
+      const requestedView = new URLSearchParams(window.location.search).get('view') as typeof adminView; const allowedViews: typeof adminView[] = ['overview','ranking','employees','operations','contracts','cases','departments','feedback','audit','settings','control','reports','retakes','exceptions']; setAdminView(allowedViews.includes(requestedView) ? requestedView : 'home')
       setScreen('dashboard')
     } catch {
       setAdminError('تعذر الاتصال بالخادم. تحقق من الإنترنت ثم أعد المحاولة.')
@@ -1162,7 +1162,7 @@ function App() {
         <aside className="sidebar">
           <div className="brand"><img className="company-logo sidebar-company-logo" src={COMPANY_LOGO_DATA_URI} alt="شعار شركة ألوان الكناري"/><div><strong>ألوان الكناري</strong><span>بوابة التوظيف</span></div></div>
           <nav aria-label="قائمة الإدارة">
-            <button title="لوحة التحكم" aria-label="لوحة التحكم" className={adminView==='overview'?'nav-item active':'nav-item'} onClick={() => {setAdminView('overview');window.scrollTo({top:0,behavior:'smooth'})}}><span className="nav-icon nav-icon--dashboard"><LayoutDashboard size={20}/></span><span>لوحة التحكم</span></button>
+            <button title="الرئيسية" aria-label="الرئيسية" className={adminView==='home'?'nav-item active':'nav-item'} onClick={() => {setAdminView('home');window.scrollTo({top:0,behavior:'smooth'})}}><span className="nav-icon nav-icon--dashboard"><LayoutDashboard size={20}/></span><span>الرئيسية</span></button>
             <button title="ملفات المتقدمين" aria-label="ملفات المتقدمين" className="nav-item" onClick={() => {setAdminView('overview');window.setTimeout(()=>document.getElementById("applicants-table")?.scrollIntoView({behavior:"smooth"}),50)}}><span className="nav-icon nav-icon--applicants"><Users size={20}/></span><span>ملفات المتقدمين</span></button>
             <button title="ترتيب المتقدمين" aria-label="ترتيب المتقدمين" className={adminView==='ranking'?'nav-item active':'nav-item'} onClick={()=>setAdminView('ranking')}><span className="nav-icon nav-icon--ranking"><ClipboardList size={20}/></span><span>ترتيب المتقدمين</span></button>
             <button title="التقارير والتحليلات" aria-label="التقارير والتحليلات" className={adminView==='reports'?'nav-item active':'nav-item'} onClick={()=>{setAdminView('reports');setReportsMode('analytics');window.scrollTo({top:0,behavior:'smooth'})}}><span className="nav-icon nav-icon--reports"><BarChart3 size={20}/></span><span>التقارير والتحليلات</span></button>
@@ -1186,6 +1186,29 @@ function App() {
         <main className="dashboard-main">
           <header className="dashboard-header"><div className="dashboard-heading-brand"><img className="company-logo dashboard-company-logo" src={COMPANY_LOGO_DATA_URI} alt="شعار شركة ألوان الكناري"/><div><span>مرحباً بك</span><h1>لوحة الموارد البشرية</h1></div></div><div className="dashboard-header-actions">{platformSettings.notifications_enabled && <button className="install-app-btn" type="button" onClick={enablePushNotifications}>🔔 تفعيل إشعارات الجوال</button>}{platformSettings.allow_pwa_install && !appInstalled && <button className="install-app-btn" type="button" onClick={installApp}>＋ تثبيت التطبيق</button>}<div className="avatar">HR</div></div></header>
           {pushNotice && <div className="admin-health-note" role="status">{pushNotice}</div>}
+          {adminView==='home' && <section className="admin-icon-launcher" aria-label="أقسام الإدارة">
+            <div className="admin-icon-launcher-heading"><span>مركز الإدارة</span><h2>اختر القسم المطلوب</h2><p>اضغط على الأيقونة لفتح بيانات القسم وإجراءاته.</p></div>
+            <div className="admin-icon-launcher-grid">
+              <button type="button" title="ملفات المتقدمين" aria-label="ملفات المتقدمين" onClick={()=>{setAdminView('overview');window.setTimeout(()=>document.getElementById('applicants-table')?.scrollIntoView({behavior:'smooth'}),100)}}><span className="nav-icon nav-icon--applicants"><Users size={29}/></span></button>
+              <button type="button" title="ترتيب المتقدمين" aria-label="ترتيب المتقدمين" onClick={()=>setAdminView('ranking')}><span className="nav-icon nav-icon--ranking"><ClipboardList size={29}/></span></button>
+              <button type="button" title="التقارير والتحليلات" aria-label="التقارير والتحليلات" onClick={()=>{setAdminView('reports');setReportsMode('analytics')}}><span className="nav-icon nav-icon--reports"><BarChart3 size={29}/></span></button>
+              <button type="button" title="إدارة الموظفين" aria-label="إدارة الموظفين" onClick={()=>setAdminView('employees')}><span className="nav-icon nav-icon--employees"><BriefcaseBusiness size={29}/></span></button>
+              <button type="button" title="الحضور والإجازات" aria-label="الحضور والإجازات" onClick={()=>setAdminView('operations')}><span className="nav-icon nav-icon--attendance"><CalendarDays size={29}/></span></button>
+              <button type="button" title="الإجازات والبدلاء" aria-label="الإجازات والبدلاء" onClick={()=>setAdminView('leaves')}><span className="nav-icon nav-icon--leaves"><ClipboardCheck size={29}/></span></button>
+              <button type="button" title="العقود" aria-label="العقود" onClick={()=>setAdminView('contracts')}><span className="nav-icon nav-icon--contracts"><FileSignature size={29}/></span></button>
+              <button type="button" title="الشكاوى والتحقيقات" aria-label="الشكاوى والتحقيقات" onClick={()=>setAdminView('cases')}><span className="nav-icon nav-icon--cases"><MessageSquareWarning size={29}/></span></button>
+              <button type="button" title="الإدارات والأقسام" aria-label="الإدارات والأقسام" onClick={()=>setAdminView('departments')}><span className="nav-icon nav-icon--departments"><Building2 size={29}/></span></button>
+              <button type="button" title="سجل التدقيق والأمن" aria-label="سجل التدقيق والأمن" onClick={()=>setAdminView('audit')}><span className="nav-icon nav-icon--audit"><ShieldAlert size={29}/></span></button>
+              <button type="button" title="طلبات إعادة الاختبار" aria-label="طلبات إعادة الاختبار" onClick={async()=>{setAdminView('retakes');setRetakeLoading(true);const {data,error}=await supabase!.rpc('get_admin_exam_retake_requests');if(error)setDashboardError('تعذر تحميل طلبات إعادة الاختبار: '+error.message);else{setRetakeRows(data||[]);setDashboardError('')}setRetakeLoading(false)}}><span className="nav-icon nav-icon--retakes"><RefreshCw size={29}/></span></button>
+              <button type="button" title="الاستثناءات الطارئة" aria-label="الاستثناءات الطارئة" onClick={()=>{setAdminView('exceptions');void loadExamExceptions()}}><span className="nav-icon nav-icon--emergency"><Siren size={29}/></span></button>
+              <button type="button" title="آراء المتقدمين" aria-label="آراء المتقدمين" onClick={async()=>{setAdminView('feedback');setFeedbackLoading(true);const {data,error}=await supabase!.from('candidate_platform_feedback').select('id,created_at,feedback_type,experience_rating,difficulties,obstacles,useful_features,suggestions,additional_notes').order('created_at',{ascending:false}).limit(500);if(error)setDashboardError('تعذر تحميل آراء المتقدمين: '+error.message);else{setFeedbackRows(data||[]);setDashboardError('')}setFeedbackLoading(false)}}><span className="nav-icon nav-icon--feedback"><MessageSquareText size={29}/></span></button>
+              <button type="button" title="إعدادات المنصة" aria-label="إعدادات المنصة" onClick={()=>setAdminView('settings')}><span className="nav-icon nav-icon--settings"><SlidersHorizontal size={29}/></span></button>
+              <button type="button" title="مركز الإدارة والحماية" aria-label="مركز الإدارة والحماية" onClick={()=>setAdminView('control')}><span className="nav-icon nav-icon--security"><ShieldCheck size={29}/></span></button>
+              <button type="button" title="الاختبارات والإحصائيات" aria-label="الاختبارات والإحصائيات" onClick={()=>{setAdminView('overview');window.setTimeout(()=>document.getElementById('stats-grid')?.scrollIntoView({behavior:'smooth'}),100)}}><span className="nav-icon nav-icon--stats"><Activity size={29}/></span></button>
+              <button type="button" title="نماذج الاختبارات" aria-label="نماذج الاختبارات" onClick={()=>{setAdminView('overview');window.setTimeout(()=>document.getElementById('question-bank')?.scrollIntoView({behavior:'smooth'}),100)}}><span className="nav-icon nav-icon--models"><Layers3 size={29}/></span></button>
+            </div>
+          </section>}
+          {adminView==='overview' && <>
           <section className="table-card hr-notifications" aria-live="polite">
             <div className="table-title"><div><h2>إشعارات الاختبارات والطلبات الجديدة</h2><p>تتحدث تلقائياً عند تسليم اختبار أو وصول مستند جديد، وتبقى تفاصيل كل متقدم داخل ملفه.</p></div><span className="admin-live-status">تحديث تلقائي كل 15 ثانية</span></div>
             {liveNotice && <div className="admin-health-note">{liveNotice}<button type="button" className="secondary-btn" onClick={()=>setLiveNotice('')}>إخفاء</button></div>}
@@ -1206,6 +1229,7 @@ function App() {
                 })}</div>
               : <p className="empty-answer">لا توجد اختبارات مسلّمة حتى الآن. ستظهر هنا فور تسليم المتقدم للاختبار.</p>}
           </section>
+          </>}
           {adminView==='reports' && <section className="ranking-workspace employee-workspace reports-workspace">
             <div className="ranking-heading"><div><span className="eyebrow">مركز التقارير والرقابة</span><h2>التقارير والتحليلات الإدارية</h2><p>تقارير إجمالية وشرطية وفردية مبنية على السجلات المحملة من قاعدة البيانات.</p></div><button className="secondary-btn" type="button" onClick={async()=>{setDashboardLoading(true);const {data,error}=await supabase!.rpc('get_admin_dashboard_data');if(error)setDashboardError(error.message);else{setDashboardData(data);setDashboardError('تم تحديث بيانات التقارير.')}setDashboardLoading(false)}} disabled={dashboardLoading}><RefreshCw size={16}/> تحديث البيانات</button></div>
             <div className="reports-mode-tabs">
