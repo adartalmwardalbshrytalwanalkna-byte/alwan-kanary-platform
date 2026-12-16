@@ -5,7 +5,7 @@ import { COMPANY_LOGO_DATA_URI } from './companyLogo'
 import './App.css'
 import LeaveManagement from './LeaveManagementV2'
 
-type Screen = 'register' | 'exam' | 'result' | 'candidateReview' | 'login' | 'reset' | 'dashboard' | 'link'
+type Screen = 'portal' | 'register' | 'exam' | 'result' | 'candidateReview' | 'login' | 'reset' | 'dashboard' | 'link'
 type PlatformSettings = {
   company_name: string
   platform_title: string
@@ -119,7 +119,7 @@ function buildIndividualApplicantReport(person: any): string {
 }
 
 function App() {
-  const [screen, setScreen] = useState<Screen>('register')
+  const [screen, setScreen] = useState<Screen>('portal')
   const [name, setName] = useState('')
   const [nationalId, setNationalId] = useState('')
   const [phone, setPhone] = useState('')
@@ -257,6 +257,7 @@ function App() {
   const [bulkActionBusy, setBulkActionBusy] = useState(false)
   const [installPrompt, setInstallPrompt] = useState<any>(null)
   const [appInstalled, setAppInstalled] = useState(false)
+  const [employeeSetupOpen, setEmployeeSetupOpen] = useState(false)
   const [platformSettings, setPlatformSettings] = useState<PlatformSettings>(DEFAULT_PLATFORM_SETTINGS)
   const [platformSettingsSaved, setPlatformSettingsSaved] = useState<PlatformSettings>(DEFAULT_PLATFORM_SETTINGS)
   const [settingsSection, setSettingsSection] = useState<'identity'|'recruitment'|'exam'|'application'|'constants'>('identity')
@@ -616,7 +617,7 @@ function App() {
       if (reviewToken) { setTestToken(reviewToken); setScreen('candidateReview') }
       else if (wantsAdmin && isAdmin) { const requestedView = params.get('view') as typeof adminView; const allowedViews: typeof adminView[] = ['home','overview','ranking','employees','operations','contracts','cases','departments','feedback','audit','settings','control','reports','retakes','leaves','exceptions']; setAdminView(allowedViews.includes(requestedView) ? requestedView : 'home'); setScreen('dashboard') }
       else if (wantsAdmin) setScreen('login')
-      else setScreen('register')
+      else setScreen('portal')
     })
     if (reviewToken) void loadCandidateReview(reviewToken)
     const token = params.get('token')
@@ -1118,6 +1119,53 @@ function App() {
           <button className="primary-btn" type="submit" disabled={adminLoading}>{adminLoading ? 'جارٍ الحفظ...' : 'حفظ كلمة المرور الجديدة'}</button>
         </form>
       </div>
+    )
+  }
+
+  if (screen === 'portal') {
+    return (
+      <main className="employee-portal-shell" dir="rtl">
+        <header className="employee-portal-header">
+          <div className="employee-portal-brand">
+            <img src={COMPANY_LOGO_DATA_URI} alt="شعار شركة ألوان الكناري للصناعات الغذائية" />
+            <div><strong>{platformSettings.company_name}</strong><span>منصة ألوان الكناري الرقمية</span></div>
+          </div>
+          <button type="button" className="employee-portal-admin-link" onClick={() => { window.location.href = '/admin' }}>دخول الإدارة</button>
+        </header>
+        <section className="employee-portal-main">
+          <div className="employee-portal-intro">
+            <span className="employee-portal-eyebrow">بوابتك الرسمية للخدمات الرقمية</span>
+            <h1>مرحباً بك في <strong>منصة ألوان الكناري</strong></h1>
+            <p>بوابة موحدة وآمنة للموظفين الرسميين والمتقدمين للوظائف.</p>
+          </div>
+          <div className="employee-portal-grid">
+            <section className="employee-portal-card employee-portal-login">
+              <div className="employee-portal-card-heading"><ShieldCheck size={22}/><div><h2>دخول الموظفين الرسميين</h2><p>للموظفين الذين تم إنشاء حساباتهم واعتمادها.</p></div></div>
+              <label>اسم المستخدم (الكود الوظيفي)<input type="text" placeholder="أدخل كودك الوظيفي" disabled autoComplete="username" /></label>
+              <label>كلمة المرور<input type="password" placeholder="أدخل كلمة المرور" disabled autoComplete="current-password" /></label>
+              <p className="employee-portal-status" role="status">خدمة دخول الموظفين قيد التجهيز والتحقق من سجل الموظفين. لن يتم تفعيل الدخول قبل اعتماد الحسابات رسمياً.</p>
+              <button type="button" className="employee-portal-primary" disabled>تسجيل الدخول — سيتم التفعيل بعد الاعتماد</button>
+              <button type="button" className="employee-portal-secondary" onClick={() => setEmployeeSetupOpen(!employeeSetupOpen)}>{employeeSetupOpen ? 'إغلاق التفاصيل' : 'إنشاء حساب موظف رسمي'}</button>
+              {employeeSetupOpen && <div className="employee-portal-setup-info">
+                <strong>آلية إنشاء الحسابات الرسمية</strong>
+                <p>سيُستخدم الكود الوظيفي المسجل مسبقاً، ثم التحقق من رقم الجوال أو البريد الإلكتروني المحفوظ لدى الموارد البشرية، وبعدها يُرسل طلب اعتماد إلى مدير المنصة. لم يبدأ استقبال بيانات التسجيل بعد.</p>
+              </div>}
+            </section>
+            <section className="employee-portal-card employee-portal-candidate">
+              <div className="employee-portal-card-heading"><Users size={22}/><div><h2>بوابة المتقدمين الجدد</h2><p>للتسجيل في الوظائف وإجراء الاختبارات.</p></div></div>
+              <div className="employee-portal-candidate-mark">＋</div>
+              <p>إذا كنت تتقدم للعمل في الشركة ولم يسبق لك التسجيل، انتقل إلى بوابة التقديم.</p>
+              <button type="button" className="employee-portal-primary" onClick={() => { setCandidateEntryTab('register'); setScreen('register') }}>متقدم جديد</button>
+            </section>
+          </div>
+          <section className="employee-portal-location">
+            <div className="employee-portal-location-icon"><Building2 size={23}/></div>
+            <div><strong>موقع الشركة</strong><p>الجمهورية اليمنية – محافظة إب – مديرية ريف إب – منطقة السحول – نقطة الأميرة – مدخل شعب يافع.</p></div>
+            <a href="https://www.google.com/maps/search/?api=1&query=%D9%86%D9%82%D8%B7%D8%A9%20%D8%A7%D9%84%D8%A3%D9%85%D9%8A%D8%B1%D8%A9%20%D9%85%D8%AF%D8%AE%D9%84%20%D8%B4%D8%B9%D8%A8%20%D9%8A%D8%A7%D9%81%D8%B9%20%D8%A7%D9%84%D8%B3%D8%AD%D9%88%D9%84%20%D8%A5%D8%A8%20%D8%A7%D9%84%D9%8A%D9%85%D9%86" target="_blank" rel="noreferrer">عرض الموقع على الخريطة</a>
+          </section>
+        </section>
+        <footer className="employee-portal-footer">© {new Date().getFullYear()} شركة ألوان الكناري للصناعات الغذائية — جميع الحقوق محفوظة</footer>
+      </main>
     )
   }
 
