@@ -269,8 +269,6 @@ function App() {
   const [employeeAccountAccess, setEmployeeAccountAccess] = useState<Record<string,string>>({})
   const [employeeAccountManagerSelections, setEmployeeAccountManagerSelections] = useState<Record<string,string>>({})
   const [employeeRequestId, setEmployeeRequestId] = useState('')
-  const [employeeMaskedEmail, setEmployeeMaskedEmail] = useState('')
-  const [employeeOtp, setEmployeeOtp] = useState('')
   const [employeePassword, setEmployeePassword] = useState('')
   const [employeePasswordConfirm, setEmployeePasswordConfirm] = useState('')
   const [employeeNotice, setEmployeeNotice] = useState('')
@@ -295,18 +293,18 @@ function App() {
     setEmployeeBusy(true); setEmployeeNotice('')
     const { data, error } = await supabase.functions.invoke('employee-account-onboarding', { body: { action: 'start', employee_code: employeeCode.trim(), full_name: employeeFullName.trim(), job_title: employeeJobTitle.trim(), department_label: employeeDepartment.trim(), section_name: employeeSection.trim(), shift_label: employeeShift.trim(), employee_category: employeeCategory, direct_manager_name: employeeDirectManagerName.trim() } })
     setEmployeeBusy(false)
-    if (error || data?.error) { setEmployeeNotice(data?.error || 'تعذر إرسال رمز التحقق.'); setEmployeeNoticeType('error'); return }
-    setEmployeeRequestId(data.request_id); setEmployeeMaskedEmail(data.masked_email || '')
-    setEmployeeNotice('تم إرسال رمز تحقق صالح لمدة 10 دقائق إلى بريدك المسجل.'); setEmployeeNoticeType('success'); setScreen('employeeVerify')
+    if (error || data?.error) { setEmployeeNotice(data?.error || 'تعذر تقديم طلب التسجيل.'); setEmployeeNoticeType('error'); return }
+    setEmployeeRequestId(data.request_id)
+    setEmployeeNotice('تم التحقق من الكود والاسم في سجل الموظفين. أكمل إنشاء كلمة المرور لإرسال طلبك إلى مدير المنصة.'); setEmployeeNoticeType('success'); setScreen('employeeVerify')
   }
   const verifyEmployeeRegistration = async (event: React.FormEvent) => {
     event.preventDefault(); if (!supabase || employeeBusy) return
     if (employeePassword !== employeePasswordConfirm) { setEmployeeNotice('كلمتا المرور غير متطابقتين.'); setEmployeeNoticeType('error'); return }
     setEmployeeBusy(true); setEmployeeNotice('')
-    const { data, error } = await supabase.functions.invoke('employee-account-onboarding', { body: { action: 'verify', request_id: employeeRequestId, employee_code: employeeCode.trim(), otp: employeeOtp.trim(), password: employeePassword, job_title: employeeJobTitle.trim(), department_label: employeeDepartment.trim(), section_name: employeeSection.trim(), shift_label: employeeShift.trim(), employee_category: employeeCategory, direct_manager_name: employeeDirectManagerName.trim() } })
+    const { data, error } = await supabase.functions.invoke('employee-account-onboarding', { body: { action: 'verify', request_id: employeeRequestId, employee_code: employeeCode.trim(), password: employeePassword, job_title: employeeJobTitle.trim(), department_label: employeeDepartment.trim(), section_name: employeeSection.trim(), shift_label: employeeShift.trim(), employee_category: employeeCategory, direct_manager_name: employeeDirectManagerName.trim() } })
     setEmployeeBusy(false)
     if (error || data?.error) { setEmployeeNotice(data?.error || 'تعذر إتمام التسجيل.'); setEmployeeNoticeType('error'); return }
-    setEmployeePassword(''); setEmployeePasswordConfirm(''); setEmployeeOtp('')
+    setEmployeePassword(''); setEmployeePasswordConfirm('')
     setEmployeeNotice(data?.message || 'تم إنشاء الحساب وإرسال طلب الاعتماد.'); setEmployeeNoticeType('success'); setScreen('portal')
   }
   const signInEmployee = async (event: React.FormEvent) => {
@@ -1201,8 +1199,8 @@ function App() {
       <button type="button" className="employee-setup-back" onClick={() => { setEmployeeNotice(''); setScreen(verifying ? 'employeeSignup' : 'portal') }}><ArrowRight size={17}/> {verifying ? 'العودة للخطوة السابقة' : 'العودة للواجهة الرئيسية'}</button>
       <form className="employee-setup-card" onSubmit={verifying ? verifyEmployeeRegistration : startEmployeeRegistration}>
         <div className="employee-setup-icon">{verifying ? <CheckCircle2 size={28}/> : <ShieldCheck size={28}/>}</div>
-        <span className="employee-portal-eyebrow">تسجيل الموظفين الرسميين</span><h1>{verifying ? 'تأكيد ملكية الحساب' : 'إنشاء حساب موظف'}</h1>
-        <p>{verifying ? 'أدخل الرمز المرسل إلى ' + employeeMaskedEmail + ' ثم أنشئ كلمة مرورك.' : 'أدخل بياناتك الوظيفية كما هي في الواقع، وستراجعها إدارة المنصة قبل تفعيل الحساب.'}</p>
+        <span className="employee-portal-eyebrow">تسجيل الموظفين الرسميين</span><h1>{verifying ? 'إنشاء كلمة مرور الحساب' : 'إنشاء حساب موظف'}</h1>
+        <p>{verifying ? 'أنشئ كلمة مرور خاصة بك. بعد الإرسال سيصل طلبك إلى مدير المنصة للمراجعة والاعتماد اليدوي.' : 'أدخل بياناتك الوظيفية كما هي في الواقع، وستراجعها إدارة المنصة قبل تفعيل الحساب.'}</p>
         {!verifying ? <><label>الكود الوظيفي<input inputMode="numeric" value={employeeCode} onChange={e => setEmployeeCode(e.target.value.replace(/\D/g,'').slice(0,8))} placeholder="مثال: 1001" required minLength={4}/></label><label>الاسم الرباعي<input value={employeeFullName} onChange={e => setEmployeeFullName(e.target.value)} placeholder="الاسم كما هو في سجل الشركة" required minLength={5}/></label>
           <label>الإدارة<input value={employeeDepartment} onChange={e => setEmployeeDepartment(e.target.value)} placeholder="الإدارة التي تتبع لها" required/></label>
           <label>القسم<input value={employeeSection} onChange={e => setEmployeeSection(e.target.value)} placeholder="القسم الفعلي الذي تعمل فيه" required/></label>
@@ -1210,9 +1208,9 @@ function App() {
           <label>المسمى الوظيفي<input value={employeeJobTitle} onChange={e => setEmployeeJobTitle(e.target.value)} placeholder="مثال: عامل، مشغل، مساعد..." required/></label>
           <label>الفئة الوظيفية<select value={employeeCategory} onChange={e => setEmployeeCategory(e.target.value)}><option value="worker">عمالة</option><option value="supervisor">مشرف</option><option value="administrative">إداري</option></select></label>
           <label>اسم المسؤول المباشر<input value={employeeDirectManagerName} onChange={e => setEmployeeDirectManagerName(e.target.value)} placeholder="اسم المسؤول المباشر كما هو في الشركة" required/></label>
-          <div className="employee-setup-hint"><ShieldCheck size={16}/> لا تحتاج إلى إدخال البريد أو رقم الجوال. يُرسل رمز التحقق إلى وسيلة التواصل المسجلة مسبقاً لدى الموارد البشرية. الإرسال الحالي عبر البريد الإلكتروني، وسيُفعّل SMS عند ربط بوابة الرسائل المعتمدة.</div></> : <><label>رمز التحقق (6 أرقام)<input inputMode="numeric" autoComplete="one-time-code" value={employeeOtp} onChange={e => setEmployeeOtp(e.target.value.replace(/\D/g,'').slice(0,6))} placeholder="000000" required minLength={6}/></label><label>كلمة المرور<input type="password" autoComplete="new-password" value={employeePassword} onChange={e => setEmployeePassword(e.target.value)} placeholder="10 أحرف على الأقل" required minLength={10}/></label><label>تأكيد كلمة المرور<input type="password" autoComplete="new-password" value={employeePasswordConfirm} onChange={e => setEmployeePasswordConfirm(e.target.value)} placeholder="أعد كتابة كلمة المرور" required minLength={10}/></label><div className="employee-setup-hint"><ShieldCheck size={16}/> بعد التسجيل يبقى الحساب بانتظار اعتماد مدير المنصة.</div></>}
+          <div className="employee-setup-hint"><ShieldCheck size={16}/> لا يلزم بريد إلكتروني أو رقم جوال أو رمز تحقق. بعد إنشاء كلمة المرور يراجع مدير المنصة بيانات الموظف ويعتمد الحساب يدوياً قبل تفعيل الدخول.</div></> : <><label>كلمة المرور<input type="password" autoComplete="new-password" value={employeePassword} onChange={e => setEmployeePassword(e.target.value)} placeholder="10 أحرف على الأقل" required minLength={10}/></label><label>تأكيد كلمة المرور<input type="password" autoComplete="new-password" value={employeePasswordConfirm} onChange={e => setEmployeePasswordConfirm(e.target.value)} placeholder="أعد كتابة كلمة المرور" required minLength={10}/></label><div className="employee-setup-hint"><ShieldCheck size={16}/> بعد التسجيل يبقى الحساب بانتظار اعتماد مدير المنصة.</div></>}
         {employeeNotice && <p role="status" className={'employee-setup-message ' + employeeNoticeType}>{employeeNotice}</p>}
-        <button className="employee-portal-primary" type="submit" disabled={employeeBusy}>{employeeBusy ? 'جارٍ المعالجة...' : verifying ? 'تأكيد الرمز وإنشاء الحساب' : 'متابعة وإرسال رمز التحقق'}</button>
+        <button className="employee-portal-primary" type="submit" disabled={employeeBusy}>{employeeBusy ? 'جارٍ المعالجة...' : verifying ? 'إنشاء الحساب وإرسال طلب الاعتماد' : 'متابعة التسجيل'}</button>
       </form></section></main>
   }
   if (screen === 'employeeHome') return <main className="employee-portal-shell" dir="rtl"><div className="employee-account-welcome"><div><b>مرحباً بك في خدمات الموظفين</b><span>الكود الوظيفي: {activeEmployeeAccount?.employee_code} · {activeEmployeeAccount?.employee?.full_name || ''}</span><small>الصلاحية: {activeEmployeeAccount?.access_scope === 'direct_manager' ? 'طلب إجازة واعتماد طلبات الموظفين التابعين لك' : 'طلب إجازة فقط'}</small></div><button className="employee-portal-secondary" onClick={async () => { await supabase?.auth.signOut(); setActiveEmployeeAccount(null); setScreen('portal') }}>تسجيل الخروج</button></div><LeaveManagement mode="employee" /></main>
