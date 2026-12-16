@@ -293,8 +293,18 @@ function App() {
     event.preventDefault(); if (!supabase || employeeBusy) return
     setEmployeeBusy(true); setEmployeeNotice('')
     const { data, error } = await supabase.functions.invoke('employee-account-onboarding', { body: { action: 'start', employee_code: employeeCode.trim(), full_name: employeeFullName.trim(), job_title: employeeJobTitle.trim(), department_label: employeeDepartment.trim(), section_name: employeeSection.trim(), shift_label: employeeShift.trim(), employee_category: employeeCategory, direct_manager_name: employeeDirectManagerName.trim() } })
+    let serverMessage = data?.error || ''
+    if (error && !serverMessage) {
+      try {
+        const response = (error as any).context
+        if (response && typeof response.json === 'function') {
+          const payload = await response.json()
+          serverMessage = payload?.error || payload?.message || ''
+        }
+      } catch { /* Keep the safe fallback below when the response body is unavailable. */ }
+    }
     setEmployeeBusy(false)
-    if (error || data?.error) { setEmployeeNotice(data?.error || 'تعذر تقديم طلب التسجيل.'); setEmployeeNoticeType('error'); return }
+    if (error || data?.error) { setEmployeeNotice(serverMessage || 'تعذر تقديم طلب التسجيل. تحقق من الكود والاسم كما هما في كشف الموظفين، ثم أعد المحاولة.'); setEmployeeNoticeType('error'); return }
     setEmployeeRequestId(data.request_id)
     setEmployeeNotice('تم التحقق من الكود والاسم في سجل الموظفين. أكمل إنشاء كلمة المرور لإرسال طلبك إلى مدير المنصة.'); setEmployeeNoticeType('success'); setScreen('employeeVerify')
   }
