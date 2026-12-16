@@ -5,12 +5,14 @@ import './LeaveManagement.css'
 type Props = { mode: 'admin' | 'employee' }
 type DirectoryRow = { id:string; user_id:string; display_name:string; employee_code:string|null; role_key:string; department_label:string|null; is_active:boolean }
 type ApprovalRow = { id:string; request_id:string; stage_key:string; stage_order:number; approver_user_id:string; status:string; comments:string|null; signature_name:string|null; signed_at:string|null; is_delegate:boolean }
-type RequestRow = { id:string; submitted_by:string|null; employee_full_name:string; employee_no_snapshot:string; department_name_snapshot:string|null; job_title_snapshot:string|null; employee_category:string; section_name:string|null; shift_name:string|null; leave_type:string; start_date:string; end_date:string; reason:string|null; status:string; substitute_name:string; substitute_signature:string; archived_at:string|null; is_extension:boolean; created_at:string }
+type RequestRow = { id:string; submitted_by:string|null; employee_full_name:string; employee_no_snapshot:string; department_name_snapshot:string|null; job_title_snapshot:string|null; employee_category:string; section_name:string|null; shift_name:string|null; leave_type:string; start_date:string; end_date:string; reason:string|null; status:string; substitute_name:string; substitute_employee_no:string|null; substitute_signature:string; archived_at:string|null; is_extension:boolean; created_at:string; return_status:string; return_confirmed_at:string|null }
 const leaveTypes:Record<string,string>={special:'إجازة خاصة',sick:'إجازة مرضية',groom:'إجازة عريس',umrah_hajj:'إجازة عمرة أو حج'}
 const stageLabels:Record<string,string>={direct_manager:'المسؤول المباشر',department_manager:'مدير الإدارة / من ينوبه',general_manager:'مدير عام الإدارة / من ينوبه',timekeeper:'مراقب الدوام',hr_manager:'مدير الموارد البشرية / من ينوبه'}
 const roleLabels:Record<string,string>={direct_manager:'مسؤول مباشر',supervisor:'مشرف إدارة',supervisor_delegate:'نائب مشرف إدارة',department_manager:'مدير إدارة',department_manager_delegate:'نائب مدير إدارة',general_manager:'مدير عام الإدارة',general_manager_delegate:'نائب مدير عام الإدارة',timekeeper:'مراقب دوام',shift_matcher:'مطابق دوام الوردية',hr_manager:'مدير الموارد البشرية',hr_manager_delegate:'نائب مدير الموارد البشرية'}
 const categoryLabels:Record<string,string>={worker:'عمالة',supervisor:'مشرف',administrative:'إداري'}
 const dateLabel=(v:string)=>v?new Date(v+'T00:00:00').toLocaleDateString('ar'): '—'
+const VAPID_PUBLIC_KEY='BJfr-eWGMnygsiin1UC2SrUDDs9VFUdksSqJhAIpk_6aOyRkK2J_ZeVb6_1YjI70IoWE99vGMRIFbCAFTYC9d7w'
+const urlBase64ToUint8Array=(value:string)=>{const padding='='.repeat((4-value.length%4)%4);const raw=atob((value+padding).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from([...raw].map(c=>c.charCodeAt(0)))}
 const esc=(v:any)=>String(v??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!))
 const nextRole=(stage:string,category:string,order:number)=>stage==='direct_manager'?(category==='administrative'?['department_manager','department_manager_delegate']:['general_manager','general_manager_delegate']):stage==='department_manager'||(stage==='general_manager'&&order===2)?['timekeeper']:stage==='timekeeper'?(category==='administrative'?['general_manager','general_manager_delegate']:['hr_manager','hr_manager_delegate']):[]
 const nextStageLabel=(stage:string,category:string,order:number)=>stage==='direct_manager'?(category==='administrative'?'اختيار مدير الإدارة أو من ينوبه':'اختيار مدير عام الإدارة أو من ينوبه'):stage==='department_manager'||(stage==='general_manager'&&order===2)?'اختيار مراقب الدوام':stage==='timekeeper'?(category==='administrative'?'اختيار المدير العام أو من ينوبه للاعتماد النهائي':'اختيار مدير الموارد البشرية أو من ينوبه للاعتماد النهائي'):'اعتماد نهائي'
@@ -30,8 +32,20 @@ export default function LeaveManagementV2({mode}:Props){
   const [signatures,setSignatures]=useState<Record<string,string>>({})
   const [comments,setComments]=useState<Record<string,string>>({})
   const [nextUsers,setNextUsers]=useState<Record<string,string>>({})
-  const [directoryForm,setDirectoryForm]=useState({email:'',display_name:'',employee_code:'',role_key:'direct_manager',department_label:''})
-  const [form,setForm]=useState({employee_full_name:'',employee_no:'',department_name:'',job_title:'',employee_category:'worker',section_name:'',shift_name:'',leave_type:'special',start_date:'',end_date:'',reason:'',substitute_name:'',substitute_signature:'',direct_manager_user_id:'',parent_request_id:''})
+  const [directoryForm,setDirectoryForm]=useState({email:'',display_name:'',employee_code:'',role_key:'direct_manager',department_label:'',shift_label:''})
+  const [employeeIdentity,setEmployeeIdentity]=useState<any>(null)
+  const [identityCode,setIdentityCode]=useState('')
+  const [identityName,setIdentityName]=useState('')
+  const [pushEnabled,setPushEnabled]=useState(false)
+  const [rosterImportBusy,setRosterImportBusy]=useState(false)
+  const [form,setForm]=useState({employee_full_name:'',employee_no:'',department_name:'',job_title:'',employee_category:'worker',section_name:'',shift_name:'',leave_type:'special',start_date:'',end_date:'',reason:'',substitute_name:'',substitute_employee_no:'',substitute_signature:'',direct_manager_user_id:'',parent_request_id:''})
+
+  const loadEmployeeIdentity=useCallback(async(current:any)=>{
+    if(!supabase||mode!=='employee'||!current)return
+    const {data}=await supabase.rpc('hr_get_my_leave_employee')
+    if(data){setEmployeeIdentity(data);setForm(old=>({...old,employee_full_name:data.full_name,employee_no:data.employee_no}))}
+    else setEmployeeIdentity(null)
+  },[mode])
 
   const loadDirectory=useCallback(async()=>{
     if(!supabase)return
@@ -47,7 +61,7 @@ export default function LeaveManagementV2({mode}:Props){
       supabase.from('hr_leave_approver_directory').select('id,user_id,display_name,employee_code,role_key,department_label,is_active').eq('is_active',true).order('display_name'),
       supabase.from('hr_leave_approvals').select('id,request_id,stage_key,stage_order,approver_user_id,status,comments,signature_name,signed_at,is_delegate').eq('approver_user_id',current.id).eq('status','pending').order('stage_order'),
       supabase.from('hr_notifications').select('id,title,body,created_at,read_at,request_id').eq('user_id',current.id).order('created_at',{ascending:false}).limit(30),
-      supabase.from('hr_leave_requests').select('id,submitted_by,employee_full_name,employee_no_snapshot,department_name_snapshot,job_title_snapshot,employee_category,section_name,shift_name,leave_type,start_date,end_date,reason,status,substitute_name,substitute_signature,archived_at,is_extension,created_at').eq('submitted_by',current.id).order('created_at',{ascending:false}).limit(100)
+      supabase.from('hr_leave_requests').select('id,submitted_by,employee_full_name,employee_no_snapshot,department_name_snapshot,job_title_snapshot,employee_category,section_name,shift_name,leave_type,start_date,end_date,reason,status,substitute_name,substitute_employee_no,substitute_signature,archived_at,is_extension,created_at,return_status,return_confirmed_at').eq('submitted_by',current.id).order('created_at',{ascending:false}).limit(100)
     ])
     if(d.error)setNotice('تعذر تحميل دليل المعتمدين: '+d.error.message)
     if(a.error)setNotice('تعذر تحميل الاعتمادات: '+a.error.message)
@@ -56,7 +70,7 @@ export default function LeaveManagementV2({mode}:Props){
     setNotifications(n.data||[])
     setRequests((h.data||[]) as RequestRow[])
     if(current.app_metadata?.role==='admin'){
-      const {data:archiveRows,error:archiveError}=await supabase.from('hr_leave_requests').select('id,submitted_by,employee_full_name,employee_no_snapshot,department_name_snapshot,job_title_snapshot,employee_category,section_name,shift_name,leave_type,start_date,end_date,reason,status,substitute_name,substitute_signature,archived_at,is_extension,created_at').not('archived_at','is',null).order('archived_at',{ascending:false}).limit(500)
+      const {data:archiveRows,error:archiveError}=await supabase.from('hr_leave_requests').select('id,submitted_by,employee_full_name,employee_no_snapshot,department_name_snapshot,job_title_snapshot,employee_category,section_name,shift_name,leave_type,start_date,end_date,reason,status,substitute_name,substitute_employee_no,substitute_signature,archived_at,is_extension,created_at,return_status,return_confirmed_at').not('archived_at','is',null).order('archived_at',{ascending:false}).limit(500)
       if(archiveError)setNotice('تعذر تحميل الأرشيف: '+archiveError.message)
       setArchivedRequests((archiveRows||[]) as RequestRow[])
     }else setArchivedRequests([])
@@ -65,7 +79,7 @@ export default function LeaveManagementV2({mode}:Props){
 
   const loadRequestsForApprovals=useCallback(async(ids:string[])=>{
     if(!supabase||!ids.length)return []
-    const {data,error}=await supabase.from('hr_leave_requests').select('id,submitted_by,employee_full_name,employee_no_snapshot,department_name_snapshot,job_title_snapshot,employee_category,section_name,shift_name,leave_type,start_date,end_date,reason,status,substitute_name,substitute_signature,archived_at,is_extension,created_at').in('id',ids)
+    const {data,error}=await supabase.from('hr_leave_requests').select('id,submitted_by,employee_full_name,employee_no_snapshot,department_name_snapshot,job_title_snapshot,employee_category,section_name,shift_name,leave_type,start_date,end_date,reason,status,substitute_name,substitute_employee_no,substitute_signature,archived_at,is_extension,created_at,return_status,return_confirmed_at').in('id',ids)
     if(error){setNotice('تعذر تحميل تفاصيل الطلبات: '+error.message);return []}
     return (data||[]) as RequestRow[]
   },[])
@@ -78,15 +92,15 @@ export default function LeaveManagementV2({mode}:Props){
       if(!alive)return
       const current=data.session?.user||null
       setUser(current)
-      if(current)await loadData(current)
+      if(current){await loadData(current);await loadEmployeeIdentity(current)}
     })
     const {data:listener}=supabase.auth.onAuthStateChange((_event,session)=>{
       const current=session?.user||null
       setUser(current)
-      if(current)void loadData(current)
+      if(current){void loadData(current);void loadEmployeeIdentity(current)}
     })
     return()=>{alive=false;listener.subscription.unsubscribe()}
-  },[loadData])
+  },[loadData,loadEmployeeIdentity])
 
   useEffect(()=>{
     if(!user||mode!=='admin')return
@@ -115,7 +129,7 @@ export default function LeaveManagementV2({mode}:Props){
     const {data,error}=await supabase.auth.signInWithPassword({email:email.trim(),password})
     setBusy(false)
     if(error){setNotice('تعذر تسجيل الدخول: '+error.message);return}
-    setUser(data.user);await loadData(data.user)
+    setUser(data.user);await loadData(data.user);await loadEmployeeIdentity(data.user)
   }
 
   async function submitRequest(e:React.FormEvent){
@@ -128,7 +142,7 @@ export default function LeaveManagementV2({mode}:Props){
       p_employee_full_name:form.employee_full_name,p_employee_no:form.employee_no,p_department_name:form.department_name,
       p_job_title:form.job_title,p_employee_category:form.employee_category,p_section_name:form.section_name,p_shift_name:form.shift_name,
       p_leave_type:form.leave_type,p_start_date:form.start_date,p_end_date:form.end_date,p_reason:form.reason,
-      p_substitute_name:form.substitute_name,p_substitute_signature:form.substitute_signature,
+      p_substitute_name:form.substitute_name,p_substitute_employee_no:form.substitute_employee_no||null,p_substitute_signature:form.substitute_signature,
       p_direct_manager_user_id:form.direct_manager_user_id,p_is_extension:Boolean(form.parent_request_id),
       p_parent_request_id:form.parent_request_id||null
     })
@@ -136,7 +150,7 @@ export default function LeaveManagementV2({mode}:Props){
     if(error){setNotice('لم يتم إرسال الطلب: '+error.message);return}
     await supabase.functions.invoke('send-hr-leave-push',{body:{request_id:data}})
     setNotice('تم إرسال الطلب بنجاح إلى المسؤول المباشر، وسيظهر في شاشة اعتماده.')
-    setForm({employee_full_name:'',employee_no:'',department_name:'',job_title:'',employee_category:'worker',section_name:'',shift_name:'',leave_type:'special',start_date:'',end_date:'',reason:'',substitute_name:'',substitute_signature:'',direct_manager_user_id:'',parent_request_id:''})
+    setForm({employee_full_name:'',employee_no:'',department_name:'',job_title:'',employee_category:'worker',section_name:'',shift_name:'',leave_type:'special',start_date:'',end_date:'',reason:'',substitute_name:'',substitute_employee_no:'',substitute_signature:'',direct_manager_user_id:'',parent_request_id:''})
     await loadData(user)
   }
 
@@ -145,12 +159,12 @@ export default function LeaveManagementV2({mode}:Props){
     setBusy(true);setNotice('')
     const {error}=await supabase.rpc('hr_admin_upsert_leave_approver_by_email',{
       p_user_email:directoryForm.email,p_display_name:directoryForm.display_name,p_employee_code:directoryForm.employee_code||null,
-      p_role_key:directoryForm.role_key,p_department_id:null,p_department_label:directoryForm.department_label||null
+      p_role_key:directoryForm.role_key,p_department_id:null,p_department_label:directoryForm.department_label||null,p_shift_label:directoryForm.shift_label||null
     })
     setBusy(false)
     if(error){setNotice('تعذر حفظ المعتمد: '+error.message);return}
     setNotice('تم تسجيل المعتمد وربط صلاحية مسار الإجازات بنجاح.')
-    setDirectoryForm({email:'',display_name:'',employee_code:'',role_key:'direct_manager',department_label:''})
+    setDirectoryForm({email:'',display_name:'',employee_code:'',role_key:'direct_manager',department_label:'',shift_label:''})
     await loadDirectory()
   }
 
