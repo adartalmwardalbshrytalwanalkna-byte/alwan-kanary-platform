@@ -89,13 +89,14 @@ export default function LeaveManagementV2({mode}:Props){
 
   useEffect(()=>{
     if(!supabase||!user)return
-    const channel=supabase.channel('leave-workflow-'+user.id)
+    const client=supabase
+    const channel=client.channel('leave-workflow-'+user.id)
       .on('postgres_changes',{event:'INSERT',schema:'public',table:'hr_notifications',filter:'user_id=eq.'+user.id},payload=>{
         setNotifications(old=>[payload.new as any,...old].slice(0,30))
         if('Notification'in window&&Notification.permission==='granted')new Notification((payload.new as any).title,{body:(payload.new as any).body})
         void loadData(user)
       }).subscribe()
-    return()=>{void supabase.removeChannel(channel)}
+    return()=>{void client.removeChannel(channel)}
   },[user,loadData])
 
   const isAdmin=user?.app_metadata?.role==='admin'
@@ -193,10 +194,11 @@ export default function LeaveManagementV2({mode}:Props){
   }
 
   if(!supabase)return <section className="leave-page" dir="rtl"><p>تعذر الاتصال بقاعدة البيانات.</p></section>
+  const client=supabase
   if(!user)return <main className="leave-page" dir="rtl"><section className="leave-login"><h1>{mode==='employee'?'بوابة طلبات الإجازات':'بوابة اعتماد الإجازات'}</h1><p>شركة ألوان الكناري للصناعات الغذائية</p><form onSubmit={signIn}><label>البريد الإلكتروني<input type="email" value={email} onChange={e=>setEmail(e.target.value)} required/></label><label>كلمة المرور<input type="password" value={password} onChange={e=>setPassword(e.target.value)} required/></label><button disabled={busy}>{busy?'جارٍ الدخول...':'تسجيل الدخول'}</button></form>{notice&&<p className="leave-notice">{notice}</p>}</section></main>
 
   return <main className="leave-page" dir="rtl">
-    <header className="leave-header"><div><span>شركة ألوان الكناري للصناعات الغذائية</span><h1>{mode==='admin'?'إدارة الإجازات ومسارات الاعتماد':'بوابة الموظف — الإجازات والبدلاء'}</h1><p>{mode==='admin'?'اعتمادات متتابعة باختيار المعتمد التالي في كل مرحلة':'تقديم الطلب ومتابعة حالته دون الحاجة إلى ملف موظف مسبق'}</p></div><div className="leave-header-actions">{unread>0&&<span className="leave-unread">إشعارات غير مقروءة: {unread}</span>}<button className="leave-quiet" onClick={()=>void loadData(user)}>تحديث</button><button className="leave-quiet" onClick={async()=>{await supabase.auth.signOut();setUser(null)}}>تسجيل الخروج</button></div></header>
+    <header className="leave-header"><div><span>شركة ألوان الكناري للصناعات الغذائية</span><h1>{mode==='admin'?'إدارة الإجازات ومسارات الاعتماد':'بوابة الموظف — الإجازات والبدلاء'}</h1><p>{mode==='admin'?'اعتمادات متتابعة باختيار المعتمد التالي في كل مرحلة':'تقديم الطلب ومتابعة حالته دون الحاجة إلى ملف موظف مسبق'}</p></div><div className="leave-header-actions">{unread>0&&<span className="leave-unread">إشعارات غير مقروءة: {unread}</span>}<button className="leave-quiet" onClick={()=>void loadData(user)}>تحديث</button><button className="leave-quiet" onClick={async()=>{await client.auth.signOut();setUser(null)}}>تسجيل الخروج</button></div></header>
     {notice&&<div className="leave-notice" role="status">{notice}<button onClick={()=>setNotice('')}>إخفاء</button></div>}
     {mode==='admin'?<>
       <nav className="leave-tabs"><button className={tab==='approvals'?'active':''} onClick={()=>setTab('approvals')}>اعتماداتي ({approvals.length})</button>{isAdmin&&<button className={tab==='directory'?'active':''} onClick={()=>setTab('directory')}>دليل المعتمدين</button>}<button className="leave-quiet" onClick={()=>void loadData(user)}>تحديث</button></nav>
