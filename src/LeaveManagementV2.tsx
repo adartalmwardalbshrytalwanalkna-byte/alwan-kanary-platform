@@ -123,6 +123,82 @@ export default function LeaveManagementV2({mode}:Props){
   const unread=notifications.filter(n=>!n.read_at).length
   const approvedRequests=useMemo(()=>requests.filter(r=>r.status==='approved'),[requests])
 
+  async function loadEmployeeVerification(){
+    if(!supabase||!user||mode!=='employee')return
+    const {data}=await supabase.rpc('hr_get_my_leave_employee')
+    if(data){setEmployeeIdentity(data);setForm(old=>({...old,employee_full_name:data.full_name,employee_no:data.employee_no}))}
+    else setEmployeeIdentity(null)
+  }
+
+  async function verifyEmployee(e:React.FormEvent){
+    e.preventDefault();if(!supabase||!user)return
+    setBusy(true);setNotice('')
+    const {data,error}=await supabase.rpc('hr_link_my_leave_employee',{p_employee_no:identityCode.trim(),p_full_name:identityName.trim()})
+    setBusy(false)
+    if(error){setNotice('تعذر التحقق من بيانات الموظف: '+error.message);return}
+    setEmployeeIdentity(data);setForm(old=>({...old,employee_full_name:data.full_name,employee_no:data.employee_no}))
+    setNotice('تم التحقق من صفة الموظف وربط الحساب الوظيفي بنجاح.')
+  }
+
+  async function enablePush(){
+    if(!supabase||!user)return
+    if(!('Notification'in window)||!('serviceWorker'in navigator)||!('PushManager'in window)){
+      setNotice('هذا المتصفح لا يدعم الإشعارات الفورية. استخدم متصفحاً حديثاً وثبّت المنصة على الشاشة الرئيسية إن لزم.')
+      return
+    }
+    try{
+      const permission=await Notification.requestPermission()
+      if(permission!=='granted'){setNotice('لم يتم منح إذن الإشعارات لهذا الجهاز.');return}
+      const registration=await navigator.serviceWorker.register('/sw.js')
+      const ready=await navigator.serviceWorker.ready
+      let subscription=await ready.pushManager.getSubscription()
+      if(!subscription)subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlBase64ToUint8Array(VAPID_PUBLIC_KEY)})
+      const json=subscription.toJSON()
+      if(!json.endpoint||!json.keys?.p256dh||!json.keys?.auth)throw new Error('تعذر قراءة بيانات اشتراك الإشعارات')
+      const {error}=await supabase.from('hr_push_subscriptions').upsert({user_id:user.id,endpoint:json.endpoint,p256dh:json.keys.p256dh,auth:json.keys.auth},{onConflict:'endpoint'})
+      if(error)throw error
+      setPushEnabled(true);setNotice('تم تفعيل الإشعارات الفورية على هذا الجهاز بنجاح.')
+    }catch(error:any){setNotice('تعذر تفعيل إشعارات هذا الجهاز: '+(error?.message||'خطأ غير معروف'))}
+  }
+
+  async function dispatchPush(requestId:string){
+    if(!supabase)return 'لا يوجد اتصال بقاعدة البيانات'
+    const {error}=await supabase.functions.invoke('send-hr-leave-push',{body:{request_id:requestId}})
+    return error?.message||''
+  }
+
+  async function importRosterFile(e:React.ChangeEvent<HTMLInputElement>){
+    const file=e.target.files?.[0];if(!file||!supabase)return
+    setRosterImportBusy(true);setNotice('')
+    try{
+      const content=(await file.text()).replace(/^\\uFEFF/,'')
+      const lines=content.split(/\\r?\\n/).filter(x=>x.trim())
+      if(lines.length<2)throw new Error('الملف لا يحتوي على سجلات')
+      const delimiter=lines[0].includes(';')?';':','
+      const cells=(line:string)=>line.split(delimiter).map(x=>x.trim().replace(/^"|"$/g,'').replace(/""/g,'"'))
+      const headers=cells(lines[0])
+      const codeIndex=headers.findIndex(x=>x.includes('رقم الموظف')||x.toLowerCase()==='employee_no')
+      const nameIndex=headers.findIndex(x=>x.includes('اسم الموظف')||x.toLowerCase()==='full_name')
+      if(codeIndex<0||nameIndex<0)throw new Error('يجب أن يحتوي الملف على عمودي رقم الموظف واسم الموظف')
+      const rows=lines.slice(1).map(cells).filter(x=>x[codeIndex]&&x[nameIndex]).map(x=>({employee_no:x[codeIndex],full_name:x[nameIndex]}))
+      if(!rows.length)throw new Error('لم يتم العثور على بيانات موظفين صالحة')
+      const {data,error}=await supabase.rpc('hr_admin_import_leave_employee_roster',{p_rows:rows})
+      if(error)throw error
+      setNotice('تم استيراد وتحديث '+data+' سجل تحقق مختصر. لم تُنشأ ملفات موارد بشرية تفصيلية.')
+    }catch(error:any){setNotice('تعذر استيراد القائمة: '+(error?.message||'تحقق من صيغة CSV'))}
+    finally{setRosterImportBusy(false);e.target.value=''}
+  }
+
+  async function confirmReturn(r:RequestRow){
+    if(!supabase||!user)return
+    setBusy(true)
+    const {error}=await supabase.rpc('hr_confirm_leave_return',{p_request_id:r.id,p_note:null})
+    setBusy(false)
+    if(error){setNotice('تعذر تسجيل مباشرة العمل: '+error.message);return}
+    setNotice('تم تسجيل تأكيد العودة وإشعار الأطراف المعنية.')
+    await loadData(user)
+  }
+
   async function signIn(e:React.FormEvent){
     e.preventDefault();if(!supabase)return
     setBusy(true);setNotice('')
