@@ -192,6 +192,21 @@ export default function LeaveManagementV2({mode}:Props){
     await loadData(user)
   }
 
+  async function signUpEmployee(){
+    if(!supabase||mode!=='employee'){return}
+    if(!email.trim()||password.length<8){setNotice('أدخل البريد الإلكتروني وكلمة مرور لا تقل عن 8 أحرف.');return}
+    setBusy(true);setNotice('')
+    const {data,error}=await supabase.auth.signUp({email:email.trim(),password})
+    setBusy(false)
+    if(error){setNotice('تعذر إنشاء الحساب: '+error.message);return}
+    if(data.session&&data.user){
+      setUser(data.user);await loadData(data.user);await loadEmployeeIdentity(data.user)
+      setNotice('تم إنشاء الحساب. أكمل التحقق من الاسم والكود الوظيفي.')
+    }else{
+      setNotice('تم إرسال طلب إنشاء الحساب. تحقق من بريدك الإلكتروني لتأكيده، ثم سجل الدخول وأكمل التحقق الوظيفي.')
+    }
+  }
+
   async function signIn(e:React.FormEvent){
     e.preventDefault();if(!supabase)return
     setBusy(true);setNotice('')
@@ -290,7 +305,7 @@ export default function LeaveManagementV2({mode}:Props){
 
   if(!supabase)return <section className="leave-page" dir="rtl"><p>تعذر الاتصال بقاعدة البيانات.</p></section>
   const client=supabase
-  if(!user)return <main className="leave-page" dir="rtl"><section className="leave-login"><h1>{mode==='employee'?'بوابة طلبات الإجازات':'بوابة اعتماد الإجازات'}</h1><p>شركة ألوان الكناري للصناعات الغذائية</p><form onSubmit={signIn}><label>البريد الإلكتروني<input type="email" value={email} onChange={e=>setEmail(e.target.value)} required/></label><label>كلمة المرور<input type="password" value={password} onChange={e=>setPassword(e.target.value)} required/></label><button disabled={busy}>{busy?'جارٍ الدخول...':'تسجيل الدخول'}</button></form>{notice&&<p className="leave-notice">{notice}</p>}</section></main>
+  if(!user)return <main className="leave-page" dir="rtl"><section className="leave-login"><h1>{mode==='employee'?'بوابة طلبات الإجازات':'بوابة اعتماد الإجازات'}</h1><p>شركة ألوان الكناري للصناعات الغذائية</p><form onSubmit={signIn}><label>البريد الإلكتروني<input type="email" value={email} onChange={e=>setEmail(e.target.value)} required/></label><label>كلمة المرور<input type="password" value={password} onChange={e=>setPassword(e.target.value)} required/></label><button disabled={busy}>{busy?'جارٍ الدخول...':'تسجيل الدخول'}</button></form>{mode==='employee'&&<button type="button" className="leave-quiet" disabled={busy} onClick={()=>void signUpEmployee()}>إنشاء حساب موظف جديد</button>}{notice&&<p className="leave-notice">{notice}</p>}</section></main>
 
   if(mode==='employee'&&!employeeIdentity)return <main className="leave-page" dir="rtl"><section className="leave-login"><h1>التحقق من الموظف الرسمي</h1><p>أدخل الاسم الكامل والكود الوظيفي كما وردا في سجل الشركة. لا تُنشأ لك بطاقة موارد بشرية جديدة.</p><form onSubmit={verifyEmployee}><label>الكود الوظيفي<input required value={identityCode} onChange={e=>setIdentityCode(e.target.value)} /></label><label>الاسم الكامل<input required value={identityName} onChange={e=>setIdentityName(e.target.value)} /></label><button disabled={busy}>{busy?'جارٍ التحقق...':'تحقق وفعّل بوابة الإجازات'}</button></form>{notice&&<p className="leave-notice">{notice}</p>}<button className="leave-quiet" onClick={async()=>{await client.auth.signOut();setUser(null)}}>تسجيل الخروج</button></section></main>
 
