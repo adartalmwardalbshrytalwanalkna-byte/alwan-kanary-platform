@@ -43,7 +43,7 @@ export default function LeaveManagementV2({mode}:Props){
   const loadEmployeeIdentity=useCallback(async(current:any)=>{
     if(!supabase||mode!=='employee'||!current)return
     const {data}=await supabase.rpc('hr_get_my_leave_employee')
-    if(data){setEmployeeIdentity(data);setForm(old=>({...old,employee_full_name:data.full_name,employee_no:data.employee_no,department_name:data.department_label||'',job_title:data.job_title||'',employee_category:data.employee_category||'worker',section_name:data.section_name||'',shift_name:data.shift_name||''}))}
+    if(data){setEmployeeIdentity(data);setForm(old=>({...old,employee_full_name:data.full_name,employee_no:data.employee_no,department_name:data.department_label||'',job_title:data.job_title||'',employee_category:data.employee_category||'worker',section_name:data.section_name||'',shift_name:data.shift_name||'',direct_manager_user_id:data.direct_manager_user_id||''}))}
     else setEmployeeIdentity(null)
   },[mode])
 
