@@ -1376,3 +1376,91 @@ button:disabled { opacity: .62; cursor: not-allowed; }
     border-radius: 17px;
   }
 }
+
+
+/* Clear, touch-friendly step navigation for admin pages */
+.admin-step-navigation {
+  position: sticky;
+  top: 8px;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: min(100%, 1100px);
+  margin: 10px auto 16px;
+  padding: 10px 12px;
+  border: 1px solid #e5e9e5;
+  border-radius: 16px;
+  background: rgba(255,255,255,.96);
+  box-shadow: 0 5px 18px rgba(25,60,42,.08);
+  backdrop-filter: blur(10px);
+}
+.admin-step-navigation button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 8px 13px;
+  border: 1px solid #dfe7e1;
+  border-radius: 12px;
+  background: #f8fbf9;
+  color: #174d38;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background .15s ease, transform .15s ease, opacity .15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.admin-step-navigation button:active { transform: scale(.97); }
+.admin-step-navigation button:disabled { opacity: .4; cursor: not-allowed; }
+.admin-step-navigation .admin-step-home {
+  background: #174d38;
+  border-color: #174d38;
+  color: #fff;
+}
+.admin-step-current {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #294f3d;
+  font-size: 14px;
+  font-weight: 850;
+  text-align: center;
+}
+.admin-step-current > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.admin-step-dot {
+  width: 8px;
+  height: 8px;
+  min-width: 8px;
+  border-radius: 50%;
+  background: #c49b3d;
+  box-shadow: 0 0 0 4px #f8f0dc;
+}
+@media (max-width: 700px) {
+  .admin-step-navigation {
+    top: 4px;
+    gap: 6px;
+    margin: 7px auto 12px;
+    padding: 7px;
+    border-radius: 14px;
+  }
+  .admin-step-navigation button {
+    min-height: 40px;
+    padding: 7px 9px;
+    gap: 5px;
+    font-size: 11px;
+    border-radius: 10px;
+  }
+  .admin-step-navigation button svg { width: 16px; height: 16px; }
+  .admin-step-current { font-size: 12px; gap: 6px; }
+  .admin-step-dot { width: 7px; height: 7px; min-width: 7px; }
+}
