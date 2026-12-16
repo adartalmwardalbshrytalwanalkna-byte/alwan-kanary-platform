@@ -5,7 +5,7 @@ import { COMPANY_LOGO_DATA_URI } from './companyLogo'
 import './App.css'
 import LeaveManagement from './LeaveManagementV2'
 
-type Screen = 'portal' | 'register' | 'exam' | 'result' | 'candidateReview' | 'login' | 'reset' | 'dashboard' | 'link'
+type Screen = 'portal' | 'employeeSignup' | 'employeeVerify' | 'employeeHome' | 'register' | 'exam' | 'result' | 'candidateReview' | 'login' | 'reset' | 'dashboard' | 'link'
 type PlatformSettings = {
   company_name: string
   platform_title: string
@@ -204,7 +204,7 @@ function App() {
   const [questionBankError, setQuestionBankError] = useState('')
   const [adminSearch, setAdminSearch] = useState('')
   const [adminStatusFilter, setAdminStatusFilter] = useState('all')
-  const [adminView, setAdminView] = useState<'home'|'overview'|'ranking'|'employees'|'operations'|'contracts'|'cases'|'departments'|'feedback'|'audit'|'settings'|'control'|'reports'|'retakes'|'leaves'|'exceptions'>('home')
+  const [adminView, setAdminView] = useState<'home'|'overview'|'ranking'|'employees'|'operations'|'contracts'|'cases'|'departments'|'feedback'|'audit'|'settings'|'control'|'reports'|'retakes'|'leaves'|'exceptions'|'employeeAccounts'>('home')
   const [adminViewHistory, setAdminViewHistory] = useState<typeof adminView[]>([])
   const navigateAdminView = (view: typeof adminView) => { if (view !== adminView) setAdminViewHistory(history => [...history, adminView]); setAdminView(view); window.scrollTo({ top: 0, behavior: 'smooth' }) }
   const goBackAdminView = () => { if (adminViewHistory.length) { setAdminView(adminViewHistory[adminViewHistory.length - 1]); setAdminViewHistory(history => history.slice(0, -1)) } else { setAdminView('home') } window.scrollTo({ top: 0, behavior: 'smooth' }) }
@@ -258,6 +258,22 @@ function App() {
   const [installPrompt, setInstallPrompt] = useState<any>(null)
   const [appInstalled, setAppInstalled] = useState(false)
   const [employeeSetupOpen, setEmployeeSetupOpen] = useState(false)
+  const [employeeCode, setEmployeeCode] = useState('')
+  const [employeeFullName, setEmployeeFullName] = useState('')
+  const [employeeRequestId, setEmployeeRequestId] = useState('')
+  const [employeeMaskedEmail, setEmployeeMaskedEmail] = useState('')
+  const [employeeOtp, setEmployeeOtp] = useState('')
+  const [employeePassword, setEmployeePassword] = useState('')
+  const [employeePasswordConfirm, setEmployeePasswordConfirm] = useState('')
+  const [employeeNotice, setEmployeeNotice] = useState('')
+  const [employeeNoticeType, setEmployeeNoticeType] = useState<'success'|'error'|'info'>('info')
+  const [employeeBusy, setEmployeeBusy] = useState(false)
+  const [employeeLoginCode, setEmployeeLoginCode] = useState('')
+  const [employeeLoginPassword, setEmployeeLoginPassword] = useState('')
+  const [employeeAccountRequests, setEmployeeAccountRequests] = useState<any[]>([])
+  const [employeeAccountBusy, setEmployeeAccountBusy] = useState(false)
+  const [employeeAccountNotice, setEmployeeAccountNotice] = useState('')
+  const [activeEmployeeAccount, setActiveEmployeeAccount] = useState<any>(null)
   const [platformSettings, setPlatformSettings] = useState<PlatformSettings>(DEFAULT_PLATFORM_SETTINGS)
   const [platformSettingsSaved, setPlatformSettingsSaved] = useState<PlatformSettings>(DEFAULT_PLATFORM_SETTINGS)
   const [settingsSection, setSettingsSection] = useState<'identity'|'recruitment'|'exam'|'application'|'constants'>('identity')
@@ -266,6 +282,50 @@ function App() {
   const [platformSettingsNotice, setPlatformSettingsNotice] = useState('')
   const [platformSettingsUpdatedAt, setPlatformSettingsUpdatedAt] = useState('')
 
+  const startEmployeeRegistration = async (event: React.FormEvent) => {
+    event.preventDefault(); if (!supabase || employeeBusy) return
+    setEmployeeBusy(true); setEmployeeNotice('')
+    const { data, error } = await supabase.functions.invoke('employee-account-onboarding', { body: { action: 'start', employee_code: employeeCode.trim(), full_name: employeeFullName.trim() } })
+    setEmployeeBusy(false)
+    if (error || data?.error) { setEmployeeNotice(data?.error || 'تعذر إرسال رمز التحقق.'); setEmployeeNoticeType('error'); return }
+    setEmployeeRequestId(data.request_id); setEmployeeMaskedEmail(data.masked_email || '')
+    setEmployeeNotice('تم إرسال رمز تحقق صالح لمدة 10 دقائق إلى بريدك المسجل.'); setEmployeeNoticeType('success'); setScreen('employeeVerify')
+  }
+  const verifyEmployeeRegistration = async (event: React.FormEvent) => {
+    event.preventDefault(); if (!supabase || employeeBusy) return
+    if (employeePassword !== employeePasswordConfirm) { setEmployeeNotice('كلمتا المرور غير متطابقتين.'); setEmployeeNoticeType('error'); return }
+    setEmployeeBusy(true); setEmployeeNotice('')
+    const { data, error } = await supabase.functions.invoke('employee-account-onboarding', { body: { action: 'verify', request_id: employeeRequestId, employee_code: employeeCode.trim(), otp: employeeOtp.trim(), password: employeePassword } })
+    setEmployeeBusy(false)
+    if (error || data?.error) { setEmployeeNotice(data?.error || 'تعذر إتمام التسجيل.'); setEmployeeNoticeType('error'); return }
+    setEmployeePassword(''); setEmployeePasswordConfirm(''); setEmployeeOtp('')
+    setEmployeeNotice(data?.message || 'تم إنشاء الحساب وإرسال طلب الاعتماد.'); setEmployeeNoticeType('success'); setScreen('portal')
+  }
+  const signInEmployee = async (event: React.FormEvent) => {
+    event.preventDefault(); if (!supabase || employeeBusy) return
+    const code = employeeLoginCode.trim(); if (!/^[0-9]{4,8}$/.test(code)) { setEmployeeNotice('أدخل الكود الوظيفي الصحيح.'); setEmployeeNoticeType('error'); return }
+    setEmployeeBusy(true); setEmployeeNotice('')
+    const { data, error } = await supabase.auth.signInWithPassword({ email: 'emp_' + code + '@employees.alwankanary.invalid', password: employeeLoginPassword })
+    if (error || !data.session) { setEmployeeBusy(false); setEmployeeNotice('الكود الوظيفي أو كلمة المرور غير صحيحة.'); setEmployeeNoticeType('error'); return }
+    const { data: access, error: accessError } = await supabase.functions.invoke('employee-account-onboarding', { body: { action: 'check_access' } })
+    if (accessError || !access?.success) { await supabase.auth.signOut(); setEmployeeBusy(false); setEmployeeLoginPassword(''); setEmployeeNotice(access?.error || 'الحساب بانتظار اعتماد مدير المنصة.'); setEmployeeNoticeType('error'); return }
+    setActiveEmployeeAccount(access); setEmployeeLoginPassword(''); setEmployeeBusy(false); setScreen('employeeHome')
+  }
+  const loadEmployeeAccountRequests = async () => {
+    if (!supabase) return; setEmployeeAccountBusy(true); setEmployeeAccountNotice('')
+    const { data, error } = await supabase.functions.invoke('employee-account-onboarding', { body: { action: 'admin_list' } })
+    setEmployeeAccountBusy(false); if (error || data?.error) { setEmployeeAccountNotice(data?.error || 'تعذر تحميل الطلبات.'); return }
+    setEmployeeAccountRequests(data?.requests || [])
+  }
+  const decideEmployeeAccount = async (id: string, decision: 'approve'|'reject') => {
+    if (!supabase || employeeAccountBusy) return
+    const reason = decision === 'reject' ? (window.prompt('اكتب سبب رفض طلب الحساب:') || '').trim() : ''
+    if (decision === 'reject' && reason.length < 5) { setEmployeeAccountNotice('أدخل سبباً واضحاً للرفض.'); return }
+    setEmployeeAccountBusy(true)
+    const { data, error } = await supabase.functions.invoke('employee-account-onboarding', { body: { action: 'admin_decide', id, decision, reason } })
+    setEmployeeAccountBusy(false); if (error || data?.error) { setEmployeeAccountNotice(data?.error || 'تعذر حفظ القرار.'); return }
+    setEmployeeAccountNotice(decision === 'approve' ? 'تم اعتماد حساب الموظف.' : 'تم رفض طلب الحساب.'); await loadEmployeeAccountRequests()
+  }
   async function loadCandidateReview(token: string) {
     if (!supabase) { setCandidateReviewError('تعذر الاتصال بقاعدة البيانات.'); return }
     setCandidateReviewLoading(true)
@@ -615,7 +675,7 @@ function App() {
       setAdminAuthorized(isAdmin)
       const wantsAdmin = window.location.pathname === '/admin' || window.location.pathname.startsWith('/admin/')
       if (reviewToken) { setTestToken(reviewToken); setScreen('candidateReview') }
-      else if (wantsAdmin && isAdmin) { const requestedView = params.get('view') as typeof adminView; const allowedViews: typeof adminView[] = ['home','overview','ranking','employees','operations','contracts','cases','departments','feedback','audit','settings','control','reports','retakes','leaves','exceptions']; setAdminView(allowedViews.includes(requestedView) ? requestedView : 'home'); setScreen('dashboard') }
+      else if (wantsAdmin && isAdmin) { const requestedView = params.get('view') as typeof adminView; const allowedViews: typeof adminView[] = ['home','overview','ranking','employees','operations','contracts','cases','departments','feedback','audit','settings','control','reports','retakes','leaves','exceptions','employeeAccounts']; setAdminView(allowedViews.includes(requestedView) ? requestedView : 'home'); setScreen('dashboard') }
       else if (wantsAdmin) setScreen('login')
       else setScreen('portal')
     })
@@ -1122,6 +1182,20 @@ function App() {
     )
   }
 
+  if (screen === 'employeeSignup' || screen === 'employeeVerify') {
+    const verifying = screen === 'employeeVerify'
+    return <main className="employee-portal-shell" dir="rtl"><section className="employee-setup-screen">
+      <button type="button" className="employee-setup-back" onClick={() => { setEmployeeNotice(''); setScreen(verifying ? 'employeeSignup' : 'portal') }}><ArrowRight size={17}/> {verifying ? 'العودة للخطوة السابقة' : 'العودة للواجهة الرئيسية'}</button>
+      <form className="employee-setup-card" onSubmit={verifying ? verifyEmployeeRegistration : startEmployeeRegistration}>
+        <div className="employee-setup-icon">{verifying ? <CheckCircle2 size={28}/> : <ShieldCheck size={28}/>}</div>
+        <span className="employee-portal-eyebrow">تسجيل الموظفين الرسميين</span><h1>{verifying ? 'تأكيد ملكية الحساب' : 'إنشاء حساب موظف'}</h1>
+        <p>{verifying ? 'أدخل الرمز المرسل إلى ' + employeeMaskedEmail + ' ثم أنشئ كلمة مرورك.' : 'أدخل الكود الوظيفي والاسم كما هما في سجل الشركة.'}</p>
+        {!verifying ? <><label>الكود الوظيفي<input inputMode="numeric" value={employeeCode} onChange={e => setEmployeeCode(e.target.value.replace(/\D/g,'').slice(0,8))} placeholder="مثال: 1001" required minLength={4}/></label><label>الاسم الكامل<input value={employeeFullName} onChange={e => setEmployeeFullName(e.target.value)} placeholder="الاسم كما هو في سجل الشركة" required minLength={5}/></label><div className="employee-setup-hint"><ShieldCheck size={16}/> يرسل الرمز إلى البريد المسجل مسبقاً لدى الموارد البشرية فقط.</div></> : <><label>رمز التحقق (6 أرقام)<input inputMode="numeric" autoComplete="one-time-code" value={employeeOtp} onChange={e => setEmployeeOtp(e.target.value.replace(/\D/g,'').slice(0,6))} placeholder="000000" required minLength={6}/></label><label>كلمة المرور<input type="password" autoComplete="new-password" value={employeePassword} onChange={e => setEmployeePassword(e.target.value)} placeholder="10 أحرف على الأقل" required minLength={10}/></label><label>تأكيد كلمة المرور<input type="password" autoComplete="new-password" value={employeePasswordConfirm} onChange={e => setEmployeePasswordConfirm(e.target.value)} placeholder="أعد كتابة كلمة المرور" required minLength={10}/></label><div className="employee-setup-hint"><ShieldCheck size={16}/> بعد التسجيل يبقى الحساب بانتظار اعتماد مدير المنصة.</div></>}
+        {employeeNotice && <p role="status" className={'employee-setup-message ' + employeeNoticeType}>{employeeNotice}</p>}
+        <button className="employee-portal-primary" type="submit" disabled={employeeBusy}>{employeeBusy ? 'جارٍ المعالجة...' : verifying ? 'تأكيد الرمز وإنشاء الحساب' : 'متابعة وإرسال رمز التحقق'}</button>
+      </form></section></main>
+  }
+  if (screen === 'employeeHome') return <main className="employee-portal-shell" dir="rtl"><section className="employee-setup-screen"><div className="employee-setup-card"><div className="employee-setup-icon"><CheckCircle2 size={28}/></div><span className="employee-portal-eyebrow">تم تسجيل الدخول</span><h1>مرحباً بك في خدمات الموظفين</h1><p>الكود الوظيفي: <strong>{activeEmployeeAccount?.employee_code}</strong></p><p>حسابك معتمد، وسيتم ربط خدمات الموظفين المتاحة بحسابك تباعاً.</p><button className="employee-portal-primary" onClick={async () => { await supabase?.auth.signOut(); setActiveEmployeeAccount(null); setScreen('portal') }}>تسجيل الخروج</button></div></section></main>
   if (screen === 'portal') {
     return (
       <main className="employee-portal-shell" dir="rtl">
@@ -1141,15 +1215,13 @@ function App() {
           <div className="employee-portal-grid">
             <section className="employee-portal-card employee-portal-login">
               <div className="employee-portal-card-heading"><ShieldCheck size={22}/><div><h2>دخول الموظفين الرسميين</h2><p>للموظفين الذين تم إنشاء حساباتهم واعتمادها.</p></div></div>
-              <label>اسم المستخدم (الكود الوظيفي)<input type="text" placeholder="أدخل كودك الوظيفي" disabled autoComplete="username" /></label>
-              <label>كلمة المرور<input type="password" placeholder="أدخل كلمة المرور" disabled autoComplete="current-password" /></label>
-              <p className="employee-portal-status" role="status">خدمة دخول الموظفين قيد التجهيز والتحقق من سجل الموظفين. لن يتم تفعيل الدخول قبل اعتماد الحسابات رسمياً.</p>
-              <button type="button" className="employee-portal-primary" disabled>تسجيل الدخول — سيتم التفعيل بعد الاعتماد</button>
-              <button type="button" className="employee-portal-secondary" onClick={() => setEmployeeSetupOpen(!employeeSetupOpen)}>{employeeSetupOpen ? 'إغلاق التفاصيل' : 'إنشاء حساب موظف رسمي'}</button>
-              {employeeSetupOpen && <div className="employee-portal-setup-info">
-                <strong>آلية إنشاء الحسابات الرسمية</strong>
-                <p>سيُستخدم الكود الوظيفي المسجل مسبقاً، ثم التحقق من رقم الجوال أو البريد الإلكتروني المحفوظ لدى الموارد البشرية، وبعدها يُرسل طلب اعتماد إلى مدير المنصة. لم يبدأ استقبال بيانات التسجيل بعد.</p>
-              </div>}
+              <form onSubmit={signInEmployee}>
+                <label>اسم المستخدم (الكود الوظيفي)<input inputMode="numeric" autoComplete="username" value={employeeLoginCode} onChange={e => setEmployeeLoginCode(e.target.value.replace(/\D/g,'').slice(0,8))} placeholder="أدخل كودك الوظيفي" required /></label>
+                <label>كلمة المرور<input type="password" autoComplete="current-password" value={employeeLoginPassword} onChange={e => setEmployeeLoginPassword(e.target.value)} placeholder="أدخل كلمة المرور" required /></label>
+                {employeeNotice && <p role="status" className={'employee-setup-message ' + employeeNoticeType}>{employeeNotice}</p>}
+                <button type="submit" className="employee-portal-primary" disabled={employeeBusy}>{employeeBusy ? 'جارٍ التحقق...' : 'تسجيل الدخول'}</button>
+              </form>
+              <button type="button" className="employee-portal-secondary" onClick={() => { setEmployeeNotice(''); setEmployeeCode(''); setEmployeeFullName(''); setScreen('employeeSignup') }}>إنشاء حساب موظف رسمي</button>
             </section>
             <section className="employee-portal-card employee-portal-candidate">
               <div className="employee-portal-card-heading"><Users size={22}/><div><h2>بوابة المتقدمين الجدد</h2><p>للتسجيل في الوظائف وإجراء الاختبارات.</p></div></div>
@@ -1225,6 +1297,7 @@ function App() {
             <button title="الشكاوى والتحقيقات" aria-label="الشكاوى والتحقيقات" className={adminView==='cases'?'nav-item active':'nav-item'} onClick={()=>navigateAdminView('cases')}><span className="nav-icon nav-icon--cases"><MessageSquareWarning size={20}/></span><span>الشكاوى والتحقيقات</span></button>
             <button title="الإدارات والأقسام" aria-label="الإدارات والأقسام" className={adminView==='departments'?'nav-item active':'nav-item'} onClick={()=>navigateAdminView('departments')}><span className="nav-icon nav-icon--departments"><Building2 size={20}/></span><span>الإدارات والأقسام</span></button>
             <button title="سجل التدقيق والأمن" aria-label="سجل التدقيق والأمن" className={adminView==='audit'?'nav-item active':'nav-item'} onClick={()=>navigateAdminView('audit')}><span className="nav-icon nav-icon--audit"><ShieldAlert size={20}/></span><span>سجل التدقيق والأمن</span></button>
+            <button title="طلبات اعتماد حسابات الموظفين" aria-label="طلبات اعتماد حسابات الموظفين" className={adminView==='employeeAccounts'?'nav-item active':'nav-item'} onClick={() => { navigateAdminView('employeeAccounts'); void loadEmployeeAccountRequests() }}><span className="nav-icon nav-icon--employees"><UserRound size={20}/></span><span>اعتماد حسابات الموظفين</span></button>
             <button title="طلبات إعادة الاختبار" aria-label="طلبات إعادة الاختبار" className={adminView==='retakes'?'nav-item active':'nav-item'} onClick={async()=>{navigateAdminView('retakes');setRetakeLoading(true);const {data,error}=await supabase!.rpc('get_admin_exam_retake_requests');if(error)setDashboardError('تعذر تحميل طلبات إعادة الاختبار: '+error.message);else{setRetakeRows(data||[]);setDashboardError('')}setRetakeLoading(false)}}><span className="nav-icon nav-icon--retakes"><RefreshCw size={20}/></span><span>إعادة الاختبار</span></button>
             <button title="الاستثناءات الطارئة" aria-label="الاستثناءات الطارئة" className={adminView==='exceptions'?'nav-item active':'nav-item'} onClick={()=>{navigateAdminView('exceptions');void loadExamExceptions()}}><span className="nav-icon nav-icon--emergency"><Siren size={20}/></span><span>الاستثناءات الطارئة</span></button>
             <button title="آراء ومقترحات المتقدمين" aria-label="آراء ومقترحات المتقدمين" className={adminView==='feedback'?'nav-item active':'nav-item'} onClick={async()=>{navigateAdminView('feedback');setFeedbackLoading(true);const {data,error}=await supabase!.from('candidate_platform_feedback').select('id,created_at,feedback_type,experience_rating,difficulties,obstacles,useful_features,suggestions,additional_notes').order('created_at',{ascending:false}).limit(500);if(error)setDashboardError('تعذر تحميل آراء المتقدمين: '+error.message);else{setFeedbackRows(data||[]);setDashboardError('')}setFeedbackLoading(false)}}><span className="nav-icon nav-icon--feedback"><MessageSquareText size={20}/></span><span>آراء المتقدمين</span></button>
@@ -1484,6 +1557,13 @@ function App() {
                 {!exceptionRows.length&&<tr><td colSpan={7} className="ranking-empty">لا توجد استثناءات طارئة صادرة حتى الآن.</td></tr>}
               </tbody></table></div>}
             </section>
+          </section>}
+          {adminView==='employeeAccounts' && <section className="ranking-workspace employee-workspace">
+            <div className="ranking-heading"><div><span className="eyebrow">إدارة الحسابات الرسمية</span><h2>طلبات اعتماد حسابات الموظفين</h2><p>راجع بيانات الموظف بعد التحقق من وسيلة التواصل ثم اعتمد الحساب أو ارفضه مع توضيح السبب.</p></div><button className="secondary-btn" onClick={() => void loadEmployeeAccountRequests()} disabled={employeeAccountBusy}><RefreshCw size={16}/> تحديث الطلبات</button></div>
+            {employeeAccountNotice && <p role="status" className="setup-note">{employeeAccountNotice}</p>}
+            {employeeAccountBusy && <p>جارٍ تحميل الطلبات...</p>}
+            {!employeeAccountBusy && employeeAccountRequests.length===0 && <p className="empty-answer">لا توجد طلبات اعتماد معلقة حالياً.</p>}
+            <div className="candidate-feedback-admin-list">{employeeAccountRequests.map((r:any)=><article key={r.id}><header><b>{r.roster?.full_name||'موظف'} — {r.employee_no}</b><small>{r.requested_at ? new Date(r.requested_at).toLocaleString('ar') : '—'}</small></header><p><b>الوظيفة:</b> {r.roster?.job_title||'—'} · <b>القسم:</b> {r.roster?.department_label||'—'}</p><p><b>البريد الموثق:</b> {r.roster?.contact_email||'—'}</p><div className="dashboard-header-actions"><button className="primary-btn" disabled={employeeAccountBusy} onClick={() => void decideEmployeeAccount(r.id,'approve')}>اعتماد الحساب</button><button className="secondary-btn" disabled={employeeAccountBusy} onClick={() => void decideEmployeeAccount(r.id,'reject')}>رفض الطلب</button></div></article>)}</div>
           </section>}
           {adminView==='retakes' && <section className="ranking-workspace employee-workspace"><div className="ranking-heading"><div><span className="eyebrow">صلاحية مدير المنصة</span><h2>نافذة اعتماد طلبات إعادة الاختبار</h2><p>تصل الطلبات الجديدة إلى مدير المنصة، وتُراجع هنا حصرياً قبل إصدار رابط محاولة جديد أو رفض الطلب.</p></div><button type="button" className="secondary-btn" onClick={async()=>{setRetakeLoading(true);const {data,error}=await supabase!.rpc('get_admin_exam_retake_requests');if(error)setDashboardError(error.message);else setRetakeRows(data||[]);setRetakeLoading(false)}}>تحديث الطلبات</button></div>{retakeLoading?<p>جارٍ تحميل الطلبات...</p>:<div className="candidate-feedback-admin-list">{retakeRows.map((r:any)=><article key={r.id}><header><b>{r.full_name} — {r.job_title||'دون تخصص'}</b><small>{new Date(r.created_at).toLocaleString('ar')} · {r.status==='pending'?'بانتظار المراجعة':r.status==='approved'?'تمت الموافقة':'مرفوض'}</small></header><p><b>الرقم الوطني:</b> {r.national_id||'—'}</p><p><b>البريد:</b> {r.email||'—'}</p><p><b>سبب الطلب:</b> {r.reason}</p>{r.new_access_token&&<p dir="ltr"><a href={'/?token='+r.new_access_token} target="_blank" rel="noreferrer">رابط محاولة الإعادة المعتمدة</a></p>}{r.status==='pending'&&<div className="dashboard-header-actions"><button className="primary-btn" type="button" onClick={async()=>{const {data,error}=await supabase!.rpc('review_candidate_exam_retake',{p_request_id:r.id,p_decision:'approved'});if(error){setDashboardError(error.message);return}const {data:rows}=await supabase!.rpc('get_admin_exam_retake_requests');setRetakeRows(rows||[]);setDashboardError(data?.access_token?'تمت الموافقة. رابط الإعادة الجديد ظاهر في الطلب ويمكن إرساله للمتقدم.':'تمت الموافقة على الطلب.')}}>الموافقة وإصدار رابط جديد</button><button className="secondary-btn" type="button" onClick={async()=>{const {error}=await supabase!.rpc('review_candidate_exam_retake',{p_request_id:r.id,p_decision:'rejected'});if(error){setDashboardError(error.message);return}const {data}=await supabase!.rpc('get_admin_exam_retake_requests');setRetakeRows(data||[]);}}>رفض الطلب</button></div>}</article>)}{!retakeRows.length&&<p className="empty-answer">لا توجد طلبات إعادة اختبار حتى الآن.</p>}</div>}</section>}
           {adminView==='feedback' && <section className="ranking-workspace employee-workspace">
