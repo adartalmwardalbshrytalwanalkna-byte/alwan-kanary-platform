@@ -687,7 +687,7 @@ function App() {
       setAdminAuthorized(isAdmin)
       const wantsAdmin = window.location.pathname === '/admin' || window.location.pathname.startsWith('/admin/')
       if (reviewToken) { setTestToken(reviewToken); setScreen('candidateReview') }
-      else if (wantsAdmin && isAdmin) { const requestedView = params.get('view') as typeof adminView; const allowedViews: typeof adminView[] = ['home','overview','ranking','employees','operations','contracts','cases','departments','feedback','audit','settings','control','reports','retakes','leaves','exceptions','employeeAccounts']; setAdminView(allowedViews.includes(requestedView) ? requestedView : 'home'); setScreen('dashboard') }
+      else if (wantsAdmin && isAdmin) { const requestedView = params.get('view') as typeof adminView; const allowedViews: typeof adminView[] = ['home','approvals','overview','ranking','employees','operations','contracts','cases','departments','feedback','audit','settings','control','reports','retakes','leaves','exceptions','employeeAccounts']; const requestedTab = params.get('tab'); setAdminView(allowedViews.includes(requestedView) ? requestedView : 'home'); if (requestedView === 'approvals') setApprovalTab(requestedTab === 'retakes' || requestedTab === 'exceptions' ? requestedTab : 'employeeAccounts'); setScreen('dashboard') }
       else if (wantsAdmin) setScreen('login')
       else setScreen('portal')
     })
