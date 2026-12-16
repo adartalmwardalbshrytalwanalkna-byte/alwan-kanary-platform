@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, CheckCircle2, Clock3, FileText, LayoutDashboard, LogOut, Settings2, ShieldCheck, UserRound, Database, Activity, Users, Download, RefreshCw, BarChart3, Filter, Printer, FileSpreadsheet, ClipboardList, BriefcaseBusiness, CalendarDays, FileSignature, MessageSquareWarning, Building2, ShieldAlert, MessageSquareText, SlidersHorizontal, ClipboardCheck, Layers3, Siren } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CheckCircle2, Clock3, FileText, LayoutDashboard, LogOut, Settings2, ShieldCheck, UserRound, Database, Activity, Users, Download, RefreshCw, BarChart3, Filter, Printer, FileSpreadsheet, ClipboardList, BriefcaseBusiness, CalendarDays, FileSignature, MessageSquareWarning, Building2, ShieldAlert, MessageSquareText, SlidersHorizontal, ClipboardCheck, Layers3, Siren, Bell, BellRing, X, Send } from 'lucide-react'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 import { COMPANY_LOGO_DATA_URI } from './companyLogo'
 import './App.css'
@@ -127,6 +127,12 @@ function App() {
   const [registrationNotice, setRegistrationNotice] = useState('')
   const [registrationLoading, setRegistrationLoading] = useState(false)
   const [pushNotice, setPushNotice] = useState('')
+  const [notificationsOpen, setNotificationsOpen] = useState(false)
+  const [notificationPrefs, setNotificationPrefs] = useState({enabled:true,applicant_new:true,exam_retake:true,employee_account:true,leave_request:true,leave_decision:true,security_alert:true,system_updates:true})
+  const [notificationPrefsBusy, setNotificationPrefsBusy] = useState(false)
+  const [notificationPrefsNotice, setNotificationPrefsNotice] = useState('')
+  const [notificationPermission, setNotificationPermission] = useState<NotificationPermission>(typeof Notification !== 'undefined' ? Notification.permission : 'default')
+  const [notificationDeviceCount, setNotificationDeviceCount] = useState(0)
   const [profile, setProfile] = useState({ date_of_birth:'', gender:'', marital_status:'', city:'', address:'', qualification:'', major:'', university:'', graduation_year:'', experience_years:'', previous_employer:'', skills:'', languages:'', expected_salary:'', availability_date:'', application_notes:'' })
   const [applicantFiles, setApplicantFiles] = useState<Record<string, File[]>>({})
   const [candidateUploadNotice, setCandidateUploadNotice] = useState('')
@@ -432,6 +438,66 @@ function App() {
     } catch (error) {
       setPushNotice('تعذر تفعيل الإشعارات: ' + (error instanceof Error ? error.message : 'خطأ غير معروف'))
     }
+  }
+
+  const loadNotificationPreferences = async () => {
+    if (!supabase) return
+    setNotificationPrefsBusy(true)
+    setNotificationPrefsNotice('')
+    try {
+      const { data: sessionData } = await supabase.auth.getSession()
+      const user = sessionData.session?.user
+      if (!user || user.app_metadata?.role !== 'admin') throw new Error('هذه الإعدادات متاحة لمدير المنصة فقط.')
+      const [prefs, devices] = await Promise.all([
+        supabase.from('admin_notification_preferences').select('*').eq('user_id', user.id).maybeSingle(),
+        supabase.from('admin_push_subscriptions').select('id', { count:'exact', head:true }).eq('user_id', user.id)
+      ])
+      if (prefs.error) throw prefs.error
+      if (devices.error) throw devices.error
+      if (prefs.data) setNotificationPrefs({enabled:prefs.data.enabled,applicant_new:prefs.data.applicant_new,exam_retake:prefs.data.exam_retake,employee_account:prefs.data.employee_account,leave_request:prefs.data.leave_request,leave_decision:prefs.data.leave_decision,security_alert:prefs.data.security_alert,system_updates:prefs.data.system_updates})
+      else {
+        const defaults={enabled:true,applicant_new:true,exam_retake:true,employee_account:true,leave_request:true,leave_decision:true,security_alert:true,system_updates:true}
+        setNotificationPrefs(defaults)
+        const {error}=await supabase.from('admin_notification_preferences').upsert({user_id:user.id,...defaults},{onConflict:'user_id'})
+        if(error) throw error
+      }
+      setNotificationDeviceCount(devices.count||0)
+      setNotificationPermission(typeof Notification !== 'undefined' ? Notification.permission : 'default')
+    } catch(error) {
+      setNotificationPrefsNotice('تعذر تحميل إعدادات الإشعارات: '+(error instanceof Error?error.message:'خطأ غير معروف'))
+    } finally { setNotificationPrefsBusy(false) }
+  }
+
+  const saveNotificationPreference = async (key: keyof typeof notificationPrefs, value: boolean) => {
+    if (!supabase || notificationPrefsBusy) return
+    const next={...notificationPrefs,[key]:value}
+    setNotificationPrefs(next)
+    setNotificationPrefsBusy(true)
+    setNotificationPrefsNotice('')
+    try {
+      const {data:{session}}=await supabase.auth.getSession()
+      const user=session?.user
+      if(!user || user.app_metadata?.role!=='admin') throw new Error('انتهت جلسة مدير المنصة.')
+      const {error}=await supabase.from('admin_notification_preferences').upsert({user_id:user.id,...next,updated_at:new Date().toISOString()},{onConflict:'user_id'})
+      if(error) throw error
+      setNotificationPrefsNotice('تم حفظ إعدادات الإشعارات.')
+    } catch(error) {
+      setNotificationPrefs(old=>({...old,[key]:!value}))
+      setNotificationPrefsNotice('لم يتم حفظ التغيير: '+(error instanceof Error?error.message:'خطأ غير معروف'))
+    } finally {setNotificationPrefsBusy(false)}
+  }
+
+  const sendNotificationTest = async () => {
+    if(!supabase) return
+    setNotificationPrefsBusy(true)
+    setNotificationPrefsNotice('')
+    try {
+      const {error}=await supabase.functions.invoke('send-applicant-push',{body:{test:true,title:'اختبار إشعارات منصة ألوان الكناري',body:'تم تفعيل قناة الإشعارات الخارجية لهذا الجهاز بنجاح.',url:'/admin',tag:'admin-notification-test'}})
+      if(error) throw error
+      setNotificationPrefsNotice('تم إرسال طلب الإشعار التجريبي. تحقق من إشعارات الجهاز.')
+    } catch(error) {
+      setNotificationPrefsNotice('تعذر إرسال الاختبار: '+(error instanceof Error?error.message:'خطأ غير معروف'))
+    } finally {setNotificationPrefsBusy(false)}
   }
 
   const installApp = async () => {
@@ -1336,8 +1402,21 @@ function App() {
           <button className="nav-item logout" onClick={async () => { await supabase?.auth.signOut(); setAdminAuthorized(false); setScreen('register') }}><LogOut size={19} /> خروج</button>
         </aside>
         <main className="dashboard-main">
-          <header className="dashboard-header"><div className="dashboard-heading-brand"><img className="company-logo dashboard-company-logo" src={COMPANY_LOGO_DATA_URI} alt="شعار شركة ألوان الكناري"/><div><span>مرحباً بك</span><h1>لوحة الموارد البشرية</h1></div></div><div className="dashboard-header-actions">{platformSettings.notifications_enabled && <button className="install-app-btn" type="button" onClick={enablePushNotifications}>🔔 تفعيل إشعارات الجوال</button>}{platformSettings.allow_pwa_install && !appInstalled && <button className="install-app-btn" type="button" onClick={installApp}>＋ تثبيت التطبيق</button>}<div className="avatar">HR</div></div></header>
+          <header className="dashboard-header"><div className="dashboard-heading-brand"><img className="company-logo dashboard-company-logo" src={COMPANY_LOGO_DATA_URI} alt="شعار شركة ألوان الكناري"/><div><span>مرحباً بك</span><h1>لوحة الموارد البشرية</h1></div></div><div className="dashboard-header-actions"><button className="install-app-btn notification-center-trigger" type="button" onClick={()=>{setNotificationsOpen(true);void loadNotificationPreferences()}}><Bell size={17}/> إدارة الإشعارات</button>{platformSettings.allow_pwa_install && !appInstalled && <button className="install-app-btn" type="button" onClick={installApp}>＋ تثبيت التطبيق</button>}<div className="avatar">HR</div></div></header>
           {pushNotice && <div className="admin-health-note" role="status">{pushNotice}</div>}
+          {notificationsOpen && <div className="notification-modal-backdrop" role="presentation" onClick={(event)=>{if(event.target===event.currentTarget)setNotificationsOpen(false)}}>
+            <section className="notification-manager" role="dialog" aria-modal="true" aria-labelledby="notification-manager-title" dir="rtl">
+              <header className="notification-manager-header"><div><span className="notification-kicker">مركز التحكم الموحد</span><h2 id="notification-manager-title"><BellRing size={22}/> إدارة الإشعارات والتنبيهات</h2><p>تحكم في الإشعارات التي تصلك من جميع أقسام المنصة حتى عند إغلاق الصفحة.</p></div><button type="button" className="notification-close" aria-label="إغلاق" onClick={()=>setNotificationsOpen(false)}><X size={20}/></button></header>
+              <div className="notification-status-row"><span className={notificationPermission==='granted'?'notification-status-good':'notification-status-warn'}>{notificationPermission==='granted'?'إذن المتصفح مفعّل':notificationPermission==='denied'?'الإذن محظور من المتصفح':'الإذن لم يُمنح بعد'}</span><span>الأجهزة المرتبطة: {notificationDeviceCount}</span></div>
+              <div className="notification-actions"><button type="button" className="primary-notification-action" disabled={notificationPrefsBusy} onClick={async()=>{await enablePushNotifications();await loadNotificationPreferences()}}><Bell size={17}/> تفعيل هذا الجهاز</button><button type="button" className="secondary-notification-action" disabled={notificationPrefsBusy||notificationDeviceCount===0} onClick={sendNotificationTest}><Send size={16}/> إرسال إشعار تجريبي</button></div>
+              <div className="notification-master-toggle"><div><strong>تفعيل جميع الإشعارات</strong><small>تشغيل أو إيقاف التنبيهات الخارجية لهذا الحساب</small></div><button type="button" role="switch" aria-checked={notificationPrefs.enabled} className={notificationPrefs.enabled?'notification-switch on':'notification-switch'} disabled={notificationPrefsBusy} onClick={()=>void saveNotificationPreference('enabled',!notificationPrefs.enabled)}><span/></button></div>
+              <div className="notification-preference-list">
+                {([{key:'applicant_new',title:'طلبات المتقدمين الجدد',desc:'تسجيل متقدم جديد وإرسال طلب توظيف.'},{key:'exam_retake',title:'إعادة الاختبار',desc:'طلبات إعادة الاختبار وملاحظات المتقدمين.'},{key:'employee_account',title:'حسابات الموظفين',desc:'طلبات التسجيل واعتماد الحسابات الرسمية.'},{key:'leave_request',title:'طلبات الإجازات',desc:'الطلبات الجديدة المحالة لمسار الاعتماد.'},{key:'leave_decision',title:'قرارات الإجازات',desc:'الاعتماد والرفض والتحويل بين مراحل الإجازة.'},{key:'security_alert',title:'التنبيهات الأمنية',desc:'محاولات الوصول والتنبيهات الإدارية الحساسة.'},{key:'system_updates',title:'تنبيهات النظام والاختبارات',desc:'التحديثات والإشعارات التجريبية وحالة المنصة.'}] as const).map(item=><div className="notification-preference-item" key={item.key}><div><strong>{item.title}</strong><small>{item.desc}</small></div><button type="button" role="switch" aria-checked={notificationPrefs[item.key]} className={notificationPrefs[item.key]?'notification-switch on':'notification-switch'} disabled={notificationPrefsBusy||!notificationPrefs.enabled} onClick={()=>void saveNotificationPreference(item.key,!notificationPrefs[item.key])}><span/></button></div>)}
+              </div>
+              {notificationPrefsNotice && <div className="notification-feedback" role="status">{notificationPrefsNotice}</div>}
+              <footer className="notification-manager-footer"><span>الإعدادات محفوظة لكل حساب مدير وعلى جميع جلساته.</span><button type="button" onClick={()=>setNotificationsOpen(false)}>إغلاق</button></footer>
+            </section>
+          </div>}
           <div className="admin-step-navigation" dir="rtl" aria-label="التنقل بين صفحات الإدارة">
             <button type="button" className="admin-step-back" onClick={goBackAdminView} disabled={adminView==='home' && adminViewHistory.length===0}>
               <ArrowRight size={18}/><span>رجوع خطوة</span>
