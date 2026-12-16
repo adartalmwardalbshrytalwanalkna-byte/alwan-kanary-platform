@@ -3,7 +3,7 @@ import { ArrowLeft, CheckCircle2, Clock3, FileText, LayoutDashboard, LogOut, Set
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 import { COMPANY_LOGO_DATA_URI } from './companyLogo'
 import './App.css'
-import LeaveManagement from './LeaveManagement'
+import LeaveManagement from './LeaveManagementV2'
 
 type Screen = 'register' | 'exam' | 'result' | 'candidateReview' | 'login' | 'reset' | 'dashboard' | 'link'
 type PlatformSettings = {
