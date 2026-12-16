@@ -45,7 +45,7 @@ export default function AdminExamExceptions({ supabase, applicants }: Props) {
     } else {
       const url = window.location.origin + '/?token=' + encodeURIComponent(data.access_token)
       setNewLink(url)
-      setNotice('تم إنشاء رابط استثنائي خاص بالمتقدم. أرسل الرابط له مباشرة ولا تنشره في مجموعة عامة.')
+      setNotice(data?.message || 'تم إنشاء رابط استثنائي خاص بالمتقدم بنموذج بديل يبدأ من السؤال الأول. أرسل الرابط له مباشرة ولا تنشره في مجموعة عامة.')
       setApplicantId(''); setJustification('')
       await refresh()
     }
@@ -69,7 +69,7 @@ export default function AdminExamExceptions({ supabase, applicants }: Props) {
     <div className="ranking-heading"><div><span className="eyebrow">صلاحية حصرية لمدير المنصة</span><h2>الاستثناءات الطارئة لدخول الاختبار</h2><p>إنشاء رابط مخصص لمتقدم محدد عند وجود عطل أو ظرف طارئ موثق، مع سجل تدقيق وإمكانية الإلغاء.</p></div><button className="secondary-btn" type="button" onClick={()=>void refresh()} disabled={loading}>تحديث السجل</button></div>
     <div className="platform-settings-card">
       <h3>إنشاء استثناء طارئ جديد</h3>
-      <p>يجب أن يكون للمتقدم نموذج اختبار مخصص وألا تكون لديه محاولة جارية أو اختبار مسلّم. حالات إعادة الاختبار تبقى ضمن مسار الاعتماد المعتاد.</p>
+      <p>يجب أن يكون للمتقدم نموذج مخصص. إذا كانت لديه محاولة جارية فسيتم إغلاقها إدارياً مع الاحتفاظ بسجلها، ثم إصدار رابط جديد يبدأ من السؤال الأول بنموذج بديل مختلف فعلياً. لا يشمل ذلك الاختبار الذي تم تسليمه؛ إذ يبقى ضمن مسار إعادة الاختبار والاعتماد المعتاد.</p>
       <form className="platform-settings-fields" onSubmit={create}>
         <label>اختيار المتقدم
           <select value={applicantId} onChange={e=>setApplicantId(e.target.value)} required>
