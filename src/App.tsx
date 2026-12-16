@@ -306,7 +306,7 @@ function App() {
     setEmployeeBusy(false)
     if (error || data?.error) { setEmployeeNotice(serverMessage || 'تعذر تقديم طلب التسجيل. تحقق من الكود والاسم كما هما في كشف الموظفين، ثم أعد المحاولة.'); setEmployeeNoticeType('error'); return }
     setEmployeeRequestId(data.request_id)
-    setEmployeeNotice('تم التحقق من الكود والاسم في سجل الموظفين. أكمل إنشاء كلمة المرور لإرسال طلبك إلى مدير المنصة.'); setEmployeeNoticeType('success'); setScreen('employeeVerify')
+    setEmployeeNotice('تم قبول الكود ضمن النطاقات الوظيفية المعتمدة. أكمل إنشاء كلمة المرور لإرسال طلبك إلى مدير المنصة للمراجعة اليدوية.'); setEmployeeNoticeType('success'); setScreen('employeeVerify')
   }
   const verifyEmployeeRegistration = async (event: React.FormEvent) => {
     event.preventDefault(); if (!supabase || employeeBusy) return
