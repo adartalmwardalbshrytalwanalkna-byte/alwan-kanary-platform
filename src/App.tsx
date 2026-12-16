@@ -153,6 +153,13 @@ function App() {
   const [retakeNotice, setRetakeNotice] = useState('')
   const [retakeBusy, setRetakeBusy] = useState(false)
   const [retakeRows, setRetakeRows] = useState<any[]>([])
+  const [exceptionApplicantId, setExceptionApplicantId] = useState('')
+  const [exceptionReason, setExceptionReason] = useState('')
+  const [exceptionExpiryHours, setExceptionExpiryHours] = useState('24')
+  const [exceptionNotice, setExceptionNotice] = useState('')
+  const [exceptionBusy, setExceptionBusy] = useState(false)
+  const [exceptionRows, setExceptionRows] = useState<any[]>([])
+  const [exceptionCreatedLink, setExceptionCreatedLink] = useState('')
   const [retakeLoading, setRetakeLoading] = useState(false)
   const [retakeStatus, setRetakeStatus] = useState<any>(null)
   const [retakeStatusLoading, setRetakeStatusLoading] = useState(false)
@@ -197,7 +204,7 @@ function App() {
   const [questionBankError, setQuestionBankError] = useState('')
   const [adminSearch, setAdminSearch] = useState('')
   const [adminStatusFilter, setAdminStatusFilter] = useState('all')
-  const [adminView, setAdminView] = useState<'overview'|'ranking'|'employees'|'operations'|'contracts'|'cases'|'departments'|'feedback'|'audit'|'settings'|'control'|'reports'|'retakes'|'leaves'>('overview')
+  const [adminView, setAdminView] = useState<'overview'|'ranking'|'employees'|'operations'|'contracts'|'cases'|'departments'|'feedback'|'audit'|'settings'|'control'|'reports'|'retakes'|'leaves'|'exceptions'>('overview')
   const [reportsMode, setReportsMode] = useState<'analytics'|'conditional'|'individual'>('analytics')
   const [reportJobFilter, setReportJobFilter] = useState('all')
   const [reportStatusFilter, setReportStatusFilter] = useState('all')
@@ -391,6 +398,51 @@ function App() {
     } finally { setControlBusy(false); setControlHealthBusy(false) }
   }
 
+  const loadExamExceptions = async () => {
+    if (!supabase) return
+    setExceptionBusy(true)
+    setExceptionNotice('')
+    const { data, error } = await supabase.rpc('list_admin_exam_exceptions')
+    if (error) setExceptionNotice('تعذر تحميل سجل الاستثناءات: ' + error.message)
+    else setExceptionRows(Array.isArray(data) ? data : [])
+    setExceptionBusy(false)
+  }
+
+  const createExamException = async () => {
+    if (!supabase || exceptionBusy) return
+    if (!exceptionApplicantId) { setExceptionNotice('حدد المتقدم أولاً.'); return }
+    if (exceptionReason.trim().length < 15) { setExceptionNotice('اكتب مبرراً واضحاً لا يقل عن 15 حرفاً.'); return }
+    if (!window.confirm('سيتم إصدار رابط اختبار استثنائي خاص بهذا المتقدم وتسجيل المبرر باسم مدير المنصة. هل تريد المتابعة؟')) return
+    setExceptionBusy(true)
+    setExceptionNotice('')
+    setExceptionCreatedLink('')
+    const { data, error } = await supabase.rpc('create_admin_exam_exception', {
+      p_applicant_id: exceptionApplicantId,
+      p_reason: exceptionReason.trim(),
+      p_expiry_hours: Number(exceptionExpiryHours),
+    })
+    if (error || !data?.access_token) {
+      setExceptionNotice('تعذر إصدار الاستثناء: ' + (error?.message || 'لم يرجع النظام رابطاً صالحاً.'))
+    } else {
+      const url = window.location.origin + '/?token=' + data.access_token
+      setExceptionCreatedLink(url)
+      setExceptionNotice('تم إصدار رابط الاستثناء للمتقدم ' + (data.applicant_name || '') + '، وتنتهي صلاحيته في ' + new Date(data.expires_at).toLocaleString('ar') + '.')
+      setExceptionReason('')
+      await loadExamExceptions()
+    }
+    setExceptionBusy(false)
+  }
+
+  const revokeExamException = async (exceptionId: string) => {
+    if (!supabase || exceptionBusy) return
+    if (!window.confirm('هل تريد سحب رابط الاستثناء؟ لن يستطيع المتقدم بدء الاختبار بهذا الرابط بعد السحب.')) return
+    setExceptionBusy(true)
+    const { data, error } = await supabase.rpc('revoke_admin_exam_exception', { p_exception_id: exceptionId })
+    setExceptionNotice(error ? 'تعذر سحب الرابط: ' + error.message : (data?.message || 'تم سحب الرابط.'))
+    await loadExamExceptions()
+    setExceptionBusy(false)
+  }
+
   const refreshAdminCenterHealth = async () => {
     if (!supabase) return
     setControlHealthBusy(true)
@@ -558,7 +610,7 @@ function App() {
       setAdminAuthorized(isAdmin)
       const wantsAdmin = window.location.pathname === '/admin' || window.location.pathname.startsWith('/admin/')
       if (reviewToken) { setTestToken(reviewToken); setScreen('candidateReview') }
-      else if (wantsAdmin && isAdmin) { const requestedView = params.get('view') as typeof adminView; const allowedViews: typeof adminView[] = ['overview','ranking','employees','operations','contracts','cases','departments','feedback','audit','settings','control','reports','retakes','leaves']; setAdminView(allowedViews.includes(requestedView) ? requestedView : 'overview'); setScreen('dashboard') }
+      else if (wantsAdmin && isAdmin) { const requestedView = params.get('view') as typeof adminView; const allowedViews: typeof adminView[] = ['overview','ranking','employees','operations','contracts','cases','departments','feedback','audit','settings','control','reports','retakes','leaves','exceptions']; setAdminView(allowedViews.includes(requestedView) ? requestedView : 'overview'); setScreen('dashboard') }
       else if (wantsAdmin) setScreen('login')
       else setScreen('register')
     })
@@ -675,7 +727,7 @@ function App() {
       setAdminAuthorized(true)
       setAdminPassword('')
       setAdminError('')
-      const requestedView = new URLSearchParams(window.location.search).get('view') as typeof adminView; const allowedViews: typeof adminView[] = ['overview','ranking','employees','operations','contracts','cases','departments','feedback','audit','settings','control','reports','retakes']; setAdminView(allowedViews.includes(requestedView) ? requestedView : 'overview')
+      const requestedView = new URLSearchParams(window.location.search).get('view') as typeof adminView; const allowedViews: typeof adminView[] = ['overview','ranking','employees','operations','contracts','cases','departments','feedback','audit','settings','control','reports','retakes','exceptions']; setAdminView(allowedViews.includes(requestedView) ? requestedView : 'overview')
       setScreen('dashboard')
     } catch {
       setAdminError('تعذر الاتصال بالخادم. تحقق من الإنترنت ثم أعد المحاولة.')
@@ -1123,6 +1175,7 @@ function App() {
             <button className={adminView==='departments'?'nav-item active':'nav-item'} onClick={()=>setAdminView('departments')}><LayoutDashboard size={19}/> الإدارات والأقسام</button>
             <button className={adminView==='audit'?'nav-item active':'nav-item'} onClick={()=>setAdminView('audit')}><ShieldCheck size={19}/> سجل التدقيق والتنبيهات الأمنية</button>
             <button className={adminView==='retakes'?'nav-item active':'nav-item'} onClick={async()=>{setAdminView('retakes');setRetakeLoading(true);const {data,error}=await supabase!.rpc('get_admin_exam_retake_requests');if(error)setDashboardError('تعذر تحميل طلبات إعادة الاختبار: '+error.message);else{setRetakeRows(data||[]);setDashboardError('')}setRetakeLoading(false)}}><RefreshCw size={19}/> اعتماد طلبات إعادة الاختبار — مدير المنصة</button>
+            <button className={adminView==='exceptions'?'nav-item active':'nav-item'} onClick={()=>{setAdminView('exceptions');void loadExamExceptions()}}><ShieldCheck size={19}/> الاستثناءات الطارئة لدخول الاختبار — مدير المنصة</button>
             <button className={adminView==='feedback'?'nav-item active':'nav-item'} onClick={async()=>{setAdminView('feedback');setFeedbackLoading(true);const {data,error}=await supabase!.from('candidate_platform_feedback').select('id,created_at,feedback_type,experience_rating,difficulties,obstacles,useful_features,suggestions,additional_notes').order('created_at',{ascending:false}).limit(500);if(error)setDashboardError('تعذر تحميل آراء المتقدمين: '+error.message);else{setFeedbackRows(data||[]);setDashboardError('')}setFeedbackLoading(false)}}><FileText size={19}/> آراء ومقترحات المتقدمين</button>
             <button className={adminView==='settings'?'nav-item active':'nav-item'} onClick={()=>{setAdminView('settings');window.scrollTo({top:0,behavior:'smooth'})}}><Settings2 size={19}/> إعدادات المنصة والتطبيق</button>
             <button className={adminView==='control'?'nav-item active':'nav-item'} onClick={()=>{setAdminView('control');window.scrollTo({top:0,behavior:'smooth'})}}><ShieldCheck size={19}/> مركز الإدارة والحماية</button>
@@ -1322,6 +1375,33 @@ function App() {
               {!auditRows.length&&<tr><td colSpan={6} className="ranking-empty">لا توجد أحداث مسجلة بعد.</td></tr>}
             </tbody></table></div>}
             <p className="ranking-disclaimer">التنبيهات الفورية تعتمد على اشتراك إشعارات المدير على جهازه، وعلى سماح المتصفح بالإشعارات. لا تعرض هذه الصفحة سجلات محاولات الدخول الفاشلة من مزود المصادقة.</p>
+          </section>}
+          {adminView==='exceptions' && <section className="ranking-workspace employee-workspace">
+            <div className="ranking-heading"><div><span className="eyebrow">صلاحية حصرية لمدير المنصة</span><h2>الاستثناءات الطارئة لدخول الاختبار</h2><p>إصدار رابط فردي عند ثبوت خلل تقني أو ظرف طارئ منع المتقدم من الدخول عبر المسار المعتاد. كل إصدار يسجل اسم المتقدم والمبرر والمنفذ ومدة الصلاحية.</p></div><button className="secondary-btn" type="button" disabled={exceptionBusy} onClick={()=>void loadExamExceptions()}><RefreshCw size={16}/> تحديث السجل</button></div>
+            <section className="platform-control-card">
+              <div className="platform-settings-card-heading"><span><ShieldCheck size={18}/></span><div><h3>إنشاء استثناء طارئ جديد</h3><p>لا يظهر هذا الإجراء إلا بعد تسجيل الدخول بصلاحية مدير المنصة.</p></div></div>
+              <div className="employee-form-grid">
+                <label>المتقدم المستفيد<select value={exceptionApplicantId} onChange={e=>setExceptionApplicantId(e.target.value)}><option value="">اختر المتقدم</option>{adminApplicants.map((p:any)=><option key={p.id} value={p.id}>{p.full_name} — {p.job_title||'دون تخصص'} — {p.national_id||'دون رقم وطني'}</option>)}</select></label>
+                <label>مدة صلاحية الرابط<select value={exceptionExpiryHours} onChange={e=>setExceptionExpiryHours(e.target.value)}><option value="1">ساعة واحدة</option><option value="6">6 ساعات</option><option value="12">12 ساعة</option><option value="24">24 ساعة</option><option value="48">48 ساعة</option><option value="72">72 ساعة</option></select></label>
+                <label style={{gridColumn:'1 / -1'}}>سبب الاستثناء والمبرر التفصيلي<textarea rows={4} value={exceptionReason} onChange={e=>setExceptionReason(e.target.value)} placeholder="مثال: تعذر على المتقدم فتح رابط الاختبار بسبب خلل تقني موثق في المنصة بتاريخ... يرجى ذكر تفاصيل الحالة والإجراء المتخذ." /></label>
+              </div>
+              <div className="platform-control-actions"><button className="primary-btn" type="button" disabled={exceptionBusy||!exceptionApplicantId||exceptionReason.trim().length<15} onClick={()=>void createExamException()}>{exceptionBusy?'جارٍ إصدار الاستثناء...':'إصدار رابط استثناء طارئ'}</button></div>
+              {exceptionNotice&&<p className="admin-health-note" role="status">{exceptionNotice}</p>}
+              {exceptionCreatedLink&&<div className="platform-control-card" style={{marginTop:14}}>
+                <b>الرابط الخاص الذي تم إصداره</b>
+                <p>هذا الرابط مخصص للمتقدم المحدد فقط، وتنتهي صلاحيته حسب المدة المختارة. أرسله مباشرة إلى صاحبه ولا تنشره في مكان عام.</p>
+                <input dir="ltr" readOnly value={exceptionCreatedLink} onFocus={e=>e.currentTarget.select()} />
+                <div className="platform-control-actions"><button className="primary-btn" type="button" onClick={()=>{void navigator.clipboard?.writeText(exceptionCreatedLink);setExceptionNotice('تم نسخ رابط الاستثناء.')}}>نسخ الرابط</button><button className="secondary-btn" type="button" onClick={()=>window.open('https://wa.me/?text='+encodeURIComponent('مرحباً، هذا رابط الاختبار الاستثنائي الخاص بك لدى شركة ألوان الكناري للصناعات الغذائية: '+exceptionCreatedLink),'_blank','noopener,noreferrer')}>إرساله عبر واتساب</button></div>
+              </div>}
+              <p className="ranking-disclaimer">ضوابط الحماية: الرابط عشوائي وغير قابل للتخمين، مرتبط بملف متقدم واحد ونموذج الاختبار المخصص له، وينتهي تلقائياً. يبدأ عبر آلية الاختبار المعتادة ويُسجل ضمن محاولات المتقدم ونتائجه. لا يمنح أي صلاحيات إدارية.</p>
+            </section>
+            <section className="platform-control-card">
+              <div className="table-title"><div><h3>سجل الاستثناءات الصادرة</h3><p>الشفافية والمراجعة اللاحقة لجميع الروابط الاستثنائية.</p></div><span className="admin-live-status">{exceptionRows.length} استثناء</span></div>
+              {exceptionBusy&&!exceptionRows.length?<p className="empty-answer">جارٍ تحميل سجل الاستثناءات...</p>:<div className="ranking-table-wrap"><table className="ranking-table"><thead><tr><th>المتقدم</th><th>الرقم الوطني</th><th>المبرر</th><th>تاريخ الإصدار</th><th>انتهاء الصلاحية</th><th>حالة الرابط</th><th>الإجراء</th></tr></thead><tbody>
+                {exceptionRows.map((r:any)=>{const expired=new Date(r.expires_at).getTime()<=Date.now();const revoked=!!r.revoked_at;const active=!expired&&!revoked;return <tr key={r.id}><td><b>{r.full_name}</b><small>{r.job_title||'—'}</small></td><td>{r.national_id||'—'}</td><td>{r.reason}</td><td>{new Date(r.created_at).toLocaleString('ar')}</td><td>{new Date(r.expires_at).toLocaleString('ar')}</td><td>{revoked?'مسحوب':expired?'منتهي':r.used_at?'تم فتح الرابط':'صالح ولم يُستخدم'}</td><td><div className="ranking-row-actions">{active&&<button type="button" className="secondary-btn" onClick={()=>{const url=window.location.origin+'/?token='+r.access_token;void navigator.clipboard?.writeText(url);setExceptionNotice('تم نسخ رابط المتقدم '+r.full_name)}}>نسخ الرابط</button>}{active&&!r.used_at&&<button type="button" className="secondary-btn" disabled={exceptionBusy} onClick={()=>void revokeExamException(r.id)}>سحب الرابط</button>}</div></td></tr>})}
+                {!exceptionRows.length&&<tr><td colSpan={7} className="ranking-empty">لا توجد استثناءات طارئة صادرة حتى الآن.</td></tr>}
+              </tbody></table></div>}
+            </section>
           </section>}
           {adminView==='retakes' && <section className="ranking-workspace employee-workspace"><div className="ranking-heading"><div><span className="eyebrow">صلاحية مدير المنصة</span><h2>نافذة اعتماد طلبات إعادة الاختبار</h2><p>تصل الطلبات الجديدة إلى مدير المنصة، وتُراجع هنا حصرياً قبل إصدار رابط محاولة جديد أو رفض الطلب.</p></div><button type="button" className="secondary-btn" onClick={async()=>{setRetakeLoading(true);const {data,error}=await supabase!.rpc('get_admin_exam_retake_requests');if(error)setDashboardError(error.message);else setRetakeRows(data||[]);setRetakeLoading(false)}}>تحديث الطلبات</button></div>{retakeLoading?<p>جارٍ تحميل الطلبات...</p>:<div className="candidate-feedback-admin-list">{retakeRows.map((r:any)=><article key={r.id}><header><b>{r.full_name} — {r.job_title||'دون تخصص'}</b><small>{new Date(r.created_at).toLocaleString('ar')} · {r.status==='pending'?'بانتظار المراجعة':r.status==='approved'?'تمت الموافقة':'مرفوض'}</small></header><p><b>الرقم الوطني:</b> {r.national_id||'—'}</p><p><b>البريد:</b> {r.email||'—'}</p><p><b>سبب الطلب:</b> {r.reason}</p>{r.new_access_token&&<p dir="ltr"><a href={'/?token='+r.new_access_token} target="_blank" rel="noreferrer">رابط محاولة الإعادة المعتمدة</a></p>}{r.status==='pending'&&<div className="dashboard-header-actions"><button className="primary-btn" type="button" onClick={async()=>{const {data,error}=await supabase!.rpc('review_candidate_exam_retake',{p_request_id:r.id,p_decision:'approved'});if(error){setDashboardError(error.message);return}const {data:rows}=await supabase!.rpc('get_admin_exam_retake_requests');setRetakeRows(rows||[]);setDashboardError(data?.access_token?'تمت الموافقة. رابط الإعادة الجديد ظاهر في الطلب ويمكن إرساله للمتقدم.':'تمت الموافقة على الطلب.')}}>الموافقة وإصدار رابط جديد</button><button className="secondary-btn" type="button" onClick={async()=>{const {error}=await supabase!.rpc('review_candidate_exam_retake',{p_request_id:r.id,p_decision:'rejected'});if(error){setDashboardError(error.message);return}const {data}=await supabase!.rpc('get_admin_exam_retake_requests');setRetakeRows(data||[]);}}>رفض الطلب</button></div>}</article>)}{!retakeRows.length&&<p className="empty-answer">لا توجد طلبات إعادة اختبار حتى الآن.</p>}</div>}</section>}
           {adminView==='feedback' && <section className="ranking-workspace employee-workspace">
