@@ -1776,3 +1776,11 @@ button:disabled { opacity: .62; cursor: not-allowed; }
 .public-home-slogan{font-size:13px;line-height:1.8;color:#92712e;font-weight:800;margin-top:8px}
 .public-home-hero-copy h1{line-height:1.55}
 @media(max-width:760px){.public-home-service-grid{grid-template-columns:1fr;gap:14px}.public-home-service-card{min-height:unset}.public-home-service-icon{width:82px;height:82px;min-width:82px}.public-home-welcome{font-size:14px;line-height:1.9}}
+
+/* Unified navigation controls for every non-exam screen */
+.screen-navigation{position:fixed;z-index:1000;inset:auto 50% 14px auto;transform:translateX(50%);display:flex;align-items:center;justify-content:center;gap:8px;width:max-content;max-width:calc(100vw - 24px);padding:8px;background:rgba(255,255,255,.96);border:1px solid #dce5de;border-radius:16px;box-shadow:0 8px 28px rgba(19,49,34,.18);backdrop-filter:blur(12px);direction:rtl}
+.screen-navigation button{min-height:42px;padding:0 15px;border:1px solid #e3e9e4;border-radius:10px;background:#f7faf8;color:#214b36;display:inline-flex;align-items:center;justify-content:center;gap:7px;font:inherit;font-size:13px;font-weight:850;white-space:nowrap;cursor:pointer}
+.screen-navigation button:active{transform:scale(.97)}
+.screen-navigation .screen-navigation-exit{background:#fff5f5;color:#a51227;border-color:#f0d9dc}
+@media(max-width:480px){.screen-navigation{bottom:8px;gap:5px;padding:6px;border-radius:13px}.screen-navigation button{min-height:40px;padding:0 11px;font-size:12px;gap:5px}.screen-navigation svg{width:15px;height:15px}}
+@media print{.screen-navigation{display:none!important}}
