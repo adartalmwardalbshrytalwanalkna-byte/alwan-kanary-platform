@@ -3,6 +3,14 @@
     {
       "source": "/admin",
       "destination": "/"
+    },
+    {
+      "source": "/portal",
+      "destination": "/"
+    },
+    {
+      "source": "/apply",
+      "destination": "/"
     }
   ]
 }
