@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, CheckCircle2, Clock3, FileText, LayoutDashboard, LogOut, Settings2, ShieldCheck, UserRound, Database, Activity, Users, Download, RefreshCw, BarChart3, Filter, Printer, FileSpreadsheet, ClipboardList, BriefcaseBusiness, CalendarDays, FileSignature, MessageSquareWarning, Building2, ShieldAlert, MessageSquareText, SlidersHorizontal, ClipboardCheck, Layers3, Siren, Bell, BellRing, X, Send } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CheckCircle2, Clock3, FileText, LayoutDashboard, LogOut, Settings2, ShieldCheck, UserRound, UserPlus, IdCard, Database, Activity, Users, Download, RefreshCw, BarChart3, Filter, Printer, FileSpreadsheet, ClipboardList, BriefcaseBusiness, CalendarDays, FileSignature, MessageSquareWarning, Building2, ShieldAlert, MessageSquareText, SlidersHorizontal, ClipboardCheck, Layers3, Siren, Bell, BellRing, X, Send } from 'lucide-react'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 import { COMPANY_LOGO_DATA_URI } from './companyLogo'
 import './App.css'
@@ -1336,21 +1336,21 @@ function App() {
           </div>
           <div className="public-home-service-grid">
             <article className="public-home-service-card candidate">
-              <div className="public-home-card-top"><span className="public-home-level">01 <small>بوابة خارجية</small></span><span className="public-home-service-icon candidate"><Users size={31}/><img src={COMPANY_LOGO_DATA_URI} alt="" /></span></div>
+              <div className="public-home-card-top"><span className="public-home-level">01 <small>بوابة خارجية</small></span><span className="public-home-service-icon candidate" aria-label="أيقونة تقديم طلب وظيفة"><UserPlus size={32}/><span className="public-home-icon-caption">تقديم</span></span></div>
               <span className="public-home-card-kicker">CAREERS PORTAL</span>
               <h3>بوابة المتقدمين للوظائف</h3>
               <p>تقديم الطلبات الوظيفية، استكمال البيانات، وبدء الاختبارات المخصصة للمتقدمين.</p>
               <button type="button" onClick={() => { window.history.pushState({}, '', '/apply'); setCandidateEntryTab('register'); setScreen('register') }}>الدخول إلى بوابة التقديم <ArrowLeft size={18}/></button>
             </article>
             <article className="public-home-service-card employee">
-              <div className="public-home-card-top"><span className="public-home-level">02 <small>بوابة داخلية</small></span><span className="public-home-service-icon employee"><UserRound size={31}/><img src={COMPANY_LOGO_DATA_URI} alt="" /></span></div>
+              <div className="public-home-card-top"><span className="public-home-level">02 <small>بوابة داخلية</small></span><span className="public-home-service-icon employee" aria-label="أيقونة خدمات الموظفين"><IdCard size={32}/><span className="public-home-icon-caption">موظف</span></span></div>
               <span className="public-home-card-kicker">EMPLOYEE SERVICES</span>
               <h3>خدمات الموظفين الرسميين</h3>
               <p>الوصول إلى الحساب الوظيفي المعتمد ومتابعة الخدمات والطلبات الداخلية.</p>
               <button type="button" onClick={() => { window.history.pushState({}, '', '/portal'); setScreen('portal') }}>دخول الموظفين <ArrowLeft size={18}/></button>
             </article>
             <article className="public-home-service-card admin">
-              <div className="public-home-card-top"><span className="public-home-level">03 <small>وصول محمي</small></span><span className="public-home-service-icon admin"><ShieldCheck size={31}/><img src={COMPANY_LOGO_DATA_URI} alt="" /></span></div>
+              <div className="public-home-card-top"><span className="public-home-level">03 <small>وصول محمي</small></span><span className="public-home-service-icon admin" aria-label="أيقونة الإدارة المحمية"><ShieldCheck size={32}/><span className="public-home-icon-caption">إدارة</span></span></div>
               <span className="public-home-card-kicker">ADMINISTRATION</span>
               <h3>الإدارة والموارد البشرية</h3>
               <p>مساحة إدارية محمية لإدارة التوظيف والاختبارات والموارد البشرية.</p>
@@ -1389,7 +1389,7 @@ function App() {
           </div>
           <div className="employee-portal-grid">
             <section className="employee-portal-card employee-portal-login">
-              <div className="employee-portal-card-heading"><ShieldCheck size={22}/><div><h2>دخول الموظفين الرسميين</h2><p>للموظفين الذين تم إنشاء حساباتهم واعتمادها.</p></div></div>
+              <div className="employee-portal-card-heading"><span className="employee-portal-feature-icon employee"><IdCard size={25}/></span><div><h2>دخول الموظفين الرسميين</h2><p>للموظفين الذين تم إنشاء حساباتهم واعتمادها.</p></div></div>
               <form onSubmit={signInEmployee}>
                 <label>اسم المستخدم (الكود الوظيفي)<input inputMode="numeric" autoComplete="username" value={employeeLoginCode} onChange={e => setEmployeeLoginCode(e.target.value.replace(/\D/g,'').slice(0,8))} placeholder="أدخل كودك الوظيفي" required /></label>
                 <label>كلمة المرور<input type="password" autoComplete="current-password" value={employeeLoginPassword} onChange={e => setEmployeeLoginPassword(e.target.value)} placeholder="أدخل كلمة المرور" required /></label>
@@ -1399,7 +1399,7 @@ function App() {
               <button type="button" className="employee-portal-secondary" onClick={() => { setEmployeeNotice(''); setEmployeeCode(''); setEmployeeFullName(''); setScreen('employeeSignup') }}>إنشاء حساب موظف رسمي</button>
             </section>
             <section className="employee-portal-card employee-portal-candidate">
-              <div className="employee-portal-card-heading"><Users size={22}/><div><h2>بوابة المتقدمين الجدد</h2><p>للتسجيل في الوظائف وإجراء الاختبارات.</p></div></div>
+              <div className="employee-portal-card-heading"><span className="employee-portal-feature-icon candidate"><UserPlus size={25}/></span><div><h2>بوابة المتقدمين الجدد</h2><p>للتسجيل في الوظائف وإجراء الاختبارات.</p></div></div>
               <div className="employee-portal-candidate-mark">＋</div>
               <p>إذا كنت تتقدم للعمل في الشركة ولم يسبق لك التسجيل، انتقل إلى بوابة التقديم.</p>
               <button type="button" className="employee-portal-primary" onClick={() => { setCandidateEntryTab('register'); setScreen('register') }}>متقدم جديد</button>
