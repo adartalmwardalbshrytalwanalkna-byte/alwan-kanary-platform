@@ -118,6 +118,15 @@ function buildIndividualApplicantReport(person: any): string {
   return '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>الملف الفردي - '+reportEscape(person?.full_name)+'</title><style>body{font-family:Arial,Tahoma,sans-serif;margin:24px;color:#222;line-height:1.8}header{text-align:center;border-bottom:3px solid #c9152b;padding-bottom:14px;margin-bottom:20px}header img{width:120px;height:120px;object-fit:contain}.profile{display:grid;grid-template-columns:1fr 1fr;gap:8px}.profile div{border:1px solid #ddd;padding:8px;border-radius:6px;display:flex;flex-direction:column}.profile b{color:#9e1528;font-size:12px}.question{border:1px solid #ddd;padding:10px;margin:8px 0;break-inside:avoid}h1,h2{color:#a51227} @media print{body{margin:12mm}}</style></head><body><header><img src="'+COMPANY_LOGO_DATA_URI+'" alt="شعار الشركة"><h1>شركة ألوان الكناري للصناعات الغذائية</h1><h2>إدارة الموارد البشرية — التقرير الفردي الشامل</h2><p>'+reportEscape(person?.full_name)+' | '+reportEscape(person?.job_title)+'</p><p>رقم الملف: '+reportEscape(person?.id)+' | تاريخ التقرير: '+new Date().toLocaleString('ar')+'</p></header><h2>البيانات الشخصية والوظيفية</h2><div class="profile">'+profile+'</div><h2>المرفقات المسجلة</h2><ul>'+docs+'</ul><h2>سجل الاختبارات والتصحيح التفصيلي</h2>'+attempts+'</body></html>';
 }
 
+
+function ScreenNavigation({ onBack, onHome, onExit, backLabel = 'رجوع', exitLabel = 'خروج' }: { onBack?: () => void; onHome: () => void; onExit?: () => void; backLabel?: string; exitLabel?: string }) {
+  return <nav className="screen-navigation" aria-label="التنقل بين شاشات المنصة">
+    {onBack && <button type="button" onClick={onBack}><ArrowRight size={17}/><span>{backLabel}</span></button>}
+    <button type="button" onClick={onHome}><LayoutDashboard size={17}/><span>الرئيسية</span></button>
+    <button type="button" className="screen-navigation-exit" onClick={onExit || onHome}><LogOut size={17}/><span>{exitLabel}</span></button>
+  </nav>
+}
+
 function App() {
   const [screen, setScreen] = useState<Screen>('home')
   const [name, setName] = useState('')
@@ -1275,7 +1284,7 @@ function App() {
 
   if (screen === 'employeeSignup' || screen === 'employeeVerify') {
     const verifying = screen === 'employeeVerify'
-    return <main className="employee-portal-shell" dir="rtl"><section className="employee-setup-screen">
+    return <main className="employee-portal-shell" dir="rtl"><ScreenNavigation onBack={() => { setEmployeeNotice(''); setScreen(verifying ? 'employeeSignup' : 'portal') }} onHome={() => { window.history.pushState({}, '', '/'); setScreen('home') }} onExit={() => { window.history.pushState({}, '', '/'); setScreen('home') }} /><section className="employee-setup-screen">
       <button type="button" className="employee-setup-back" onClick={() => { setEmployeeNotice(''); setScreen(verifying ? 'employeeSignup' : 'portal') }}><ArrowRight size={17}/> {verifying ? 'العودة للخطوة السابقة' : 'العودة للواجهة الرئيسية'}</button>
       <form className="employee-setup-card" onSubmit={verifying ? verifyEmployeeRegistration : startEmployeeRegistration}>
         <div className="employee-setup-icon">{verifying ? <CheckCircle2 size={28}/> : <ShieldCheck size={28}/>}</div>
@@ -1293,7 +1302,7 @@ function App() {
         <button className="employee-portal-primary" type="submit" disabled={employeeBusy}>{employeeBusy ? 'جارٍ المعالجة...' : verifying ? 'إنشاء الحساب وإرسال طلب الاعتماد' : 'متابعة التسجيل'}</button>
       </form></section></main>
   }
-  if (screen === 'employeeHome') return <main className="employee-portal-shell" dir="rtl"><div className="employee-account-welcome"><div><b>مرحباً بك في خدمات الموظفين</b><span>الكود الوظيفي: {activeEmployeeAccount?.employee_code} · {activeEmployeeAccount?.employee?.full_name || ''}</span><small>الصلاحية: {activeEmployeeAccount?.access_scope === 'direct_manager' ? 'طلب إجازة واعتماد طلبات الموظفين التابعين لك' : 'طلب إجازة فقط'}</small></div><button className="employee-portal-secondary" onClick={async () => { await supabase?.auth.signOut(); setActiveEmployeeAccount(null); setScreen('portal') }}>تسجيل الخروج</button></div><LeaveManagement mode="employee" /></main>
+  if (screen === 'employeeHome') return <main className="employee-portal-shell" dir="rtl"><ScreenNavigation onBack={() => { setScreen('portal') }} onHome={() => { window.history.pushState({}, '', '/'); setScreen('home') }} onExit={() => { void supabase?.auth.signOut(); setActiveEmployeeAccount(null); window.history.pushState({}, '', '/'); setScreen('home') }} /><div className="employee-account-welcome"><div><b>مرحباً بك في خدمات الموظفين</b><span>الكود الوظيفي: {activeEmployeeAccount?.employee_code} · {activeEmployeeAccount?.employee?.full_name || ''}</span><small>الصلاحية: {activeEmployeeAccount?.access_scope === 'direct_manager' ? 'طلب إجازة واعتماد طلبات الموظفين التابعين لك' : 'طلب إجازة فقط'}</small></div><button className="employee-portal-secondary" onClick={async () => { await supabase?.auth.signOut(); setActiveEmployeeAccount(null); setScreen('portal') }}>تسجيل الخروج</button></div><LeaveManagement mode="employee" /></main>
 
   if (screen === 'home') {
     return (
@@ -1375,6 +1384,7 @@ function App() {
   if (screen === 'portal') {
     return (
       <main className="employee-portal-shell" dir="rtl">
+        <ScreenNavigation onBack={() => { window.history.pushState({}, '', '/'); setScreen('home') }} onHome={() => { window.history.pushState({}, '', '/'); setScreen('home') }} onExit={() => { window.history.pushState({}, '', '/'); setScreen('home') }} />
         <header className="employee-portal-header">
           <div className="employee-portal-brand">
             <img src={COMPANY_LOGO_DATA_URI} alt="شعار شركة ألوان الكناري للصناعات الغذائية" />
@@ -1420,6 +1430,7 @@ function App() {
   if (screen === 'login') {
     return (
       <main className="admin-auth-shell" dir="rtl">
+        <ScreenNavigation onBack={() => { window.history.pushState({}, '', '/'); setScreen('home') }} onHome={() => { window.history.pushState({}, '', '/'); setScreen('home') }} onExit={() => { window.history.pushState({}, '', '/'); setScreen('home') }} />
         <div className="admin-auth-layout">
           <section className="admin-auth-brand-panel">
             <img className="company-logo admin-auth-brand-logo" src={COMPANY_LOGO_DATA_URI} alt="شعار شركة ألوان الكناري للصناعات الغذائية" />
@@ -2129,6 +2140,7 @@ function App() {
     const whatsappMessage = encodeURIComponent(`مرحباً، هذا رابط الاختبار الوظيفي الخاص بك لدى شركة ألوان الكناري للصناعات الغذائية: ${testLink}`)
     return (
       <div className="result-shell" dir="rtl">
+        <ScreenNavigation onBack={() => { window.history.pushState({}, '', '/'); setScreen('home') }} onHome={() => { window.history.pushState({}, '', '/'); setScreen('home') }} onExit={() => { window.history.pushState({}, '', '/'); setScreen('home') }} />
         <div className="result-card">
           <div className="result-icon"><CheckCircle2 size={38} /></div>
           <span className="eyebrow">تم إنشاء رابط الاختبار</span>
@@ -2146,6 +2158,7 @@ function App() {
   if (screen === 'result') {
     return (
       <div className="app-shell result-shell" dir="rtl">
+        <ScreenNavigation onBack={() => { window.history.pushState({}, '', '/'); setScreen('home') }} onHome={() => { window.history.pushState({}, '', '/'); setScreen('home') }} onExit={() => { window.history.pushState({}, '', '/'); setScreen('home') }} />
         <div className="result-card">
           <div className="result-icon"><CheckCircle2 size={38} /></div>
           <span className="eyebrow">تم تسليم الاختبار</span>
@@ -2188,6 +2201,7 @@ function App() {
     const isReady = candidateReview?.status === 'completed'
     return (
       <div className="app-shell result-shell candidate-review-shell" dir="rtl">
+        <ScreenNavigation onBack={() => { setScreen('result') }} onHome={() => { window.history.pushState({}, '', '/'); setScreen('home') }} onExit={() => { window.history.pushState({}, '', '/'); setScreen('home') }} />
         <main className="candidate-review-card">
           <div className="result-icon"><FileText size={38} /></div>
           <span className="eyebrow">تقرير الاختبار الرسمي</span>
