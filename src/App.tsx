@@ -1311,7 +1311,8 @@ function App() {
           <div className="public-home-hero-copy">
             <span className="public-home-eyebrow">بوابة رقمية موحدة</span>
             <h1>مرحباً بكم في <strong>ألوان الكناري للصناعات الغذائية</strong></h1>
-            <p>سلامة غذائكم عهدنا، وجودتنا عنوان تميّزنا.</p>
+            <p className="public-home-welcome">يسعدنا استقبالكم في منصتنا الرقمية؛ بوابتكم الموحدة لخدمات التوظيف والموظفين والإدارة. نتطلع إلى خدمتكم وتقديم تجربة سهلة ومنظمة.</p>
+            <p className="public-home-slogan">سلامة غذائكم عهدنا، وجودتنا عنوان تميّزنا.</p>
             <div className="public-home-hero-actions">
               <button type="button" className="public-home-primary" onClick={() => { window.history.pushState({}, '', '/apply'); setCandidateEntryTab('register'); setScreen('register') }}>
                 ابدأ التقديم الآن <ArrowLeft size={18}/>
@@ -1336,21 +1337,21 @@ function App() {
           </div>
           <div className="public-home-service-grid">
             <article className="public-home-service-card candidate">
-              <div className="public-home-card-top"><span className="public-home-level">01 <small>بوابة خارجية</small></span><span className="public-home-service-icon candidate" aria-label="أيقونة تقديم طلب وظيفة"><UserPlus size={32}/><span className="public-home-icon-caption">تقديم</span></span></div>
+              <div className="public-home-card-top"><span className="public-home-level">01 <small>بوابة خارجية</small></span><span className="public-home-service-icon candidate" aria-label="أيقونة تقديم طلب وظيفة"><img src={COMPANY_LOGO_DATA_URI} alt="شعار ألوان الكناري"/><span className="public-home-symbol"><UserPlus size={21}/></span><span className="public-home-icon-caption">التوظيف</span></span></div>
               <span className="public-home-card-kicker">CAREERS PORTAL</span>
               <h3>بوابة المتقدمين للوظائف</h3>
               <p>تقديم الطلبات الوظيفية، استكمال البيانات، وبدء الاختبارات المخصصة للمتقدمين.</p>
               <button type="button" onClick={() => { window.history.pushState({}, '', '/apply'); setCandidateEntryTab('register'); setScreen('register') }}>الدخول إلى بوابة التقديم <ArrowLeft size={18}/></button>
             </article>
             <article className="public-home-service-card employee">
-              <div className="public-home-card-top"><span className="public-home-level">02 <small>بوابة داخلية</small></span><span className="public-home-service-icon employee" aria-label="أيقونة خدمات الموظفين"><IdCard size={32}/><span className="public-home-icon-caption">موظف</span></span></div>
+              <div className="public-home-card-top"><span className="public-home-level">02 <small>بوابة داخلية</small></span><span className="public-home-service-icon employee" aria-label="أيقونة خدمات الموظفين"><img src={COMPANY_LOGO_DATA_URI} alt="شعار ألوان الكناري"/><span className="public-home-symbol"><IdCard size={21}/></span><span className="public-home-icon-caption">الموظفون</span></span></div>
               <span className="public-home-card-kicker">EMPLOYEE SERVICES</span>
               <h3>خدمات الموظفين الرسميين</h3>
               <p>الوصول إلى الحساب الوظيفي المعتمد ومتابعة الخدمات والطلبات الداخلية.</p>
               <button type="button" onClick={() => { window.history.pushState({}, '', '/portal'); setScreen('portal') }}>دخول الموظفين <ArrowLeft size={18}/></button>
             </article>
             <article className="public-home-service-card admin">
-              <div className="public-home-card-top"><span className="public-home-level">03 <small>وصول محمي</small></span><span className="public-home-service-icon admin" aria-label="أيقونة الإدارة المحمية"><ShieldCheck size={32}/><span className="public-home-icon-caption">إدارة</span></span></div>
+              <div className="public-home-card-top"><span className="public-home-level">03 <small>وصول محمي</small></span><span className="public-home-service-icon admin" aria-label="أيقونة الإدارة المحمية"><img src={COMPANY_LOGO_DATA_URI} alt="شعار ألوان الكناري"/><span className="public-home-symbol"><ShieldCheck size={21}/></span><span className="public-home-icon-caption">الإدارة</span></span></div>
               <span className="public-home-card-kicker">ADMINISTRATION</span>
               <h3>الإدارة والموارد البشرية</h3>
               <p>مساحة إدارية محمية لإدارة التوظيف والاختبارات والموارد البشرية.</p>
