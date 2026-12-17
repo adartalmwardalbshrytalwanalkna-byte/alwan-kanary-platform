@@ -1311,7 +1311,7 @@ function App() {
           <div className="public-home-hero-copy">
             <span className="public-home-eyebrow">بوابة رقمية موحدة</span>
             <h1>مرحباً بك في <strong>منصة ألوان الكناري</strong></h1>
-            <p>بوابتك الرسمية للتوظيف والخدمات الوظيفية، بتجربة عربية واضحة ومسارات دخول منفصلة للمتقدمين والموظفين والإدارة.</p>
+            <p>جودتنا أساس ثقتكم، وسلامة غذائكم أولويتنا. نعمل بشغف لنقدّم منتجات غذائية ترتقي بمعايير الجودة، ونطوّر صناعتنا من أجلكم، وبكم نصل إلى التميّز والهدف المنشود.</p>
             <div className="public-home-hero-actions">
               <button type="button" className="public-home-primary" onClick={() => { window.history.pushState({}, '', '/apply'); setCandidateEntryTab('register'); setScreen('register') }}>
                 ابدأ التقديم الآن <ArrowLeft size={18}/>
