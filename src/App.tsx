@@ -5,7 +5,7 @@ import { COMPANY_LOGO_DATA_URI } from './companyLogo'
 import './App.css'
 import LeaveManagement from './LeaveManagementV2'
 
-type Screen = 'portal' | 'employeeSignup' | 'employeeVerify' | 'employeeHome' | 'register' | 'exam' | 'result' | 'candidateReview' | 'login' | 'reset' | 'dashboard' | 'link'
+type Screen = 'home' | 'portal' | 'employeeSignup' | 'employeeVerify' | 'employeeHome' | 'register' | 'exam' | 'result' | 'candidateReview' | 'login' | 'reset' | 'dashboard' | 'link'
 type PlatformSettings = {
   company_name: string
   platform_title: string
@@ -119,7 +119,7 @@ function buildIndividualApplicantReport(person: any): string {
 }
 
 function App() {
-  const [screen, setScreen] = useState<Screen>('portal')
+  const [screen, setScreen] = useState<Screen>('home')
   const [name, setName] = useState('')
   const [nationalId, setNationalId] = useState('')
   const [phone, setPhone] = useState('')
@@ -766,7 +766,9 @@ function App() {
       if (reviewToken) { setTestToken(reviewToken); setScreen('candidateReview') }
       else if (wantsAdmin && isAdmin) { const requestedView = params.get('view') as typeof adminView; const allowedViews: typeof adminView[] = ['home','approvals','overview','ranking','employees','operations','contracts','cases','departments','feedback','audit','settings','control','reports','retakes','leaves','exceptions','employeeAccounts']; const requestedTab = params.get('tab'); setAdminView(allowedViews.includes(requestedView) ? requestedView : 'home'); if (requestedView === 'approvals') setApprovalTab(requestedTab === 'retakes' || requestedTab === 'exceptions' ? requestedTab : 'employeeAccounts'); setScreen('dashboard') }
       else if (wantsAdmin) setScreen('login')
-      else setScreen('portal')
+      else if (window.location.pathname === '/portal') setScreen('portal')
+      else if (window.location.pathname === '/apply') setScreen('register')
+      else setScreen('home')
     })
     if (reviewToken) void loadCandidateReview(reviewToken)
     const token = params.get('token')
@@ -1292,6 +1294,80 @@ function App() {
       </form></section></main>
   }
   if (screen === 'employeeHome') return <main className="employee-portal-shell" dir="rtl"><div className="employee-account-welcome"><div><b>مرحباً بك في خدمات الموظفين</b><span>الكود الوظيفي: {activeEmployeeAccount?.employee_code} · {activeEmployeeAccount?.employee?.full_name || ''}</span><small>الصلاحية: {activeEmployeeAccount?.access_scope === 'direct_manager' ? 'طلب إجازة واعتماد طلبات الموظفين التابعين لك' : 'طلب إجازة فقط'}</small></div><button className="employee-portal-secondary" onClick={async () => { await supabase?.auth.signOut(); setActiveEmployeeAccount(null); setScreen('portal') }}>تسجيل الخروج</button></div><LeaveManagement mode="employee" /></main>
+
+  if (screen === 'home') {
+    return (
+      <main className="public-home-shell" dir="rtl">
+        <header className="public-home-header">
+          <a className="public-home-brand" href="/" aria-label="الصفحة الرئيسية لمنصة ألوان الكناري">
+            <img src={COMPANY_LOGO_DATA_URI} alt="شعار شركة ألوان الكناري للصناعات الغذائية" />
+            <span><strong>{platformSettings.company_name}</strong><small>المنصة الرقمية الرسمية</small></span>
+          </a>
+          <button type="button" className="public-home-admin" onClick={() => { window.location.href = '/admin' }}>
+            <ShieldCheck size={18}/> دخول الإدارة
+          </button>
+        </header>
+        <section className="public-home-hero">
+          <div className="public-home-hero-copy">
+            <span className="public-home-eyebrow">بوابة رقمية موحدة</span>
+            <h1>مرحباً بك في <strong>منصة ألوان الكناري</strong></h1>
+            <p>بوابتك الرسمية للتوظيف والخدمات الوظيفية، بتجربة عربية واضحة ومسارات دخول منفصلة للمتقدمين والموظفين والإدارة.</p>
+            <div className="public-home-hero-actions">
+              <button type="button" className="public-home-primary" onClick={() => { window.history.pushState({}, '', '/apply'); setCandidateEntryTab('register'); setScreen('register') }}>
+                ابدأ التقديم الآن <ArrowLeft size={18}/>
+              </button>
+              <button type="button" className="public-home-secondary" onClick={() => { window.history.pushState({}, '', '/portal'); setScreen('portal') }}>
+                بوابة الموظفين <UserRound size={18}/>
+              </button>
+            </div>
+          </div>
+          <div className="public-home-hero-mark" aria-hidden="true">
+            <div className="public-home-mark-orbit"></div>
+            <img src={COMPANY_LOGO_DATA_URI} alt="" />
+            <span>ألوان الكناري</span>
+            <small>نحو تجربة عمل أكثر تنظيماً</small>
+          </div>
+        </section>
+        <section className="public-home-services" aria-labelledby="public-home-services-title">
+          <div className="public-home-section-heading">
+            <span>اختر بوابتك</span>
+            <h2 id="public-home-services-title">كيف يمكننا مساعدتك؟</h2>
+            <p>اختر المسار المناسب للوصول إلى الخدمة المطلوبة.</p>
+          </div>
+          <div className="public-home-service-grid">
+            <article className="public-home-service-card">
+              <span className="public-home-service-icon candidate"><Users size={25}/></span>
+              <h3>بوابة المتقدمين للوظائف</h3>
+              <p>تقديم طلب وظيفي، إدخال البيانات، وإجراء الاختبارات المخصصة للمتقدمين.</p>
+              <button type="button" onClick={() => { window.history.pushState({}, '', '/apply'); setCandidateEntryTab('register'); setScreen('register') }}>الدخول إلى بوابة التقديم <ArrowLeft size={17}/></button>
+            </article>
+            <article className="public-home-service-card">
+              <span className="public-home-service-icon employee"><UserRound size={25}/></span>
+              <h3>خدمات الموظفين الرسميين</h3>
+              <p>الدخول إلى الحساب الوظيفي المعتمد ومتابعة الخدمات والطلبات الداخلية.</p>
+              <button type="button" onClick={() => { window.history.pushState({}, '', '/portal'); setScreen('portal') }}>دخول الموظفين <ArrowLeft size={17}/></button>
+            </article>
+            <article className="public-home-service-card">
+              <span className="public-home-service-icon admin"><ShieldCheck size={25}/></span>
+              <h3>الإدارة والموارد البشرية</h3>
+              <p>مساحة إدارية مخصصة لإدارة طلبات التوظيف والاختبارات والموارد البشرية.</p>
+              <button type="button" onClick={() => { window.location.href = '/admin' }}>دخول الإدارة <ArrowLeft size={17}/></button>
+            </article>
+          </div>
+        </section>
+        <section className="public-home-trust">
+          <div><ShieldCheck size={22}/><span><strong>مسارات وصول منفصلة</strong><small>لكل فئة بوابتها وخدماتها المخصصة.</small></span></div>
+          <div><BriefcaseBusiness size={22}/><span><strong>خدمات التوظيف والموارد البشرية</strong><small>من نقطة دخول موحدة للمنصة.</small></span></div>
+          <div><CheckCircle2 size={22}/><span><strong>واجهة عربية سهلة</strong><small>مصممة للاستخدام عبر الهاتف والحاسوب.</small></span></div>
+        </section>
+        <footer className="public-home-footer">
+          <span>© شركة ألوان الكناري للصناعات الغذائية — جميع الحقوق محفوظة</span>
+          <span>منصة ألوان الكناري الرقمية</span>
+        </footer>
+      </main>
+    )
+  }
+
   if (screen === 'portal') {
     return (
       <main className="employee-portal-shell" dir="rtl">
