@@ -2006,7 +2006,7 @@ function App() {
                       <td><span className={"status " + (applicant.attempt_status === "completed" ? "success" : "review")}>{applicant.attempt_status === "completed" ? "مكتمل" : applicant.attempt_status === "pending_manual_review" ? "بانتظار التصحيح" : applicant.attempt_status === "in_progress" ? "قيد الاختبار" : "لم يبدأ"}</span></td>
                       <td><span className="hiring-status">{hiringStatusLabels[applicant.hiring_status]||'جديد'}</span></td>
                       <td>{new Date(applicant.created_at).toLocaleDateString("ar")}</td>
-                      <td><button type="button" className="primary-btn" onClick={()=>{setSelectedApplicantId(applicant.id);setSelectedAttemptId('');window.setTimeout(()=>document.getElementById('applicant-exam-review')?.scrollIntoView({behavior:'smooth',block:'start'}),180)}}><ClipboardCheck size={16}/> فتح الاختبار</button></td>
+                      <td><button type="button" className="primary-btn applicant-open-review-btn" onClick={()=>{setSelectedApplicantId(applicant.id);setSelectedAttemptId(applicant.attempts?.[0]?.id||'');window.setTimeout(()=>document.getElementById('applicant-exam-review')?.scrollIntoView({behavior:'smooth',block:'start'}),220)}}><ClipboardCheck size={16}/> فتح الاختبار والتصحيح</button></td>
                     </tr>
                   )) : <tr><td colSpan={7} style={{textAlign:"center",padding:28}}>{dashboardError || (adminApplicants.length ? "لا توجد نتائج تطابق البحث والتصفية." : "لا يوجد متقدمون مسجلون حتى الآن.")}</td></tr>}
               </tbody>
@@ -2018,7 +2018,7 @@ function App() {
             const attempts = person.attempts || [];
             const attempt = attempts.find((x:any)=>x.id===selectedAttemptId) || attempts[0];
             return <section className="table-card applicant-detail" id="selected-applicant-file">
-              <div className="table-title applicant-detail-header"><div><h2>الملف الوظيفي الكامل: {person.full_name}</h2><p>الرقم التعريفي: {person.id}</p></div><button type="button" className="secondary-btn" onClick={()=>{setSelectedApplicantId('');setSelectedAttemptId('')}}>إغلاق الملف ✕</button></div>
+              <div className="table-title applicant-detail-header"><div><h2>الملف الوظيفي الكامل: {person.full_name}</h2><p>الرقم التعريفي: {person.id}</p></div><div className="applicant-file-actions"><button type="button" className="primary-btn applicant-open-review-btn" onClick={()=>{setSelectedAttemptId(attempts[0]?.id||'');document.getElementById('applicant-exam-review')?.scrollIntoView({behavior:'smooth',block:'start'})}}><ClipboardCheck size={16}/> فتح الاختبار والتصحيح</button><button type="button" className="secondary-btn" onClick={()=>{setSelectedApplicantId('');setSelectedAttemptId('')}}>إغلاق الملف ✕</button></div></div>
               <div className="applicant-decision-panel">
                 <h3>قرار الموارد البشرية</h3>
                 <div className="admin-toolbar">
