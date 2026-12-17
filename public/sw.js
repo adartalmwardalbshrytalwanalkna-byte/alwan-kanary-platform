@@ -1,16 +1,22 @@
-const CACHE_NAME = 'alwan-kanary-shell-v6'
+const CACHE_NAME = 'alwan-kanary-shell-v7'
 const APP_SHELL = ['/', '/index.html', '/favicon.svg', '/manifest.webmanifest', '/admin.webmanifest', '/icons/admin-icon.svg', '/icons/admin-192.png', '/icons/admin-512.png', '/icons/icon-192.svg', '/icons/icon-512.svg']
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)))
-  self.skipWaiting()
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME)
+    await cache.addAll(APP_SHELL)
+    await self.skipWaiting()
+  })())
 })
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((key) => key.startsWith('alwan-kanary-shell-') && key !== CACHE_NAME).map((key) => caches.delete(key))))
-  )
-  self.clients.claim()
+  event.waitUntil((async () => {
+    const keys = await caches.keys()
+    await Promise.all(keys.filter((key) => key.startsWith('alwan-kanary-shell-') && key !== CACHE_NAME).map((key) => caches.delete(key)))
+    await self.clients.claim()
+    const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    await Promise.all(clients.map((client) => client.postMessage({ type: 'APP_UPDATED', cache: CACHE_NAME })))
+  })())
 })
 
 self.addEventListener('fetch', (event) => {
@@ -20,7 +26,7 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/rest/') || url.pathname.startsWith('/auth/') || url.pathname.startsWith('/storage/')) return
 
   if (request.mode === 'navigate') {
-    event.respondWith(fetch(request).then((response) => {
+    event.respondWith(fetch(request, { cache: 'no-store' }).then((response) => {
       if (response.ok) caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', response.clone()))
       return response
     }).catch(async () => (await caches.match('/index.html')) || (await caches.match('/'))))
