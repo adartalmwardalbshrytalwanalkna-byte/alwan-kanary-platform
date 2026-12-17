@@ -786,7 +786,7 @@ function App() {
       if (event === 'PASSWORD_RECOVERY') setScreen('reset')
       const isAdmin = session?.user.app_metadata?.role === 'admin'
       setAdminAuthorized(isAdmin)
-      if (!session) setScreen((current) => current === 'dashboard' ? 'login' : current)
+      if (!session) setScreen((current) => current === 'dashboard' ? 'portal' : current)
     })
     return () => listener.subscription.unsubscribe()
   }, [])
@@ -1400,7 +1400,7 @@ function App() {
             <button title="الاختبارات والإحصائيات" aria-label="الاختبارات والإحصائيات" className="nav-item" onClick={() => {navigateAdminView('overview');window.setTimeout(()=>document.getElementById("stats-grid")?.scrollIntoView({behavior:"smooth"}),50)}}><span className="nav-icon nav-icon--stats"><Activity size={20}/></span><span>الاختبارات والإحصائيات</span></button>
             <button title="نماذج الاختبارات المتعددة" aria-label="نماذج الاختبارات المتعددة" className="nav-item" onClick={() => {navigateAdminView('overview');window.setTimeout(()=>document.getElementById("question-bank")?.scrollIntoView({behavior:"smooth"}),50)}}><span className="nav-icon nav-icon--models"><Layers3 size={20}/></span><span>نماذج الاختبارات</span></button>
           </nav>
-          <button className="nav-item logout" onClick={async () => { await supabase?.auth.signOut(); setAdminAuthorized(false); setScreen('register') }}><LogOut size={19} /> خروج</button>
+          <button className="nav-item logout" onClick={async () => { if (!supabase) { setAdminError('تعذر الاتصال بخدمة تسجيل الخروج.'); return } const { error } = await supabase.auth.signOut({ scope: 'local' }); if (error) { setAdminError('تعذر إنهاء الجلسة بأمان. حاول مرة أخرى.'); return } setAdminAuthorized(false); window.location.replace('/') }}><LogOut size={19} /> خروج</button>
         </aside>
         <main className="dashboard-main">
           <header className="dashboard-header"><div className="dashboard-heading-brand"><img className="company-logo dashboard-company-logo" src={COMPANY_LOGO_DATA_URI} alt="شعار شركة ألوان الكناري"/><div><span>مرحباً بك</span><h1>لوحة الموارد البشرية</h1></div></div><div className="dashboard-header-actions"><button className="install-app-btn notification-center-trigger" type="button" onClick={()=>{setNotificationsOpen(true);void loadNotificationPreferences()}}><Bell size={17}/> إدارة الإشعارات</button>{platformSettings.allow_pwa_install && !appInstalled && <button className="install-app-btn" type="button" onClick={installApp}>＋ تثبيت التطبيق</button>}<div className="avatar">HR</div></div></header>
