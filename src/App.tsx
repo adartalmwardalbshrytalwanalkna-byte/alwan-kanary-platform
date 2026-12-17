@@ -1266,7 +1266,7 @@ function App() {
 
   if (screen === 'reset') {
     return (
-      <div className="result-shell admin-auth-shell" dir="rtl">
+      <div className="result-shell admin-auth-shell" dir="rtl"><ScreenNavigation onBack={() => { window.history.pushState({}, '', '/'); setScreen('home') }} onHome={() => { window.history.pushState({}, '', '/'); setScreen('home') }} onExit={() => { window.history.pushState({}, '', '/'); setScreen('home') }} />
         <form className="result-card admin-auth-card" onSubmit={saveNewPassword}>
           <div className="result-icon"><ShieldCheck size={38} /></div>
           <span className="eyebrow">استعادة الحساب</span>
@@ -2308,7 +2308,7 @@ function App() {
   }
 
   return (
-    <div className="register-shell" dir="rtl">
+    <div className="register-shell" dir="rtl"><ScreenNavigation onBack={() => { window.history.pushState({}, '', '/'); setScreen('home') }} onHome={() => { window.history.pushState({}, '', '/'); setScreen('home') }} onExit={() => { window.history.pushState({}, '', '/'); setScreen('home') }} />
       <header className="register-header">
         <div className="brand"><img className="company-logo public-company-logo" src={COMPANY_LOGO_DATA_URI} alt="شعار شركة ألوان الكناري للصناعات الغذائية"/><div><strong>{platformSettings.company_name}</strong><span>{platformSettings.platform_title}</span></div></div>
         <div className="register-header-actions">
