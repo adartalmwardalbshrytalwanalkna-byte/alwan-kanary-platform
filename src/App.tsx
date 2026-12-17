@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, CheckCircle2, Clock3, FileText, LayoutDashboard, LogOut, Settings2, ShieldCheck, UserRound, UserPlus, IdCard, Database, Activity, Users, Download, RefreshCw, BarChart3, Filter, Printer, FileSpreadsheet, ClipboardList, BriefcaseBusiness, CalendarDays, FileSignature, MessageSquareWarning, Building2, ShieldAlert, MessageSquareText, SlidersHorizontal, ClipboardCheck, Layers3, Siren, Bell, BellRing, X, Send } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CheckCircle2, Clock3, FileText, LayoutDashboard, LogOut, Settings2, ShieldCheck, UserRound, UserPlus, IdCard, Database, Activity, Users, Download, RefreshCw, BarChart3, Filter, Printer, FileSpreadsheet, ClipboardList, BriefcaseBusiness, CalendarDays, FileSignature, MessageSquareWarning, Building2, ShieldAlert, MessageSquareText, SlidersHorizontal, ClipboardCheck, Layers3, Siren, Bell, BellRing, X, Send, Search } from 'lucide-react'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 import { COMPANY_LOGO_DATA_URI } from './companyLogo'
 import './App.css'
@@ -2045,7 +2045,7 @@ function App() {
             const attempts = person.attempts || [];
             const attempt = attempts.find((x:any)=>x.id===selectedAttemptId) || attempts[0];
             return <section className="table-card applicant-detail" id="selected-applicant-file">
-              <div className="table-title applicant-detail-header"><div><h2>الملف الوظيفي الكامل: {person.full_name}</h2><p>الرقم التعريفي: {person.id}</p></div><div className="applicant-file-actions"><button type="button" className="primary-btn applicant-open-review-btn" onClick={()=>{setSelectedAttemptId(attempts[0]?.id||'');document.getElementById('applicant-exam-review')?.scrollIntoView({behavior:'smooth',block:'start'})}}><ClipboardCheck size={16}/> فتح الاختبار والتصحيح</button><button type="button" className="secondary-btn" onClick={()=>{setSelectedApplicantId('');setSelectedAttemptId('')}}>إغلاق الملف ✕</button></div></div>
+              <div className="table-title applicant-detail-header"><div><h2>الملف الوظيفي الكامل: {person.full_name}</h2><p>الرقم التعريفي: {person.id}</p></div><div className="applicant-file-actions"><button type="button" className="secondary-btn" onClick={()=>{setSelectedAttemptId(attempts[0]?.id||'');document.getElementById('applicant-exam-review')?.scrollIntoView({behavior:'smooth',block:'start'})}}><Search size={16}/> فتح الاختبار</button><button type="button" className="primary-btn applicant-open-review-btn" onClick={()=>{setSelectedAttemptId(attempts[0]?.id||'');document.getElementById('applicant-exam-review')?.scrollIntoView({behavior:'smooth',block:'start'})}}><ClipboardCheck size={16}/> فتح الاختبار والتصحيح</button><button type="button" className="secondary-btn" onClick={()=>{setSelectedApplicantId('');setSelectedAttemptId('')}}>إغلاق الملف ✕</button></div></div>
               <div className="applicant-decision-panel">
                 <h3>قرار الموارد البشرية</h3>
                 <div className="admin-toolbar">
