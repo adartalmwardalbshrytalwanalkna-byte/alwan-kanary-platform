@@ -724,7 +724,7 @@ function App() {
     const activityEvents: Array<keyof WindowEventMap> = ['pointerdown', 'pointermove', 'keydown', 'touchstart', 'scroll', 'wheel', 'click']
     activityEvents.forEach((eventName) => window.addEventListener(eventName, recordActivity, { passive: true }))
     const inactivityTimer = window.setInterval(async () => {
-      if (endingSession || Date.now() - adminLastActivityRef.current < 10 * 60 * 1000) return
+      if (endingSession || Date.now() - adminLastActivityRef.current < 3 * 60 * 1000) return
       endingSession = true
       window.clearInterval(inactivityTimer)
       const { error } = await client.auth.signOut({ scope: 'local' })
