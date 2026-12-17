@@ -1729,3 +1729,33 @@ button:disabled { opacity: .62; cursor: not-allowed; }
  .public-home-service-card{padding:18px;min-height:270px}\n .public-home-service-grid{grid-template-columns:1fr;gap:14px}\n .public-home-service-icon{width:68px;height:68px;border-radius:20px}\n .public-home-service-card h3{font-size:17px}
  .public-home-footer{margin-top:25px;padding:18px 14px;flex-direction:column;text-align:center}
 }
+
+
+/* Public portal: distinct service emblems and a consistent administrative visual system */
+.public-home-service-grid{gap:18px;align-items:stretch}
+.public-home-service-card{min-height:326px;padding:26px;border-radius:21px}
+.public-home-service-card.candidate{--portal-accent:#b31c36;--portal-soft:#fff0f2}
+.public-home-service-card.employee{--portal-accent:#176044;--portal-soft:#eaf5ee}
+.public-home-service-card.admin{--portal-accent:#8b6b2d;--portal-soft:#f7f1e3}
+.public-home-service-icon{width:82px;height:82px;border-radius:25px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;position:relative;overflow:visible;background:linear-gradient(145deg,#fff,var(--portal-soft));border:1px solid color-mix(in srgb,var(--portal-accent) 24%,white);box-shadow:0 8px 20px color-mix(in srgb,var(--portal-accent) 12%,transparent),inset 0 1px 0 #fff}
+.public-home-service-icon:before{content:"";position:absolute;inset:5px;border:1px solid color-mix(in srgb,var(--portal-accent) 12%,transparent);border-radius:19px;pointer-events:none}
+.public-home-service-icon>svg{width:31px;height:31px;stroke-width:2.1;filter:drop-shadow(0 2px 2px rgba(0,0,0,.07))}
+.public-home-icon-caption{font-size:9px;font-weight:900;letter-spacing:.1px;color:var(--portal-accent);line-height:1.2}
+.public-home-service-card:hover .public-home-service-icon{transform:translateY(-2px);box-shadow:0 12px 24px color-mix(in srgb,var(--portal-accent) 17%,transparent),inset 0 1px 0 #fff}
+.public-home-service-icon{transition:transform .2s ease,box-shadow .2s ease}
+.public-home-service-card:focus-within{outline:3px solid color-mix(in srgb,var(--portal-accent) 22%,transparent);outline-offset:3px}
+.public-home-card-kicker{margin-top:20px}
+.employee-portal-card-heading{align-items:center;gap:14px}
+.employee-portal-card-heading>svg{display:none}
+.employee-portal-feature-icon{width:54px;height:54px;flex:0 0 54px;display:grid;place-items:center;border-radius:17px;border:1px solid transparent;box-shadow:0 6px 16px rgba(30,60,42,.07),inset 0 1px 0 rgba(255,255,255,.9)}
+.employee-portal-feature-icon.employee{background:linear-gradient(145deg,#fff,#eaf5ee);color:#176044;border-color:#d5e9dc}
+.employee-portal-feature-icon.candidate{background:linear-gradient(145deg,#fff,#fff0f2);color:#b31c36;border-color:#f2d8de}
+.employee-portal-candidate-mark{display:none}
+@media(max-width:520px){
+ .public-home-service-grid{grid-template-columns:1fr;gap:13px}
+ .public-home-service-card{min-height:unset;padding:20px}
+ .public-home-card-top{align-items:center}
+ .public-home-service-icon{width:74px;height:74px;border-radius:22px}
+ .public-home-service-card h3{font-size:17px}
+ .public-home-service-card p{margin-bottom:17px}
+}
