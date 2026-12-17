@@ -202,6 +202,7 @@ function App() {
   const [adminUsername, setAdminUsername] = useState('alwan.admin')
   const [adminPassword, setAdminPassword] = useState('')
   const [adminAuthorized, setAdminAuthorized] = useState(false)
+  const adminLastActivityRef = useRef(Date.now())
   const [adminError, setAdminError] = useState('')
   const [adminLoading, setAdminLoading] = useState(false)
   const [resetPassword, setResetPassword] = useState('')
@@ -712,6 +713,31 @@ function App() {
       setPlatformSettingsBusy(false)
     }
   }
+
+  // إنهاء جلسة الإدارة تلقائياً بعد عشر دقائق من عدم النشاط.
+  useEffect(() => {
+    if (screen !== 'dashboard' || !adminAuthorized || !supabase) return
+    const client = supabase
+    let endingSession = false
+    adminLastActivityRef.current = Date.now()
+    const recordActivity = () => { adminLastActivityRef.current = Date.now() }
+    const activityEvents: Array<keyof WindowEventMap> = ['pointerdown', 'pointermove', 'keydown', 'touchstart', 'scroll', 'wheel', 'click']
+    activityEvents.forEach((eventName) => window.addEventListener(eventName, recordActivity, { passive: true }))
+    const inactivityTimer = window.setInterval(async () => {
+      if (endingSession || Date.now() - adminLastActivityRef.current < 10 * 60 * 1000) return
+      endingSession = true
+      window.clearInterval(inactivityTimer)
+      const { error } = await client.auth.signOut({ scope: 'local' })
+      if (error) console.error('تعذر إنهاء جلسة الإدارة بعد الخمول:', error)
+      setAdminAuthorized(false)
+      window.alert('انتهت مدة الخمول، حرصاً على حماية بيانات المنصة تم تسجيل خروجك تلقائياً.')
+      window.location.replace('/')
+    }, 1000)
+    return () => {
+      window.clearInterval(inactivityTimer)
+      activityEvents.forEach((eventName) => window.removeEventListener(eventName, recordActivity))
+    }
+  }, [screen, adminAuthorized])
 
   useEffect(() => {
     void loadPlatformSettings()
