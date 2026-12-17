@@ -2006,7 +2006,7 @@ function App() {
                       <td><span className={"status " + (applicant.attempt_status === "completed" ? "success" : "review")}>{applicant.attempt_status === "completed" ? "مكتمل" : applicant.attempt_status === "pending_manual_review" ? "بانتظار التصحيح" : applicant.attempt_status === "in_progress" ? "قيد الاختبار" : "لم يبدأ"}</span></td>
                       <td><span className="hiring-status">{hiringStatusLabels[applicant.hiring_status]||'جديد'}</span></td>
                       <td>{new Date(applicant.created_at).toLocaleDateString("ar")}</td>
-                      <td><button type="button" className="secondary-btn" onClick={()=>{setSelectedApplicantId(applicant.id);setSelectedAttemptId('')}}>فتح الملف الكامل ومراجعة الاختبار</button></td>
+                      <td><button type="button" className="primary-btn" onClick={()=>{setSelectedApplicantId(applicant.id);setSelectedAttemptId('');window.setTimeout(()=>document.getElementById('applicant-exam-review')?.scrollIntoView({behavior:'smooth',block:'start'}),180)}}><ClipboardCheck size={16}/> فتح الاختبار</button></td>
                     </tr>
                   )) : <tr><td colSpan={7} style={{textAlign:"center",padding:28}}>{dashboardError || (adminApplicants.length ? "لا توجد نتائج تطابق البحث والتصفية." : "لا يوجد متقدمون مسجلون حتى الآن.")}</td></tr>}
               </tbody>
@@ -2037,7 +2037,7 @@ function App() {
               <div className="applicant-detail-grid">
                 {([['رقم الهوية',person.national_id],['الجوال',person.phone],['البريد',person.email],['الوظيفة',person.job_title],['المدينة',person.city],['العنوان',person.address],['الميلاد',person.date_of_birth],['الجنس',person.gender],['الحالة الاجتماعية',person.marital_status],['المؤهل',person.qualification],['التخصص',person.major],['الجامعة',person.university],['سنة التخرج',person.graduation_year],['سنوات الخبرة',person.experience_years],['جهة العمل السابقة',person.previous_employer],['المهارات',person.skills],['اللغات',person.languages],['الراتب المتوقع',person.expected_salary],['المباشرة',person.availability_date],['ملاحظات',person.application_notes]] as any[]).map(([label,value])=><div key={label}><small>{label}</small><strong>{value||'—'}</strong></div>)}
               </div>
-              <div className="table-title"><div><h2>سجل الاختبارات والمحاولات</h2><p>إجمالي المحاولات المسجلة: {attempts.length} — اختر محاولة لعرض أسئلتها وإجاباتها كاملة.</p></div></div>
+              <div className="table-title" id="applicant-exam-review"><div><h2>الاختبار والتصحيح</h2><p>إجمالي المحاولات: {attempts.length} — اختر المحاولة لعرض الأسئلة والإجابات والتصحيح.</p></div></div>
               {attempts.length>0 && <div className="attempt-history-grid">
                 {attempts.map((x:any,index:number)=><button key={x.id} type="button" className={attempt?.id===x.id?'attempt-history-card selected':'attempt-history-card'} onClick={()=>setSelectedAttemptId(x.id)}>
                   <span className="attempt-history-top"><b>المحاولة {attempts.length-index}</b><small>{x.status==='completed'?'مكتمل':x.status==='pending_manual_review'?'بانتظار التصحيح':'قيد الاختبار'}</small></span><span className="attempt-history-date">{x.test_title || (x.variant_number ? `النموذج ${String.fromCharCode(64 + x.variant_number)}` : 'نموذج الاختبار')}</span>
