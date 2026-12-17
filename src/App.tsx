@@ -1335,23 +1335,26 @@ function App() {
             <p>اختر المسار المناسب للوصول إلى الخدمة المطلوبة.</p>
           </div>
           <div className="public-home-service-grid">
-            <article className="public-home-service-card">
-              <span className="public-home-service-icon candidate"><Users size={25}/></span>
+            <article className="public-home-service-card candidate">
+              <div className="public-home-card-top"><span className="public-home-level">01 <small>بوابة خارجية</small></span><span className="public-home-service-icon candidate"><Users size={31}/><img src={COMPANY_LOGO_DATA_URI} alt="" /></span></div>
+              <span className="public-home-card-kicker">CAREERS PORTAL</span>
               <h3>بوابة المتقدمين للوظائف</h3>
-              <p>تقديم طلب وظيفي، إدخال البيانات، وإجراء الاختبارات المخصصة للمتقدمين.</p>
-              <button type="button" onClick={() => { window.history.pushState({}, '', '/apply'); setCandidateEntryTab('register'); setScreen('register') }}>الدخول إلى بوابة التقديم <ArrowLeft size={17}/></button>
+              <p>تقديم الطلبات الوظيفية، استكمال البيانات، وبدء الاختبارات المخصصة للمتقدمين.</p>
+              <button type="button" onClick={() => { window.history.pushState({}, '', '/apply'); setCandidateEntryTab('register'); setScreen('register') }}>الدخول إلى بوابة التقديم <ArrowLeft size={18}/></button>
             </article>
-            <article className="public-home-service-card">
-              <span className="public-home-service-icon employee"><UserRound size={25}/></span>
+            <article className="public-home-service-card employee">
+              <div className="public-home-card-top"><span className="public-home-level">02 <small>بوابة داخلية</small></span><span className="public-home-service-icon employee"><UserRound size={31}/><img src={COMPANY_LOGO_DATA_URI} alt="" /></span></div>
+              <span className="public-home-card-kicker">EMPLOYEE SERVICES</span>
               <h3>خدمات الموظفين الرسميين</h3>
-              <p>الدخول إلى الحساب الوظيفي المعتمد ومتابعة الخدمات والطلبات الداخلية.</p>
-              <button type="button" onClick={() => { window.history.pushState({}, '', '/portal'); setScreen('portal') }}>دخول الموظفين <ArrowLeft size={17}/></button>
+              <p>الوصول إلى الحساب الوظيفي المعتمد ومتابعة الخدمات والطلبات الداخلية.</p>
+              <button type="button" onClick={() => { window.history.pushState({}, '', '/portal'); setScreen('portal') }}>دخول الموظفين <ArrowLeft size={18}/></button>
             </article>
-            <article className="public-home-service-card">
-              <span className="public-home-service-icon admin"><ShieldCheck size={25}/></span>
+            <article className="public-home-service-card admin">
+              <div className="public-home-card-top"><span className="public-home-level">03 <small>وصول محمي</small></span><span className="public-home-service-icon admin"><ShieldCheck size={31}/><img src={COMPANY_LOGO_DATA_URI} alt="" /></span></div>
+              <span className="public-home-card-kicker">ADMINISTRATION</span>
               <h3>الإدارة والموارد البشرية</h3>
-              <p>مساحة إدارية مخصصة لإدارة طلبات التوظيف والاختبارات والموارد البشرية.</p>
-              <button type="button" onClick={() => { window.location.href = '/admin' }}>دخول الإدارة <ArrowLeft size={17}/></button>
+              <p>مساحة إدارية محمية لإدارة التوظيف والاختبارات والموارد البشرية.</p>
+              <button type="button" onClick={() => { window.location.href = '/admin' }}>دخول الإدارة <ArrowLeft size={18}/></button>
             </article>
           </div>
         </section>
