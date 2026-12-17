@@ -1646,3 +1646,76 @@ button:disabled { opacity: .62; cursor: not-allowed; }
 .notification-manager-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:16px;color:#89938c;font-size:11px}
 .notification-manager-footer button{border:0;background:#174b38;color:#fff;border-radius:10px;padding:9px 18px;font-weight:700;cursor:pointer}
 @media(max-width:560px){.notification-manager{padding:17px;border-radius:17px}.notification-manager-header h2{font-size:18px}.notification-actions{flex-direction:column}.notification-actions button{width:100%}.notification-status-row{align-items:flex-start;flex-direction:column}.notification-manager-footer{align-items:flex-start;flex-direction:column}}
+
+
+/* Public landing page — independent from employee and admin sign-in screens */
+.public-home-shell{min-height:100vh;background:#f7f8f6;color:#20352b;overflow:hidden}
+.public-home-header{max-width:1240px;margin:auto;min-height:88px;padding:14px 28px;display:flex;align-items:center;justify-content:space-between;gap:18px}
+.public-home-brand{display:flex;align-items:center;gap:13px;text-decoration:none;color:inherit;min-width:0}
+.public-home-brand img{width:58px;height:58px;object-fit:contain}
+.public-home-brand span{display:flex;flex-direction:column;gap:4px}
+.public-home-brand strong{font-size:16px;color:#183e31}
+.public-home-brand small{font-size:11px;color:#7d8982}
+.public-home-admin{height:44px;padding:0 17px;border:1px solid #d9e2dc;border-radius:9px;background:#fff;color:#174b36;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:800;white-space:nowrap}
+.public-home-hero{max-width:1240px;margin:12px auto 0;padding:54px 38px 60px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(260px,.85fr);align-items:center;gap:40px;position:relative}
+.public-home-hero:before{content:"";position:absolute;inset:0 14px;border-radius:28px;background:linear-gradient(115deg,#eef4ef 0%,#fff 66%,#f8f0ed 100%);z-index:0}
+.public-home-hero-copy,.public-home-hero-mark{position:relative;z-index:1}
+.public-home-eyebrow{display:inline-flex;padding:7px 13px;border-radius:99px;background:#e1eee5;color:#23583f;font-size:12px;font-weight:800}
+.public-home-hero h1{font-size:clamp(30px,4vw,48px);line-height:1.45;margin:18px 0 12px;color:#20352b}
+.public-home-hero h1 strong{color:#a51227}
+.public-home-hero-copy>p{max-width:640px;color:#69776f;font-size:16px;line-height:2;margin:0}
+.public-home-hero-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}
+.public-home-primary,.public-home-secondary{min-height:50px;padding:0 20px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;gap:10px;font-weight:800}
+.public-home-primary{border:1px solid #174b36;background:#174b36;color:white}
+.public-home-secondary{border:1px solid #d7e1da;background:#fff;color:#174b36}
+.public-home-hero-mark{width:min(100%,340px);aspect-ratio:1;margin:auto;border-radius:50%;background:radial-gradient(circle,#fff 0 43%,#edf4ef 44% 65%,#e1ece5 66%);display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 22px 55px rgba(26,65,46,.09)}
+.public-home-mark-orbit{position:absolute;inset:10%;border:1px solid rgba(23,75,54,.16);border-radius:50%}
+.public-home-hero-mark img{width:48%;height:48%;object-fit:contain;z-index:1}
+.public-home-hero-mark>span{font-weight:900;font-size:18px;color:#a51227;margin-top:7px}
+.public-home-hero-mark>small{font-size:11px;color:#718078;margin-top:5px}
+.public-home-services{max-width:1240px;margin:58px auto 0;padding:0 28px}
+.public-home-section-heading{text-align:center;margin-bottom:26px}
+.public-home-section-heading>span{font-size:12px;color:#a51227;font-weight:900}
+.public-home-section-heading h2{font-size:26px;margin:8px 0;color:#20352b}
+.public-home-section-heading p{font-size:13px;color:#7b8780;margin:0}
+.public-home-service-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:17px}
+.public-home-service-card{background:#fff;border:1px solid #e5eae6;border-radius:15px;padding:24px;min-height:230px;display:flex;flex-direction:column;align-items:flex-start;box-shadow:0 8px 25px rgba(35,62,46,.035)}
+.public-home-service-icon{width:48px;height:48px;border-radius:13px;display:grid;place-items:center}
+.public-home-service-icon.candidate{background:#f8e9ec;color:#a51227}
+.public-home-service-icon.employee{background:#eaf2ed;color:#174b36}
+.public-home-service-icon.admin{background:#f5f0e3;color:#97742e}
+.public-home-service-card h3{font-size:17px;margin:17px 0 8px;color:#263b30}
+.public-home-service-card p{font-size:13px;line-height:1.9;color:#77827b;margin:0 0 18px}
+.public-home-service-card button{margin-top:auto;padding:0;border:0;background:transparent;color:#174b36;font-size:13px;font-weight:900;display:inline-flex;align-items:center;gap:8px}
+.public-home-trust{max-width:1184px;margin:30px auto 0;padding:22px 28px;border:1px solid #e4eae5;border-radius:13px;background:#fff;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.public-home-trust>div{display:flex;align-items:center;gap:11px;color:#2a6849}
+.public-home-trust span{display:flex;flex-direction:column;gap:4px}
+.public-home-trust strong{font-size:12px;color:#34483d}
+.public-home-trust small{font-size:10px;color:#849087;line-height:1.6}
+.public-home-footer{max-width:1240px;margin:34px auto 0;padding:20px 28px 24px;border-top:1px solid #e5eae6;display:flex;justify-content:space-between;gap:15px;color:#8a958e;font-size:11px}
+@media(max-width:800px){
+ .public-home-hero{grid-template-columns:1fr;padding:38px 26px 34px;gap:26px}
+ .public-home-hero-copy{text-align:center}
+ .public-home-hero-copy>p{margin:auto}
+ .public-home-hero-actions{justify-content:center}
+ .public-home-hero-mark{width:min(65%,250px)}
+ .public-home-service-grid{grid-template-columns:1fr}
+ .public-home-service-card{min-height:0}
+ .public-home-trust{grid-template-columns:1fr;padding:18px}
+}
+@media(max-width:520px){
+ .public-home-header{min-height:74px;padding:10px 14px}
+ .public-home-brand img{width:46px;height:46px}
+ .public-home-brand strong{font-size:12px}
+ .public-home-brand small{font-size:10px}
+ .public-home-admin{height:40px;padding:0 10px;font-size:11px}
+ .public-home-hero{margin:5px 10px 0;padding:32px 18px 28px}
+ .public-home-hero:before{inset:0;border-radius:18px}
+ .public-home-hero h1{font-size:28px}
+ .public-home-hero-copy>p{font-size:13px}
+ .public-home-hero-mark{width:190px}
+ .public-home-services{margin-top:38px;padding:0 14px}
+ .public-home-section-heading h2{font-size:22px}
+ .public-home-service-card{padding:20px}
+ .public-home-footer{margin-top:25px;padding:18px 14px;flex-direction:column;text-align:center}
+}
