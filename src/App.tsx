@@ -2351,21 +2351,21 @@ function App() {
       <header className="register-header">
         <div className="brand"><img className="company-logo public-company-logo" src={COMPANY_LOGO_DATA_URI} alt="شعار شركة ألوان الكناري للصناعات الغذائية"/><div><strong>{platformSettings.company_name}</strong><span>{platformSettings.platform_title}</span></div></div>
         <div className="register-header-actions">
-          <button className="install-app-btn" type="button" onClick={() => { window.location.href = '/admin' }}>دخول الإدارة</button>
+          <button className="install-app-btn" type="button" onClick={() => { window.history.pushState({}, '', '/'); setScreen('home') }}>العودة للرئيسية</button>
           {platformSettings.allow_pwa_install && !appInstalled && <button className="install-app-btn" type="button" onClick={installApp}><span>＋</span> تثبيت التطبيق</button>}
         </div>
       </header>
       <main className="register-main">
         <section className="register-visual">
           <div className="visual-overlay" />
-          <div className="visual-copy"><span>فرصتك تبدأ هنا</span><h1>انضم إلى فريق <strong>ألوان الكناري</strong></h1><p>اختبر مهاراتك وخطوتك القادمة نحو مستقبل مهني مميز.</p></div>
+          <div className="visual-copy"><span>بوابة التوظيف الرسمية</span><h1>ابدأ مسيرتك مع <strong>ألوان الكناري</strong></h1><p>قدّم بياناتك بثقة، وأكمل إجراءات المفاضلة والاختبار عبر بوابة رقمية عربية سهلة وآمنة.</p><p className="candidate-food-slogan">سلامة غذائكم عهدنا، وجودة منتجاتنا مسؤوليتنا.</p></div>
         </section>
         <section className="register-form-section">
           <div className="candidate-entry-card" dir="rtl">
             <div className="candidate-entry-copy">
               <span>بوابة التوظيف الرسمية</span>
               <h2>رابط المتقدمين لعملية المفاضلة</h2>
-              <p>انسخ الرابط وشاركه مع المتقدمين، أو انتقل مباشرة إلى نموذج التسجيل والتقديم.</p>
+              <p>ابدأ طلبك من هنا. وعند تأهيلك للاختبار سيُخصص لك رابط دخول مستقل مرتبط بملفك.</p>
               <code>{window.location.origin}/</code>
             </div>
             <div className="candidate-entry-actions">
@@ -2374,6 +2374,14 @@ function App() {
               <button type="button" className="candidate-copy-link" onClick={() => { void navigator.clipboard.writeText(window.location.origin + '/').then(() => window.alert('تم نسخ رابط المتقدمين بنجاح.')).catch(() => window.prompt('انسخ رابط المتقدمين:', window.location.origin + '/')) }}>نسخ رابط المتقدمين</button>
             </div>
           </div>
+          <section className="candidate-access-guidance" aria-label="إرشادات التقديم والخصوصية">
+            <div className="candidate-access-heading"><ShieldCheck size={22}/><div><strong>خصوصيتك محفوظة</strong><span>بياناتك وملفك ونتائجك لا تظهر للمتقدمين الآخرين، والاطلاع على التقييم والتصحيح مخصص لإدارة الموارد البشرية.</span></div></div>
+            <div className="candidate-access-steps">
+              <div><b>01</b><span><strong>أكمل بياناتك</strong><small>أدخل بياناتك الصحيحة وارفق المعلومات المطلوبة.</small></span></div>
+              <div><b>02</b><span><strong>أجرِ اختبارك</strong><small>استخدم رابط الاختبار الفردي المرسل لك ولا تشاركه مع غيرك.</small></span></div>
+              <div><b>03</b><span><strong>تابع الإشعارات</strong><small>تُستخدم بيانات التواصل المسجلة لإشعارك باستلام الاختبار وبالنتيجة بعد اعتماد التصحيح.</small></span></div>
+            </div>
+          </section>
           {candidateEntryTab === 'retake' && <form className="register-form" onSubmit={submitPortalRetakeRequest}>
             <div className="form-heading"><span>خدمة المتقدمين</span><h2>طلب إعادة الاختبار</h2><p>أدخل اسمك الرباعي ورقمك الوطني كما هما في البطاقة الشخصية، ثم وضّح سبب طلب الإعادة. سيصل الطلب إلى مدير المنصة للمراجعة والاعتماد.</p></div>
             <label>الاسم الرباعي كاملاً<input type="text" autoComplete="name" value={retakeFullName} onChange={e=>setRetakeFullName(e.target.value)} placeholder="الاسم الأول والثاني والثالث والرابع" minLength={8} required /></label>
