@@ -2347,7 +2347,7 @@ function App() {
   }
 
   return (
-    <div className="register-shell" dir="rtl"><ScreenNavigation onBack={() => { window.history.pushState({}, '', '/'); setScreen('home') }} onHome={() => { window.history.pushState({}, '', '/'); setScreen('home') }} onExit={() => { window.history.pushState({}, '', '/'); setScreen('home') }} />
+    <div className="register-shell" dir="rtl">
       <header className="register-header">
         <div className="brand"><img className="company-logo public-company-logo" src={COMPANY_LOGO_DATA_URI} alt="شعار شركة ألوان الكناري للصناعات الغذائية"/><div><strong>{platformSettings.company_name}</strong><span>{platformSettings.platform_title}</span></div></div>
         <div className="register-header-actions">
@@ -2363,7 +2363,7 @@ function App() {
         <section className="register-form-section">
           <div className="candidate-entry-card" dir="rtl">
             <div className="candidate-entry-copy">
-              <span>بوابة التوظيف الرسمية</span>
+              <span>رابط الدخول الرسمي للمتقدمين</span>
               <h2>رابط المتقدمين لعملية المفاضلة</h2>
               <p>ابدأ طلبك من هنا. وعند تأهيلك للاختبار سيُخصص لك رابط دخول مستقل مرتبط بملفك.</p>
               <code>{window.location.origin}/</code>
@@ -2421,6 +2421,7 @@ function App() {
           </>}
         </section>
       </main>
+      <ScreenNavigation onBack={() => { window.history.pushState({}, '', '/'); setScreen('home') }} onHome={() => { window.history.pushState({}, '', '/'); setScreen('home') }} onExit={() => { window.history.pushState({}, '', '/'); setScreen('home') }} />
     </div>
   )
 }
