@@ -82,7 +82,13 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AppErrorBoundary>
-      <App />
+      <div>
+        <aside role="alert" aria-label="تنبيه النسخة التجريبية" style={{ position: 'relative', zIndex: 9999, width: '100%', boxSizing: 'border-box', padding: '14px 18px', background: '#8f1d1d', color: '#fff', textAlign: 'center', fontFamily: 'Tahoma, Arial, sans-serif', lineHeight: 1.8, borderBottom: '3px solid #e2b84c' }}>
+          <strong style={{ display: 'block', fontSize: 18 }}>⚠️ نسخة تجريبية – غير مخصصة للمتقدمين</strong>
+          <span style={{ display: 'block', fontSize: 14 }}>منصة تحت التطوير والاختبار الداخلي لشركة ألوان الكناري للصناعات الغذائية. يمنع نشر الرابط أو تداوله مع المتقدمين.</span>
+        </aside>
+        <App />
+      </div>
     </AppErrorBoundary>
   </StrictMode>,
 )
