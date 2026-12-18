@@ -1207,8 +1207,6 @@ function App() {
     const link=document.createElement('a');link.href=url;link.download='alwan-kanary-applicants.csv';link.click();URL.revokeObjectURL(url)
   }
 
-  const calculateAge = (birthDate: string) => { const birth = new Date(`${birthDate}T00:00:00`); if (!birthDate || Number.isNaN(birth.getTime())) return -1; const today = new Date(); let age = today.getFullYear() - birth.getFullYear(); const beforeBirthday = today.getMonth() < birth.getMonth() || (today.getMonth() === birth.getMonth() && today.getDate() < birth.getDate()); if (beforeBirthday) age--; return age }
-
   const startExam = async (event: React.FormEvent) => {
     event.preventDefault()
     if (registrationLoading) return
