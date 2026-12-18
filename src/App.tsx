@@ -186,6 +186,15 @@ function App() {
   const [feedbackFromDate, setFeedbackFromDate] = useState('')
   const [feedbackToDate, setFeedbackToDate] = useState('')
   const [position, setPosition] = useState('محاسب')
+  const qualificationMajorOptions: Record<string, string[]> = {
+    'الثانوية العامة': ['القسم العلمي','القسم الأدبي','القسم التجاري','القسم الصناعي','قسم آخر'],
+    'دبلوم': ['محاسبة','إدارة أعمال','إدارة مكتبية','مختبرات','كيمياء','صناعات غذائية','كهرباء','ميكانيكا','تبريد وتكييف','تقنية معلومات','قانون','موارد بشرية','تخصص آخر'],
+    'بكالوريوس': ['محاسبة','إدارة أعمال','إدارة عامة','اقتصاد','علوم مالية ومصرفية','قانون','موارد بشرية','كيمياء','كيمياء غذائية','علوم أغذية','هندسة غذائية','هندسة صناعية','هندسة كهربائية','هندسة ميكانيكية','ميكاترونكس','تحكم صناعي','سلامة وصحة مهنية','أمن صناعي','علوم حاسوب','تقنية معلومات','تخصص آخر'],
+    'ماجستير': ['إدارة أعمال','إدارة عامة','محاسبة','تمويل','قانون','موارد بشرية','كيمياء','علوم أغذية','هندسة غذائية','هندسة صناعية','هندسة كهربائية','هندسة ميكانيكية','سلامة وصحة مهنية','أمن صناعي','تقنية معلومات','تخصص آخر'],
+    'دكتوراه': ['إدارة أعمال','إدارة عامة','محاسبة','قانون','كيمياء','علوم أغذية','هندسة غذائية','هندسة صناعية','هندسة كهربائية','هندسة ميكانيكية','سلامة وصحة مهنية','أمن صناعي','تخصص آخر'],
+    'أخرى': ['تخصص آخر']
+  }
+  const availableMajorOptions = qualificationMajorOptions[profile.qualification] || []
   const isFoodEngineeringTrack = /مهندس غذائي|مهندس تصنيع غذائي|كيميائي أغذية|كيميائي غذائي|أخصائي تصنيع غذائي|اخصائي تصنيع غذائي|هندسة غذائية|كيمياء غذائية|food engineer|food technologist|food chemist/i.test(position)
   const [current, setCurrent] = useState(0)
   const [answers, setAnswers] = useState<Record<string, string>>({})
@@ -1217,6 +1226,7 @@ function App() {
     const applicantAge = Number(profile.age)
     if (!Number.isInteger(applicantAge) || applicantAge < 22 || applicantAge > 75) { setRegistrationNotice('أدخل عمرك الصحيح بالأرقام، ويشترط ألا يقل عن 22 سنة.'); return }
     if (phone.length !== 9) { setRegistrationNotice('رقم الجوال يجب أن يتكون من 9 أرقام بعد مفتاح اليمن.'); return }
+    if (!profile.qualification || !profile.major) { setRegistrationNotice('اختر المؤهل العلمي ثم التخصص العلمي من القوائم قبل بدء التقديم.'); return }
     if (!supabase) {
       setRegistrationNotice('تعذر الاتصال بقاعدة البيانات. يرجى المحاولة لاحقاً.')
       return
@@ -2382,6 +2392,13 @@ function App() {
             <label>العمر<input type="number" min="22" max="75" step="1" value={profile.age} onChange={e=>setProfile({...profile,age:e.target.value})} placeholder="أدخل عمرك بالسنوات" required /></label>
             <label>البريد الإلكتروني <span className="optional-document">(اختياري)</span><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" autoComplete="email" /></label>
             <label>رقم الجوال<div className="phone-input"><span>+967</span><input value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 9))} placeholder="7xxxxxxxx" minLength={9} maxLength={9} required /></div></label>
+            <label>المؤهل العلمي<select value={profile.qualification} onChange={(e) => setProfile({...profile,qualification:e.target.value,major:''})} required>
+              <option value="">اختر المؤهل العلمي</option><option>الثانوية العامة</option><option>دبلوم</option><option>بكالوريوس</option><option>ماجستير</option><option>دكتوراه</option><option>أخرى</option>
+            </select></label>
+            <label>التخصص العلمي<select value={profile.major} onChange={(e) => setProfile({...profile,major:e.target.value})} required disabled={!profile.qualification}>
+              <option value="">{profile.qualification ? 'اختر التخصص العلمي' : 'اختر المؤهل أولاً'}</option>
+              {availableMajorOptions.map(majorOption=><option key={majorOption} value={majorOption}>{majorOption}</option>)}
+            </select><small>تظهر التخصصات بحسب المؤهل العلمي الذي اخترته.</small></label>
             <label>الوظيفة المتقدم إليها<select value={position} onChange={(e) => setPosition(e.target.value)} required>
               <option>محاسب</option><option>محاسب تكاليف</option><option>محاسب مبيعات</option><option>مدقق مالي</option><option>مراقب جودة</option><option>مراقبة جودة</option><option>أخصائي جودة</option><option>مهندس غذائي</option><option>مهندس تصنيع غذائي</option><option>كيميائي أغذية</option><option>كيميائي غذائي</option><option>أخصائي تصنيع غذائي</option><option>إدارة أعمال</option><option>إدارة عامة</option><option>مدير إداري</option><option>قانوني</option><option>محامي</option><option>أخصائي موارد بشرية</option><option>شؤون موظفين</option><option>مشرف</option><option>مفتش</option><option>سائق</option><option>سائق رافعة شوكية</option><option>مندوب مبيعات</option><option>مشغل مكائن</option><option>عامل إنتاج</option><option>فني كهرباء</option><option>فني ميكانيكي</option><option>ميكاترونكس</option><option>فني تحكم صناعي</option><option>فني تكييف وتبريد</option><option>أمين مخزن</option><option>مدخل بيانات</option><option>حارس أمني</option><option>أمن صناعي</option>
             </select></label>
