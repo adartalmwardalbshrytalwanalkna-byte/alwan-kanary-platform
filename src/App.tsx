@@ -142,7 +142,7 @@ function App() {
   const [notificationPrefsNotice, setNotificationPrefsNotice] = useState('')
   const [notificationPermission, setNotificationPermission] = useState<NotificationPermission>(typeof Notification !== 'undefined' ? Notification.permission : 'default')
   const [notificationDeviceCount, setNotificationDeviceCount] = useState(0)
-  const [profile, setProfile] = useState({ date_of_birth:'', gender:'', marital_status:'', city:'', address:'', qualification:'', major:'', university:'', graduation_year:'', experience_years:'', previous_employer:'', skills:'', languages:'', expected_salary:'', availability_date:'', application_notes:'' })
+  const [profile, setProfile] = useState({ age:'', date_of_birth:'', gender:'', marital_status:'', city:'', address:'', qualification:'', major:'', university:'', graduation_year:'', experience_years:'', previous_employer:'', skills:'', languages:'', expected_salary:'', availability_date:'', application_notes:'' })
   const [applicantFiles, setApplicantFiles] = useState<Record<string, File[]>>({})
   const [candidateUploadNotice, setCandidateUploadNotice] = useState('')
   const [selectedApplicantId, setSelectedApplicantId] = useState('')
@@ -1215,8 +1215,9 @@ function App() {
     const normalizedName = name.trim().replace(/\s+/g, ' ')
     if (normalizedName.split(' ').length < 4) { setRegistrationNotice('الاسم الرباعي إلزامي. أدخل أربعة أسماء على الأقل كما هي في الهوية.'); return }
     if (!/^\d{11}$/.test(nationalId)) { setRegistrationNotice('الرقم الوطني يجب أن يتكون من 11 رقماً مطابقاً للبطاقة الشخصية.'); return }
-    if (!/^[^\s@]+@[^\s@]+[.][^\s@]{2,}$/.test(email.trim())) { setRegistrationNotice('البريد الإلكتروني إلزامي ويجب إدخاله بصيغة صحيحة.'); return }
-    if (calculateAge(profile.date_of_birth) < 22) { setRegistrationNotice('التقديم متاح لمن بلغ 22 سنة على الأقل.'); return }
+    if (email.trim() && !/^[^\s@]+@[^\s@]+[.][^\s@]{2,}$/.test(email.trim())) { setRegistrationNotice('صيغة البريد الإلكتروني غير صحيحة. اترك الحقل فارغاً إذا لم يتوفر لديك بريد.'); return }
+    const applicantAge = Number(profile.age)
+    if (!Number.isInteger(applicantAge) || applicantAge < 22 || applicantAge > 75) { setRegistrationNotice('أدخل عمرك الصحيح بالأرقام، ويشترط ألا يقل عن 22 سنة.'); return }
     if (phone.length !== 9) { setRegistrationNotice('رقم الجوال يجب أن يتكون من 9 أرقام بعد مفتاح اليمن.'); return }
     if (!supabase) {
       setRegistrationNotice('تعذر الاتصال بقاعدة البيانات. يرجى المحاولة لاحقاً.')
@@ -1227,7 +1228,7 @@ function App() {
     try {
       const { data, error } = await supabase.rpc('register_applicant_and_create_test_link_v2', {
         p_full_name: normalizedName, p_national_id: nationalId, p_phone: phone,
-        p_email: email.trim(), p_job_title: position, p_profile: profile,
+        p_email: email.trim() || null, p_job_title: position, p_profile: profile,
       })
       if (error || !data?.access_token || !data?.applicant_id) {
         setRegistrationNotice('تعذر إكمال التسجيل. تحقق من البيانات وحاول مجدداً.')
@@ -2277,6 +2278,8 @@ function App() {
       { match: /مهندس تصنيع غذائي|food manufacturing engineer/i, message: 'مرحباً بك في اختبار هندسة التصنيع الغذائي. نركز على فهمك لخطوط الإنتاج، وكفاءة العمليات، وضبط ظروف التشغيل، وتقليل الفاقد، وتحسين الأداء مع المحافظة على سلامة المنتج. حلّل الأسئلة بعقلية هندسية، وأظهر قدرتك على الربط بين النظرية والتطبيق.' },
       { match: /مهندس غذائي|food engineer/i, message: 'أهلاً بك في اختبار الهندسة الغذائية. نريد التعرف على معرفتك بعمليات تصنيع الغذاء، وخصائص المواد الخام، وسلامة المنتج، وكفاءة التشغيل. اقرأ الأسئلة بهدوء، واستحضر التطبيقات العملية، وأظهر قدرتك على إيجاد حلول فنية مناسبة.' },
       { match: /كيميائي أغذية|كيميائي غذائي|food chemist/i, message: 'نرحب بك في الاختبار التخصصي لكيمياء الأغذية. يركز التقييم على فهمك لتركيب الغذاء، وخواصه الكيميائية، والتحاليل والاختبارات، ومؤشرات الجودة والسلامة. انتبه إلى الوحدات والنتائج والتفاصيل العلمية، وأجب وفق أساس علمي واضح.' },
+      { match: /حارس أمني|حارس امن|security guard/i, message: 'أهلاً بك في اختبار الحارس الأمني. يقيّم الاختبار قدرتك على ضبط الدخول والخروج، والتحقق من التصاريح، وحماية الأفراد والممتلكات، والتعامل المهني مع البلاغات والطوارئ، وكتابة تقارير الوقائع بدقة مع الالتزام بالتعليمات.' },
+      { match: /أمن صناعي|امن صناعي|industrial security/i, message: 'مرحباً بك في اختبار الأمن الصناعي. يركّز التقييم على تحديد مخاطر بيئة المصنع، ومنع الحوادث، ومراقبة اشتراطات السلامة، والاستجابة للطوارئ والإخلاء، والتحقيق الأولي في الوقائع والإبلاغ عنها وفق الإجراءات المعتمدة.' },
       { match: /أخصائي تصنيع غذائي|اخصائي تصنيع غذائي|food technologist/i, message: 'مرحباً بك في اختبار أخصائي التصنيع الغذائي. نرغب في تقييم فهمك لمراحل تجهيز وتصنيع المنتجات، والتعبئة والتخزين، وضبط الجودة، وسلامة الغذاء. أظهر معرفتك بالتطبيقات العملية وحرصك على إنتاج غذاء آمن ومتوافق مع المواصفات.' },
     ]
     const matchedWelcome = welcomeBySpecialty.find(item => item.match.test(normalizedPosition))
@@ -2375,33 +2378,18 @@ function App() {
           {platformSettings.maintenance_mode && platformSettings.announcement && <div className="platform-public-announcement" role="status">{platformSettings.announcement}</div>}
           {!platformSettingsReady ? <div id="applicant-registration-form" className="platform-closed-card"><h2>جارٍ تجهيز صفحة التقديم</h2><p>يرجى الانتظار قليلاً حتى تحميل إعدادات المنصة.</p></div> : platformSettings.maintenance_mode || !platformSettings.registration_open ? <div id="applicant-registration-form" className="platform-closed-card"><h2>{platformSettings.maintenance_mode?'المنصة تحت الصيانة':'التسجيل غير متاح حالياً'}</h2><p>{platformSettings.maintenance_mode?'نعمل على تحسين المنصة. يرجى العودة لاحقاً.':'نشكرك على اهتمامك بالانضمام إلى فريقنا. لا نستقبل طلبات جديدة في الوقت الحالي.'}</p>{platformSettings.support_phone && <p>للاستفسار: {platformSettings.support_phone}</p>}</div> : <form id="applicant-registration-form" className="register-form" onSubmit={startExam}>
             <div className="form-heading"><span>تسجيل المتقدم</span><h1>أدخل بياناتك للبدء</h1><p>يرجى التأكد من صحة البيانات قبل بدء الاختبار</p></div>
-            <div className="form-section-title">البيانات الشخصية ووسائل التواصل</div>
+            <div className="form-section-title">البيانات الأساسية</div>
             <label>الاسم الرباعي الكامل<input value={name} onChange={(e) => setName(e.target.value)} placeholder="الاسم الأول واسم الأب والجد واللقب" minLength={8} required /><small>أدخل أربعة أسماء على الأقل كما هي في البطاقة الشخصية.</small></label>
-            <label>الرقم الوطني<input inputMode="numeric" value={nationalId} onChange={(e) => setNationalId(e.target.value.replace(/\D/g, '').slice(0, 11))} placeholder="11 رقماً كما في البطاقة الشخصية" minLength={11} maxLength={11} pattern="[0-9]{11}" required /><small>أدخل الرقم الوطني كما هو في البطاقة الشخصية. إرفاق صورة الهوية اختياري.</small></label>
-            <label>تاريخ الميلاد (يشترط 22 سنة فأكثر)<input type="date" value={profile.date_of_birth} max={new Date(new Date().setFullYear(new Date().getFullYear()-22)).toISOString().slice(0,10)} onChange={e=>setProfile({...profile,date_of_birth:e.target.value})} required /></label>
-            <label>الجنس<select value={profile.gender} onChange={e=>setProfile({...profile,gender:e.target.value})}><option value="">اختر</option><option>ذكر</option><option>أنثى</option></select></label>
-            <label>الحالة الاجتماعية<select value={profile.marital_status} onChange={e=>setProfile({...profile,marital_status:e.target.value})}><option value="">اختر</option><option>أعزب</option><option>متزوج</option><option>أخرى</option></select></label>
-            <label>البريد الإلكتروني<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" autoComplete="email" required /></label>
+            <label>الرقم الوطني<input inputMode="numeric" value={nationalId} onChange={(e) => setNationalId(e.target.value.replace(/\D/g, '').slice(0, 11))} placeholder="11 رقماً كما في البطاقة الشخصية" minLength={11} maxLength={11} pattern="[0-9]{11}" required /></label>
+            <label>العمر<input type="number" min="22" max="75" step="1" value={profile.age} onChange={e=>setProfile({...profile,age:e.target.value})} placeholder="أدخل عمرك بالسنوات" required /></label>
+            <label>البريد الإلكتروني <span className="optional-document">(اختياري)</span><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" autoComplete="email" /></label>
             <label>رقم الجوال<div className="phone-input"><span>+967</span><input value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 9))} placeholder="7xxxxxxxx" minLength={9} maxLength={9} required /></div></label>
-            <label>المدينة / المحافظة<input value={profile.city} onChange={e=>setProfile({...profile,city:e.target.value})} placeholder="مثال: إب" /></label>
-            <label>العنوان التفصيلي<input value={profile.address} onChange={e=>setProfile({...profile,address:e.target.value})} /></label>
-            <div className="form-section-title">المؤهلات والخبرات</div>
-            <label>الوظيفة المتقدم إليها<select value={position} onChange={(e) => setPosition(e.target.value)}><option>محاسب</option><option>محاسب تكاليف</option><option>محاسب مبيعات</option><option>مدقق مالي</option><option>مراقب جودة</option><option>مراقبة جودة</option><option>أخصائي جودة</option><option>مهندس غذائي</option><option>مهندس تصنيع غذائي</option><option>كيميائي أغذية</option><option>كيميائي غذائي</option><option>أخصائي تصنيع غذائي</option><option>إدارة أعمال</option><option>إدارة عامة</option><option>مدير إداري</option><option>قانوني</option><option>محامي</option><option>أخصائي موارد بشرية</option><option>شؤون موظفين</option><option>مشرف</option><option>مفتش</option><option>سائق</option><option>سائق رافعة شوكية</option><option>مندوب مبيعات</option><option>مشغل مكائن</option><option>عامل إنتاج</option><option>فني كهرباء</option><option>فني ميكانيكي</option><option>ميكاترونكس</option><option>فني تحكم صناعي</option><option>فني تكييف وتبريد</option><option>أمين مخزن</option><option>مدخل بيانات</option></select></label>
-            <label>المستوى التعليمي<select value={profile.qualification} onChange={e=>setProfile({...profile,qualification:e.target.value})} required><option value="">اختر المستوى التعليمي</option><option>أساسي</option><option>ثانوي</option><option>دبلوم</option><option>بكالوريوس</option><option>دبلوم عالي</option><option>ماجستير</option><option>دكتوراه</option><option>أخرى</option></select></label>
-            <label>التخصص<input value={profile.major} onChange={e=>setProfile({...profile,major:e.target.value})} /></label>
-            <label>الجامعة أو المعهد<input value={profile.university} onChange={e=>setProfile({...profile,university:e.target.value})} /></label>
-            <label>سنة التخرج<input type="number" min="1950" max="2100" value={profile.graduation_year} onChange={e=>setProfile({...profile,graduation_year:e.target.value})} /></label>
-            <label>سنوات الخبرة<input type="number" min="0" step="0.5" value={profile.experience_years} onChange={e=>setProfile({...profile,experience_years:e.target.value})} /></label>
-            <label>جهة العمل السابقة<input value={profile.previous_employer} onChange={e=>setProfile({...profile,previous_employer:e.target.value})} /></label>
-            <label>المهارات<input value={profile.skills} onChange={e=>setProfile({...profile,skills:e.target.value})} placeholder="افصل بين المهارات بفواصل" /></label>
-            <label>اللغات<input value={profile.languages} onChange={e=>setProfile({...profile,languages:e.target.value})} /></label>
-            <label>الراتب المتوقع<input type="number" min="0" value={profile.expected_salary} onChange={e=>setProfile({...profile,expected_salary:e.target.value})} /></label>
-            <label>تاريخ إمكانية المباشرة<input type="date" value={profile.availability_date} onChange={e=>setProfile({...profile,availability_date:e.target.value})} /></label>
-            <div className="form-section-title">إرفاق المستندات (PDF أو Word أو صور، حتى 10 ميجابايت لكل ملف)</div>
-            <div className="form-section-title">المرفقات (اختيارية – لا تؤثر على دخول الاختبار)</div>
-            <p className="optional-documents-note">يمكنك إرفاق ملفات PDF أو Word أو صور، حتى 25 ميجابايت للملف الواحد وبحد أقصى 10 ملفات. يمكنك تخطي هذه الخطوة والبدء بالاختبار فوراً، أو اختيار أكثر من ملف لكل تصنيف.</p>
-            {([{key:'cv',label:'السيرة الذاتية'},{key:'national_id',label:'صورة الهوية'},{key:'qualification',label:'المؤهل والشهادة الدراسية'},{key:'experience',label:'شهادات الخبرة'},{key:'clearance',label:'إخلاء الطرف'},{key:'courses',label:'الدورات التدريبية'},{key:'photo',label:'الصورة الشخصية'},{key:'other',label:'مرفقات إضافية'}] as const).map(item=><label key={item.key}>{item.label} <span className="optional-document">(اختياري – متعدد الملفات)</span><input type="file" multiple accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp" onChange={e=>{const files=Array.from(e.target.files||[]);if(files.some(f=>f.size>25*1024*1024)){setRegistrationNotice('حجم الملف الواحد يجب ألا يتجاوز 25 ميجابايت.');e.target.value='';return;}const count=Object.entries(applicantFiles).reduce((n,[key,list])=>n+(key===item.key?0:(list||[]).length),0)+files.length;if(count>10){setRegistrationNotice('الحد الأعلى 10 ملفات لكل متقدم.');e.target.value='';return;}setApplicantFiles({...applicantFiles,[item.key]:files});setRegistrationNotice('تم اختيار '+files.length+' ملف. يمكنك بدء الاختبار دون انتظار رفعها.')}} /></label>)}
-            <label>ملاحظات إضافية<textarea rows={3} value={profile.application_notes} onChange={e=>setProfile({...profile,application_notes:e.target.value})} /></label>
+            <label>الوظيفة المتقدم إليها<select value={position} onChange={(e) => setPosition(e.target.value)} required>
+              <option>محاسب</option><option>محاسب تكاليف</option><option>محاسب مبيعات</option><option>مدقق مالي</option><option>مراقب جودة</option><option>مراقبة جودة</option><option>أخصائي جودة</option><option>مهندس غذائي</option><option>مهندس تصنيع غذائي</option><option>كيميائي أغذية</option><option>كيميائي غذائي</option><option>أخصائي تصنيع غذائي</option><option>إدارة أعمال</option><option>إدارة عامة</option><option>مدير إداري</option><option>قانوني</option><option>محامي</option><option>أخصائي موارد بشرية</option><option>شؤون موظفين</option><option>مشرف</option><option>مفتش</option><option>سائق</option><option>سائق رافعة شوكية</option><option>مندوب مبيعات</option><option>مشغل مكائن</option><option>عامل إنتاج</option><option>فني كهرباء</option><option>فني ميكانيكي</option><option>ميكاترونكس</option><option>فني تحكم صناعي</option><option>فني تكييف وتبريد</option><option>أمين مخزن</option><option>مدخل بيانات</option><option>حارس أمني</option><option>أمن صناعي</option>
+            </select></label>
+            <div className="form-section-title">المرفقات المطلوبة</div>
+            <p className="optional-documents-note">ارفع صورة الهوية والسيرة الذاتية. صورة الهوية مطلوبة للتحقق من الرقم الوطني، والسيرة الذاتية مطلوبة لاستكمال ملف التقديم. PDF أو Word أو صورة واضحة، حتى 10 ميجابايت لكل ملف.</p>
+            {([{key:'national_id',label:'صورة البطاقة الشخصية',required:true},{key:'cv',label:'السيرة الذاتية',required:true}] as const).map(item=><label key={item.key}>{item.label}<input type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp" required onChange={e=>{const files=Array.from(e.target.files||[]);if(files.some(f=>f.size>10*1024*1024)){setRegistrationNotice('حجم الملف الواحد يجب ألا يتجاوز 10 ميجابايت.');e.target.value='';return;}setApplicantFiles({...applicantFiles,[item.key]:files.slice(0,1)});setRegistrationNotice(files.length?'تم اختيار الملف بنجاح.':'')}} /></label>)}
             <div className="exam-info"><div><Clock3 size={20}/><span><b>تُحدد تلقائياً</b><small>مدة الاختبار حسب النموذج المخصص</small></span></div><div><ShieldCheck size={20}/><span><b>تُحسب تلقائياً</b><small>الدرجة الكلية حسب أسئلة التخصص</small></span></div></div>
             {registrationNotice && <p className="setup-note" role="status">{registrationNotice}</p>}
             {!isSupabaseConfigured && <p className="setup-note">الوضع التجريبي نشط: أضف متغيرات Supabase لربط التسجيلات بقاعدة البيانات.</p>}
