@@ -1,8 +1,9 @@
 import { createClient } from '@supabase/supabase-js'
 
-// منصة ألوان الكناري — مشروع المصادقة الذي يحتوي حساب المدير المعتمد.
-const supabaseUrl = 'https://orcfuwzzxynflncydnig.supabase.co'
-const supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9yY2Z1d3p6eHluZmxuY3lkbmlnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5MTg0NzYsImV4cCI6MjExMjQ5NDQ3Nn0.R1nUzIIQHHx1TlDBT3Wmv3aBSTrEHPhjucZHhM1aByg'
+// Staging only: credentials are supplied by the dedicated Vercel staging project.
+// Never fall back to the production project if staging variables are missing.
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL ?? ''
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY ?? ''
 
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey)
 
