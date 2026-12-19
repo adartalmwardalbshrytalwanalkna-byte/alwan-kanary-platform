@@ -1035,7 +1035,7 @@ function App() {
           window.clearInterval(questionTimer)
           if (current >= testQuestions.length - 1) void submitExamRef.current()
           else void (async () => {
-            const { error } = await supabase!.rpc('advance_candidate_exam_question', { p_token: testToken, p_attempt_id: attemptId, p_question_id: testQuestions[current].id })
+            const { error } = await examGateway('advance_candidate_exam_question', { p_token: testToken, p_attempt_id: attemptId, p_question_id: testQuestions[current].id })
             if (!error) setCurrent((index) => index + 1)
             else setExamError('تعذر الانتقال خادمياً: ' + error.message)
           })()
@@ -1056,7 +1056,7 @@ function App() {
     const recordFocusLoss = () => {
       if (exitHandled || cancelled) return
       exitHandled = true
-      void supabase!.rpc('record_exam_focus_loss', { p_token: testToken, p_attempt_id: attemptId })
+      void examGateway('record_exam_focus_loss', { p_token: testToken, p_attempt_id: attemptId })
     }
     const onVisibility = () => { if (document.visibilityState === 'hidden') recordFocusLoss() }
     const onPageHide = () => recordFocusLoss()
@@ -1262,7 +1262,7 @@ function App() {
               if (uploadError) throw new Error(`تعذر رفع الملف ${file.name}: ${uploadError.message}`)
               documentRows.push({ document_type: documentType, file_name: file.name, file_path: path, mime_type: file.type, size_bytes: file.size })
             }
-            const { error: saveError } = await supabase!.rpc('save_candidate_exam_documents', { p_token: data.access_token, p_documents: documentRows })
+            const { error: saveError } = await examGateway('save_candidate_exam_documents', { p_token: data.access_token, p_documents: documentRows })
             if (saveError) throw new Error('تعذر حفظ بيانات المرفقات: '+saveError.message)
             setCandidateUploadNotice('تم رفع جميع المرفقات وحفظها بنجاح.')
           } catch (uploadError) {
@@ -2328,7 +2328,7 @@ function App() {
             {question.type === 'objective' ? (
               <div className="options">
                 {question.options?.map((option, index) => (
-                  <button key={typeof option === 'object' && option?.id ? option.id : index} className={answers[question.id] === displayText(option, '') ? 'selected' : ''} onClick={async () => { const selected = displayText(option, ''); setAnswers({ ...answers, [question.id]: selected }); const { error } = await supabase!.rpc('save_candidate_exam_answer', { p_token: testToken, p_attempt_id: attemptId, p_question_id: question.id, p_answer_text: selected, p_selected_option_index: index }); if (error) setExamError('تعذر حفظ الإجابة على الخادم: ' + error.message); else setExamError('') }}>
+                  <button key={typeof option === 'object' && option?.id ? option.id : index} className={answers[question.id] === displayText(option, '') ? 'selected' : ''} onClick={async () => { const selected = displayText(option, ''); setAnswers({ ...answers, [question.id]: selected }); const { error } = await examGateway('save_candidate_exam_answer', { p_token: testToken, p_attempt_id: attemptId, p_question_id: question.id, p_answer_text: selected, p_selected_option_index: index }); if (error) setExamError('تعذر حفظ الإجابة على الخادم: ' + error.message); else setExamError('') }}>
                     <span>{String.fromCharCode(1571 + index)}</span>{displayText(option)}
                   </button>
                 ))}
@@ -2339,7 +2339,7 @@ function App() {
             {examError && <p role="alert" className="setup-note">{examError}</p>}
             <footer className="question-footer">
               {current < testQuestions.length - 1 ? (
-                <button className="primary-btn" onClick={async () => { const { error } = await supabase!.rpc('advance_candidate_exam_question', { p_token: testToken, p_attempt_id: attemptId, p_question_id: testQuestions[current].id }); if (error) setExamError('تعذر الانتقال: ' + error.message); else { setExamError(''); setCurrent(current + 1) } }}>السؤال التالي <ArrowLeft size={18} /></button>
+                <button className="primary-btn" onClick={async () => { const { error } = await examGateway('advance_candidate_exam_question', { p_token: testToken, p_attempt_id: attemptId, p_question_id: testQuestions[current].id }); if (error) setExamError('تعذر الانتقال: ' + error.message); else { setExamError(''); setCurrent(current + 1) } }}>السؤال التالي <ArrowLeft size={18} /></button>
               ) : (
                 <button className="submit-btn" onClick={submitExam}>تسليم الاختبار</button>
               )}
