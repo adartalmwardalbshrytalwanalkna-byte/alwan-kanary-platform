@@ -1,5 +1,3 @@
-import type { VercelRequest, VercelResponse } from '@vercel/node'
-
 const MODEL = 'openai/gpt-4.1-mini'
 const json = (res: VercelResponse, status: number, body: unknown) =>
   res.status(status).setHeader('Cache-Control', 'no-store').json(body)
@@ -19,7 +17,7 @@ async function rest<T>(url: string, anon: string, token: string, path: string, i
   return (text ? JSON.parse(text) : null) as T
 }
 
-export default async function handler(req: VercelRequest, res: VercelResponse) {
+export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed' })
   const origin = req.headers.origin
   const host = req.headers.host
