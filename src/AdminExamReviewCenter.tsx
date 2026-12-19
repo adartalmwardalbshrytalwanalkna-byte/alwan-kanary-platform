@@ -17,6 +17,16 @@ export default function AdminExamReviewCenter({supabase}:Props){
  },[supabase])
  useEffect(()=>{void refresh()},[refresh])
  useEffect(()=>{
+  if(!supabase)return
+  const channel=supabase.channel('admin-exam-ai-review-live')
+   .on('postgres_changes',{event:'INSERT',schema:'public',table:'admin_exam_ai_review_workflows'},()=>{
+    setNotice('وصلت ملاحظة إدارية جديدة إلى مركز المعالجة. راجع طلب الموافقة على بدء التحليل.')
+    void refresh()
+   })
+   .subscribe()
+  return()=>{void supabase.removeChannel(channel)}
+ },[supabase,refresh])
+ useEffect(()=>{
   if(!testId||!supabase){setQuestions([]);return}
   let active=true
   supabase.from('test_questions').select('id,question_text,question_type,options,correct_answer,points,time_limit_seconds,difficulty_level,is_active,ai_review_status,ai_review_notes').eq('test_id',testId).order('sort_order').then(({data,error}:any)=>{
