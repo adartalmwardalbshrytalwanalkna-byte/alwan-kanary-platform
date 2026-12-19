@@ -1,6 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, CheckCircle2, Clock3, FileText, LayoutDashboard, LogOut, Settings2, ShieldCheck, UserRound, UserPlus, IdCard, Database, Activity, Users, Download, RefreshCw, BarChart3, Filter, Printer, FileSpreadsheet, ClipboardList, BriefcaseBusiness, CalendarDays, FileSignature, MessageSquareWarning, Building2, ShieldAlert, MessageSquareText, SlidersHorizontal, ClipboardCheck, Layers3, Siren, Bell, BellRing, X, Send, Search } from 'lucide-react'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
+
+async function examGateway<T = any>(action: string, args: Record<string, any>): Promise<{ data: T | null; error: Error | null }> {
+  if (!supabase) return { data: null, error: new Error('قاعدة بيانات التجربة غير متصلة.') }
+  const { data: keyData } = await supabase.auth.getSession()
+  const { data, error } = await supabase.functions.invoke('exam-gateway', { body: { action, args }, headers: { apikey: import.meta.env.VITE_SUPABASE_ANON_KEY } })
+  if (error) return { data: null, error: new Error(error.message) }
+  if (data?.error) return { data: null, error: new Error(data.error) }
+  return { data: (data?.data ?? null) as T | null, error: null }
+}
 import { COMPANY_LOGO_DATA_URI } from './companyLogo'
 import './App.css'
 import LeaveManagement from './LeaveManagementV2'
@@ -390,7 +399,7 @@ function App() {
       setRegistrationNotice('تعذر الاتصال بقاعدة البيانات.')
       return
     }
-    const { data, error } = await supabase.rpc('start_exam_by_test_token', { p_token: token })
+    const { data, error } = await examGateway('start_exam_by_test_token', { p_token: token })
     if (error || !data?.attempt_id || !Array.isArray(data.questions)) {
       setRegistrationNotice(error?.message || 'تعذر بدء الاختبار بهذا الرابط.')
       return
@@ -818,7 +827,7 @@ function App() {
     if (reviewToken) void loadCandidateReview(reviewToken)
     const token = params.get('token')
     if (token) {
-      supabase.rpc('get_applicant_by_test_token', { p_token: token }).then(({ data, error }) => {
+      examGateway('get_applicant_by_test_token', { p_token: token }).then(({ data, error }) => {
         if (!error && data) {
           setName(data.full_name || '')
           setPosition(data.job_title || 'محاسب')
@@ -1233,7 +1242,7 @@ function App() {
     setRegistrationLoading(true)
     setRegistrationNotice('جارٍ تسجيل بياناتك وإنشاء رابط الاختبار...')
     try {
-      const { data, error } = await supabase.rpc('register_applicant_and_create_test_link_v2', {
+      const { data, error } = await examGateway('register_applicant_and_create_test_link_v2', {
         p_full_name: normalizedName, p_national_id: nationalId, p_phone: phone,
         p_email: email.trim() || null, p_job_title: position, p_profile: profile,
       })
@@ -1281,11 +1290,7 @@ function App() {
       return
     }
     setExamError('')
-    const { data, error } = await supabase.rpc('submit_exam_by_test_token', {
-      p_token: testToken,
-      p_attempt_id: attemptId,
-      p_answers: {},
-    })
+    const { data, error } = await examGateway('submit_exam_by_test_token', { p_token: testToken, p_attempt_id: attemptId, p_answers: {} })
     if (error) {
       setExamError('تعذر حفظ الإجابات: ' + error.message)
       return
