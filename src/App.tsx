@@ -1704,7 +1704,7 @@ function App() {
             </div>}
             {selectedPreviewModel && previewComplete && <div className="platform-settings-card"><h3>انتهت معاينة النموذج</h3><p>تم استعراض {selectedPreviewQuestions.length} سؤالاً. لم يتم إنشاء محاولة اختبار أو تسجيل نتيجة.</p><div style={{display:'flex',gap:10,flexWrap:'wrap'}}><button type="button" className="primary-btn" onClick={()=>{setPreviewQuestionIndex(0);setPreviewAnswers({});setPreviewShowAnswer(false);setPreviewComplete(false)}}>إعادة المعاينة</button><button type="button" className="secondary-btn" onClick={()=>{setPreviewStarted(false);setPreviewComplete(false);setPreviewAnswers({})}}>اختيار نموذج آخر</button></div></div>}
           </section>}
-            {selectedPreviewModel && <section className="platform-settings-card" style={{marginTop:18}}>
+            {adminView==='examPreview' && selectedPreviewModel && <section className="platform-settings-card" style={{marginTop:18}}>
               <div className="ranking-heading"><div><span className="eyebrow">مراجعة واعتماد الجودة</span><h3>تقييم النموذج ورفع ملاحظات التعديل</h3><p>سجّل ملاحظتك بعد فحص الأسئلة وتجربة النموذج. يمكن إرسال التوصية للإدارة مع إيقاف النموذج مؤقتاً لمنع تخصيصه لمتقدمين جدد.</p></div></div>
               {modelReviewNotice && <p role="status" className="setup-note">{modelReviewNotice}</p>}
               <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(210px,1fr))',gap:12}}>
