@@ -4,6 +4,7 @@ import { isSupabaseConfigured, supabase } from './lib/supabase'
 import { COMPANY_LOGO_DATA_URI } from './companyLogo'
 import './App.css'
 import LeaveManagement from './LeaveManagementV2'
+import AdminExamReviewCenter from './AdminExamReviewCenter'
 
 type Screen = 'home' | 'portal' | 'employeeSignup' | 'employeeVerify' | 'employeeHome' | 'register' | 'exam' | 'result' | 'candidateReview' | 'login' | 'reset' | 'dashboard' | 'link'
 type PlatformSettings = {
@@ -245,7 +246,7 @@ function App() {
   const [adminSearch, setAdminSearch] = useState('')
   const [showApplicantSearch, setShowApplicantSearch] = useState(false)
   const [adminStatusFilter, setAdminStatusFilter] = useState('all')
-  const [adminView, setAdminView] = useState<'home'|'overview'|'ranking'|'employees'|'operations'|'contracts'|'cases'|'departments'|'feedback'|'audit'|'settings'|'control'|'reports'|'retakes'|'leaves'|'exceptions'|'employeeAccounts'|'approvals'|'examPreview'>('home')
+  const [adminView, setAdminView] = useState<'home'|'overview'|'ranking'|'employees'|'operations'|'contracts'|'cases'|'departments'|'feedback'|'audit'|'settings'|'control'|'reports'|'retakes'|'leaves'|'exceptions'|'employeeAccounts'|'approvals'|'examPreview'|'examReview'>('home')
   const [approvalTab, setApprovalTab] = useState<'employeeAccounts'|'retakes'|'exceptions'>('employeeAccounts')
   const [adminViewHistory, setAdminViewHistory] = useState<typeof adminView[]>([])
   const navigateAdminView = (view: typeof adminView) => { if (view !== adminView) setAdminViewHistory(history => [...history, adminView]); setAdminView(view); window.scrollTo({ top: 0, behavior: 'smooth' }) }
@@ -824,7 +825,7 @@ function App() {
       setAdminAuthorized(isAdmin)
       const wantsAdmin = window.location.pathname === '/admin' || window.location.pathname.startsWith('/admin/')
       if (reviewToken) { setTestToken(reviewToken); setScreen('candidateReview') }
-      else if (wantsAdmin && isAdmin) { const requestedView = params.get('view') as typeof adminView; const allowedViews: typeof adminView[] = ['home','approvals','overview','ranking','employees','operations','contracts','cases','departments','feedback','audit','settings','control','reports','retakes','leaves','exceptions','employeeAccounts']; const requestedTab = params.get('tab'); setAdminView(allowedViews.includes(requestedView) ? requestedView : 'home'); if (requestedView === 'approvals') setApprovalTab(requestedTab === 'retakes' || requestedTab === 'exceptions' ? requestedTab : 'employeeAccounts'); setScreen('dashboard') }
+      else if (wantsAdmin && isAdmin) { const requestedView = params.get('view') as typeof adminView; const allowedViews: typeof adminView[] = ['home','approvals','overview','ranking','employees','operations','contracts','cases','departments','feedback','audit','settings','control','reports','retakes','leaves','exceptions','employeeAccounts','examReview']; const requestedTab = params.get('tab'); setAdminView(allowedViews.includes(requestedView) ? requestedView : 'home'); if (requestedView === 'approvals') setApprovalTab(requestedTab === 'retakes' || requestedTab === 'exceptions' ? requestedTab : 'employeeAccounts'); setScreen('dashboard') }
       else if (wantsAdmin) setScreen('login')
       else if (window.location.pathname === '/portal') setScreen('portal')
       else if (window.location.pathname === '/apply') setScreen('register')
@@ -943,7 +944,7 @@ function App() {
       setAdminAuthorized(true)
       setAdminPassword('')
       setAdminError('')
-      const requestedView = new URLSearchParams(window.location.search).get('view') as typeof adminView; const allowedViews: typeof adminView[] = ['home','overview','ranking','employees','operations','contracts','cases','departments','feedback','audit','settings','control','reports','retakes','exceptions','employeeAccounts','examPreview']; setAdminView(allowedViews.includes(requestedView) ? requestedView : 'home')
+      const requestedView = new URLSearchParams(window.location.search).get('view') as typeof adminView; const allowedViews: typeof adminView[] = ['home','overview','ranking','employees','operations','contracts','cases','departments','feedback','audit','settings','control','reports','retakes','exceptions','employeeAccounts','examPreview','examReview']; setAdminView(allowedViews.includes(requestedView) ? requestedView : 'home')
       setScreen('dashboard')
     } catch {
       setAdminError('تعذر الاتصال بالخادم. تحقق من الإنترنت ثم أعد المحاولة.')
@@ -1555,7 +1556,7 @@ function App() {
             <button title="إعدادات المنصة والتطبيق" aria-label="إعدادات المنصة والتطبيق" className={adminView==='settings'?'nav-item active':'nav-item'} onClick={()=>{navigateAdminView('settings');window.scrollTo({top:0,behavior:'smooth'})}}><span className="nav-icon nav-icon--settings"><SlidersHorizontal size={20}/></span><span>إعدادات المنصة</span></button>
             <button title="مركز الإدارة والحماية" aria-label="مركز الإدارة والحماية" className={adminView==='control'?'nav-item active':'nav-item'} onClick={()=>{navigateAdminView('control');window.scrollTo({top:0,behavior:'smooth'})}}><span className="nav-icon nav-icon--security"><ShieldCheck size={20}/></span><span>مركز الإدارة والحماية</span></button>
             <button title="الاختبارات والإحصائيات" aria-label="الاختبارات والإحصائيات" className="nav-item" onClick={() => {navigateAdminView('overview');window.setTimeout(()=>document.getElementById("stats-grid")?.scrollIntoView({behavior:"smooth"}),50)}}><span className="nav-icon nav-icon--stats"><Activity size={20}/></span><span>الاختبارات والإحصائيات</span></button>
-            <button title="نماذج الاختبارات المتعددة" aria-label="نماذج الاختبارات المتعددة" className="nav-item" onClick={() => {navigateAdminView('overview');window.setTimeout(()=>document.getElementById("question-bank")?.scrollIntoView({behavior:"smooth"}),50)}}><span className="nav-icon nav-icon--models"><Layers3 size={20}/></span><span>نماذج الاختبارات</span></button>
+            <button title="مراجعة الاختبارات بالذكاء الاصطناعي" aria-label="مراجعة الاختبارات بالذكاء الاصطناعي" className={adminView==='examReview'?'nav-item active':'nav-item'} onClick={()=>navigateAdminView('examReview')}><span className="nav-icon nav-icon--models"><ShieldCheck size={20}/></span><span>مراجعة الاختبارات بالذكاء الاصطناعي</span></button>\n            <button title="نماذج الاختبارات المتعددة" aria-label="نماذج الاختبارات المتعددة" className="nav-item" onClick={() => {navigateAdminView('overview');window.setTimeout(()=>document.getElementById("question-bank")?.scrollIntoView({behavior:"smooth"}),50)}}><span className="nav-icon nav-icon--models"><Layers3 size={20}/></span><span>نماذج الاختبارات</span></button>
           </nav>
           <button className="nav-item logout" onClick={async () => { if (!supabase) { setAdminError('تعذر الاتصال بخدمة تسجيل الخروج.'); return } const { error } = await supabase.auth.signOut({ scope: 'local' }); if (error) { setAdminError('تعذر إنهاء الجلسة بأمان. حاول مرة أخرى.'); return } setAdminAuthorized(false); window.location.replace('/') }}><LogOut size={19} /> خروج</button>
         </aside>
@@ -1579,7 +1580,7 @@ function App() {
             <button type="button" className="admin-step-back" onClick={goBackAdminView} disabled={adminView==='home' && adminViewHistory.length===0}>
               <ArrowRight size={18}/><span>رجوع خطوة</span>
             </button>
-            <div className="admin-step-current"><span className="admin-step-dot"></span><span>{({home:'الرئيسية',approvals:'منح الصلاحيات والاعتماد',examPreview:'معاينة اختبارات مدير المنصة',overview:'ملفات المتقدمين والاختبارات',ranking:'ترتيب المتقدمين',employees:'إدارة الموظفين',operations:'الحضور والإجازات',contracts:'العقود',cases:'الشكاوى والتحقيقات',departments:'الإدارات والأقسام',feedback:'آراء المتقدمين',audit:'سجل التدقيق والأمن',settings:'إعدادات المنصة',control:'مركز الإدارة والحماية',reports:'التقارير والتحليلات',retakes:'طلبات إعادة الاختبار',leaves:'الإجازات والبدلاء',exceptions:'الاستثناءات الطارئة'} as Record<typeof adminView,string>)[adminView]}</span></div>
+            <div className="admin-step-current"><span className="admin-step-dot"></span><span>{({home:'الرئيسية',examReview:'مراجعة الاختبارات بالذكاء الاصطناعي',approvals:'منح الصلاحيات والاعتماد',examPreview:'معاينة اختبارات مدير المنصة',overview:'ملفات المتقدمين والاختبارات',ranking:'ترتيب المتقدمين',employees:'إدارة الموظفين',operations:'الحضور والإجازات',contracts:'العقود',cases:'الشكاوى والتحقيقات',departments:'الإدارات والأقسام',feedback:'آراء المتقدمين',audit:'سجل التدقيق والأمن',settings:'إعدادات المنصة',control:'مركز الإدارة والحماية',reports:'التقارير والتحليلات',retakes:'طلبات إعادة الاختبار',leaves:'الإجازات والبدلاء',exceptions:'الاستثناءات الطارئة'} as Record<typeof adminView,string>)[adminView]}</span></div>
             <button type="button" className="admin-step-home" onClick={goHomeAdminView}><LayoutDashboard size={17}/><span>الرئيسية</span></button>
           </div>
           {adminView==='home' && <section className="admin-icon-launcher" aria-label="أقسام الإدارة">
@@ -1601,10 +1602,10 @@ function App() {
               <button type="button" title="إعدادات المنصة" aria-label="إعدادات المنصة" onClick={()=>navigateAdminView('settings')}><span className="nav-icon nav-icon--settings"><SlidersHorizontal size={29}/></span><span className="admin-icon-label">إعدادات النظام</span></button>
               <button type="button" title="مركز الإدارة والحماية" aria-label="مركز الإدارة والحماية" onClick={()=>navigateAdminView('control')}><span className="nav-icon nav-icon--security"><ShieldCheck size={29}/></span><span className="admin-icon-label">الصلاحيات والحماية</span></button>
               <button type="button" title="الاختبارات والإحصائيات" aria-label="الاختبارات والإحصائيات" onClick={()=>{navigateAdminView('overview');window.setTimeout(()=>document.getElementById('stats-grid')?.scrollIntoView({behavior:'smooth'}),100)}}><span className="nav-icon nav-icon--stats"><Activity size={29}/></span><span className="admin-icon-label">مؤشرات الاختبارات</span></button>
-              <button type="button" title="نماذج الاختبارات" aria-label="نماذج الاختبارات" onClick={()=>{navigateAdminView('overview');window.setTimeout(()=>document.getElementById('question-bank')?.scrollIntoView({behavior:'smooth'}),100)}}><span className="nav-icon nav-icon--models"><Layers3 size={29}/></span><span className="admin-icon-label">بنك نماذج الاختبارات</span></button>
+              <button type="button" title="مراجعة الاختبارات بالذكاء الاصطناعي" aria-label="مراجعة الاختبارات بالذكاء الاصطناعي" onClick={()=>navigateAdminView('examReview')}><span className="nav-icon nav-icon--models"><ShieldCheck size={29}/></span><span className="admin-icon-label">مراجعة الاختبارات بالذكاء الاصطناعي</span></button>\n              <button type="button" title="نماذج الاختبارات" aria-label="نماذج الاختبارات" onClick={()=>{navigateAdminView('overview');window.setTimeout(()=>document.getElementById('question-bank')?.scrollIntoView({behavior:'smooth'}),100)}}><span className="nav-icon nav-icon--models"><Layers3 size={29}/></span><span className="admin-icon-label">بنك نماذج الاختبارات</span></button>
             </div>
           </section>}
-          {adminView==='overview' && <>
+          {adminView==='examReview' && <AdminExamReviewCenter supabase={supabase}/>}\n          {adminView==='overview' && <>
           <section className="table-card hr-notifications" aria-live="polite">
             <div className="table-title"><div><h2>إشعارات الاختبارات والطلبات الجديدة</h2><p>تتحدث تلقائياً عند تسليم اختبار أو وصول مستند جديد، وتبقى تفاصيل كل متقدم داخل ملفه.</p></div><span className="admin-live-status">تحديث تلقائي كل 15 ثانية</span></div>
             {liveNotice && <div className="admin-health-note">{liveNotice}<button type="button" className="secondary-btn" onClick={()=>setLiveNotice('')}>إخفاء</button></div>}
