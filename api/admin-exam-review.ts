@@ -29,7 +29,7 @@ export default async function handler(req: any, res: any) {
 
   const supabaseUrl = process.env.VITE_SUPABASE_URL
   const anonKey = process.env.VITE_SUPABASE_ANON_KEY
-  const gatewayToken = process.env.VERCEL_OIDC_TOKEN
+  const gatewayToken = process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN
   if (!supabaseUrl || !anonKey) return json(res, 503, { error: 'إعدادات قاعدة بيانات بيئة المعاينة غير مكتملة.' })
   if (!gatewayToken) return json(res, 503, { error: 'مصادقة Vercel AI Gateway غير متاحة في هذه البيئة. لم يتم تشغيل أي تعديل.' })
 
