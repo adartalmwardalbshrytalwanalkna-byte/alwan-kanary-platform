@@ -84,8 +84,10 @@ export default function AdminExamReviewCenter({ supabase }: Props) {
       body:JSON.stringify({workflowId:id}),
     })
     const payload = await response.json().catch(()=>({}))
-    if (!response.ok) setError(payload.error||'تعذر تشغيل خدمة الذكاء الاصطناعي.')
-    else setNotice('اكتمل التحليل الذكي. أصبحت المقترحات بانتظار موافقة نشر مستقلة من مدير آخر.')
+    if (!response.ok) {
+      await supabase.rpc('fail_exam_review_ai_analysis',{p_workflow_id:id,p_error:payload.error||'تعذر تشغيل خدمة الذكاء الاصطناعي.'})
+      setError(payload.error||'تعذر تشغيل خدمة الذكاء الاصطناعي.')
+    } else setNotice('اكتمل التحليل الذكي. أصبحت المقترحات بانتظار موافقة نشر مستقلة من مدير آخر.')
     await refresh();setBusy(false)
   }
 
