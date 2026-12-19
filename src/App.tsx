@@ -1243,7 +1243,10 @@ function App() {
         p_email: email.trim() || null, p_job_title: position, p_profile: profile,
       })
       if (error || !data?.access_token || !data?.applicant_id) {
-        setRegistrationNotice('تعذر إكمال التسجيل. تحقق من البيانات وحاول مجدداً.')
+        const backendMessage = error?.message || data?.message || data?.error || ''
+        setRegistrationNotice(backendMessage
+          ? 'تعذر إكمال التسجيل: ' + String(backendMessage)
+          : 'تعذر إكمال التسجيل: لم تُرجع قاعدة البيانات رمز اختبار صالحاً. تحقق من بياناتك أو تواصل مع إدارة التسجيل.')
         return
       }
       const selectedFiles = Object.entries(applicantFiles).flatMap(([documentType, files]) => (files || []).map(file => ({ documentType, file })))
