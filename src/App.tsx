@@ -5,7 +5,18 @@ import { isSupabaseConfigured, supabase } from './lib/supabase'
 async function examGateway<T = any>(action: string, args: Record<string, any>): Promise<{ data: T | null; error: Error | null }> {
   if (!supabase) return { data: null, error: new Error('قاعدة بيانات التجربة غير متصلة.') }
   const { data, error } = await supabase.functions.invoke('exam-gateway', { body: { action, args }, headers: { apikey: import.meta.env.VITE_SUPABASE_ANON_KEY } })
-  if (error) return { data: null, error: new Error(error.message) }
+  if (error) {
+    let message = error.message
+    const context = (error as any).context
+    if (context && typeof context.clone === 'function') {
+      try {
+        const payload = await context.clone().json()
+        if (typeof payload?.error === 'string' && payload.error.trim()) message = payload.error
+        else if (typeof payload?.message === 'string' && payload.message.trim()) message = payload.message
+      } catch { /* retain the transport error when the response body is unavailable */ }
+    }
+    return { data: null, error: new Error(message) }
+  }
   if (data?.error) return { data: null, error: new Error(data.error) }
   return { data: (data?.data ?? null) as T | null, error: null }
 }
@@ -2408,7 +2419,7 @@ function App() {
           </form>}
           {candidateEntryTab === 'register' && <>
           {platformSettings.maintenance_mode && platformSettings.announcement && <div className="platform-public-announcement" role="status">{platformSettings.announcement}</div>}
-          {!platformSettingsReady ? <div id="applicant-registration-form" className="platform-closed-card"><h2>جارٍ تجهيز صفحة التقديم</h2><p>يرجى الانتظار قليلاً حتى تحميل إعدادات المنصة.</p></div> : platformSettings.maintenance_mode || !platformSettings.registration_open ? <div id="applicant-registration-form" className="platform-closed-card"><h2>{platformSettings.maintenance_mode?'المنصة تحت الصيانة':'التسجيل غير متاح حالياً'}</h2><p>{platformSettings.maintenance_mode?'نعمل على تحسين المنصة. يرجى العودة لاحقاً.':'نشكرك على اهتمامك بالانضمام إلى فريقنا. لا نستقبل طلبات جديدة في الوقت الحالي.'}</p>{platformSettings.support_phone && <p>للاستفسار: {platformSettings.support_phone}</p>}</div> : <form id="applicant-registration-form" className="register-form" onSubmit={startExam}>
+          {!platformSettingsReady ? <div id="applicant-registration-form" className="platform-closed-card"><h2>جارٍ تجهيز صفحة التقديم</h2><p>يرجى الانتظار قليلاً حتى تحميل إعدادات المنصة.</p></div> : platformSettings.maintenance_mode || !platformSettings.registration_open ? <div id="applicant-registration-form" className="platform-closed-card"><h2>{platformSettings.maintenance_mode?'المنصة تحت الصيانة':'التسجيل غير متاح حالياً'}</h2><p>{platformSettings.maintenance_mode?'نعمل على تحسين المنصة. يرجى العودة لاحقاً.':'تم تعليق استقبال الطلبات والاختبارات مؤقتاً لحين استكمال مراجعة جودة بنك الأسئلة واعتماد نماذج تخصصية موثوقة. لن تُحتسب أي نتيجة من النماذج الموقوفة.'}</p>{platformSettings.support_phone && <p>للاستفسار: {platformSettings.support_phone}</p>}</div> : <form id="applicant-registration-form" className="register-form" onSubmit={startExam}>
             <div className="form-heading"><span>تسجيل المتقدم</span><h1>أدخل بياناتك للبدء</h1><p>يرجى التأكد من صحة البيانات قبل بدء الاختبار</p></div>
             <div className="form-section-title">البيانات الأساسية</div>
             <label>الاسم الرباعي الكامل<input value={name} onChange={(e) => setName(e.target.value)} placeholder="الاسم الأول واسم الأب والجد واللقب" minLength={8} required /><small>أدخل أربعة أسماء على الأقل كما هي في البطاقة الشخصية.</small></label>
