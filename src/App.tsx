@@ -233,6 +233,15 @@ function App() {
   const [previewShowAnswer, setPreviewShowAnswer] = useState(false)
   const [previewStarted, setPreviewStarted] = useState(false)
   const [previewComplete, setPreviewComplete] = useState(false)
+  const [modelReviewScope, setModelReviewScope] = useState('model')
+  const [modelReviewNote, setModelReviewNote] = useState('')
+  const [modelSuggestedChange, setModelSuggestedChange] = useState('')
+  const [modelReviewRating, setModelReviewRating] = useState('')
+  const [modelReviewAction, setModelReviewAction] = useState('note')
+  const [modelPauseDays, setModelPauseDays] = useState('7')
+  const [modelReviewRows, setModelReviewRows] = useState<any[]>([])
+  const [modelReviewBusy, setModelReviewBusy] = useState(false)
+  const [modelReviewNotice, setModelReviewNotice] = useState('')
   const [adminSearch, setAdminSearch] = useState('')
   const [showApplicantSearch, setShowApplicantSearch] = useState(false)
   const [adminStatusFilter, setAdminStatusFilter] = useState('all')
@@ -1009,6 +1018,17 @@ function App() {
   }, [screen,adminAuthorized])
 
   useEffect(() => {
+    if (screen !== 'dashboard' || !adminAuthorized || adminView !== 'examPreview' || !previewModelId || !supabase) return
+    let cancelled = false
+    supabase.from('admin_exam_model_reviews').select('id,created_at,review_scope,rating,note,suggested_change,action_taken,pause_until,status,question_id').eq('test_id',previewModelId).order('created_at',{ascending:false}).limit(100).then(({data,error})=>{
+      if (cancelled) return
+      if (error) setModelReviewNotice('تعذر تحميل سجل الملاحظات: '+error.message)
+      else setModelReviewRows(data||[])
+    })
+    return ()=>{cancelled=true}
+  },[screen,adminAuthorized,adminView,previewModelId])
+
+  useEffect(() => {
     if (screen !== 'exam') return
     const timer = window.setInterval(() => {
       setSecondsLeft((value) => {
@@ -1647,7 +1667,7 @@ function App() {
               <label style={{display:'block',fontWeight:700,marginBottom:8}}>التخصص / نموذج الاختبار</label>
               <select value={previewModelId} onChange={e=>{setPreviewModelId(e.target.value);setPreviewQuestionIndex(0);setPreviewAnswers({});setPreviewShowAnswer(false);setPreviewStarted(false);setPreviewComplete(false)}} style={{width:'100%',minHeight:48,padding:10,borderRadius:10,border:'1px solid #cbd5ce',background:'#fff'}}>
                 <option value="">اختر نموذجاً من بنك الاختبارات الكامل</option>
-                {questionBank.map((model:any)=><option key={model.test_id} value={model.test_id}>{model.variant_group||'تخصص غير محدد'} — {model.title} ({model.questions?.length||0} سؤال)</option>)}
+                {questionBank.map((model:any)=><option key={model.test_id} value={model.test_id}>{model.variant_group||'تخصص غير محدد'} — {model.title} ({model.questions?.length||0} سؤال){model.pause_until && new Date(model.pause_until)>new Date()?' · موقوف مؤقتاً':''}</option>)}
               </select>
               {questionBankLoading && <p className="empty-answer">جارٍ تحميل بنك الاختبارات...</p>}
               {questionBankError && <p className="setup-note" role="alert">{questionBankError}</p>}
@@ -1656,6 +1676,7 @@ function App() {
                 <span className="admin-live-status">{selectedPreviewQuestions.length} سؤال</span>
                 <span className="admin-live-status">مخصص سابقاً لـ {selectedPreviewModel.assigned_applicants??0} متقدم</span>
                 <span className="admin-live-status">{selectedPreviewQuestions.filter((q:any)=>q.is_active).length} سؤال نشط</span>
+                {selectedPreviewModel.pause_until && new Date(selectedPreviewModel.pause_until)>new Date() && <span className="admin-live-status" style={{background:'#fff1ed',color:'#9b2c20'}}>موقوف حتى {new Date(selectedPreviewModel.pause_until).toLocaleString('ar')}</span>}
               </div>}
             </div>
             {selectedPreviewModel && !previewStarted && <div className="platform-settings-card">
@@ -1683,6 +1704,54 @@ function App() {
             </div>}
             {selectedPreviewModel && previewComplete && <div className="platform-settings-card"><h3>انتهت معاينة النموذج</h3><p>تم استعراض {selectedPreviewQuestions.length} سؤالاً. لم يتم إنشاء محاولة اختبار أو تسجيل نتيجة.</p><div style={{display:'flex',gap:10,flexWrap:'wrap'}}><button type="button" className="primary-btn" onClick={()=>{setPreviewQuestionIndex(0);setPreviewAnswers({});setPreviewShowAnswer(false);setPreviewComplete(false)}}>إعادة المعاينة</button><button type="button" className="secondary-btn" onClick={()=>{setPreviewStarted(false);setPreviewComplete(false);setPreviewAnswers({})}}>اختيار نموذج آخر</button></div></div>}
           </section>}
+            {selectedPreviewModel && <section className="platform-settings-card" style={{marginTop:18}}>
+              <div className="ranking-heading"><div><span className="eyebrow">مراجعة واعتماد الجودة</span><h3>تقييم النموذج ورفع ملاحظات التعديل</h3><p>سجّل ملاحظتك بعد فحص الأسئلة وتجربة النموذج. يمكن إرسال التوصية للإدارة مع إيقاف النموذج مؤقتاً لمنع تخصيصه لمتقدمين جدد.</p></div></div>
+              {modelReviewNotice && <p role="status" className="setup-note">{modelReviewNotice}</p>}
+              <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(210px,1fr))',gap:12}}>
+                <label>نطاق المراجعة<select value={modelReviewScope} onChange={e=>setModelReviewScope(e.target.value)}><option value="model">تقييم النموذج كاملاً</option><option value="question">سؤال محدد</option><option value="candidate_experience">تجربة المتقدم والصعوبات</option></select></label>
+                {modelReviewScope==='question' && <label>السؤال<select value={previewQuestionIndex} onChange={e=>setPreviewQuestionIndex(Number(e.target.value))}>{selectedPreviewQuestions.map((q:any,i:number)=><option key={q.id} value={i}>السؤال {i+1}: {displayText(q.question_text).slice(0,90)}</option>)}</select></label>}
+                <label>التقييم<select value={modelReviewRating} onChange={e=>setModelReviewRating(e.target.value)}><option value="">بدون تقييم رقمي</option><option value="1">1 - ضعيف جداً</option><option value="2">2 - ضعيف</option><option value="3">3 - متوسط</option><option value="4">4 - جيد</option><option value="5">5 - ممتاز</option></select></label>
+                <label>الإجراء المطلوب<select value={modelReviewAction} onChange={e=>setModelReviewAction(e.target.value)}><option value="note">رفع ملاحظة للتعديل دون إيقاف</option><option value="pause">إيقاف النموذج مؤقتاً لحين التعديل</option><option value="resume">إعادة تفعيل النموذج بعد المراجعة</option></select></label>
+              </div>
+              {modelReviewAction==='pause' && <label style={{display:'block',marginTop:12}}>مدة الإيقاف المؤقت<select value={modelPauseDays} onChange={e=>setModelPauseDays(e.target.value)}><option value="1">يوم واحد</option><option value="3">3 أيام</option><option value="7">7 أيام</option><option value="14">14 يوماً</option><option value="30">30 يوماً</option><option value="60">60 يوماً</option><option value="90">90 يوماً</option></select><small style={{display:'block',marginTop:5}}>لن تُخصص روابط جديدة لهذا النموذج خلال فترة الإيقاف. المحاولات التي بدأت قبل الإيقاف لا تتأثر.</small></label>}
+              <label style={{display:'block',marginTop:12}}>ملاحظات التقييم (إلزامي)<textarea rows={4} maxLength={5000} value={modelReviewNote} onChange={e=>setModelReviewNote(e.target.value)} placeholder="مثال: السؤال غير واضح، مستوى الصعوبة لا يتناسب مع المؤهل، خياران صحيحان، زمن الإجابة غير كافٍ، أو خلل في ترتيب الأسئلة..." /></label>
+              <label style={{display:'block',marginTop:12}}>التعديل المقترح للإدارة<textarea rows={3} maxLength={5000} value={modelSuggestedChange} onChange={e=>setModelSuggestedChange(e.target.value)} placeholder="اكتب الصياغة أو الإجراء المقترح للتعديل..." /></label>
+              <div style={{display:'flex',gap:10,flexWrap:'wrap',marginTop:14}}>
+                <button type="button" className="primary-btn" disabled={modelReviewBusy||modelReviewNote.trim().length<5} onClick={async()=>{
+                  if(!supabase||!selectedPreviewModel)return
+                  setModelReviewBusy(true);setModelReviewNotice('')
+                  const pauseUntil=modelReviewAction==='pause'?new Date(Date.now()+Number(modelPauseDays)*86400000).toISOString():null
+                  const {data,error}=await supabase.rpc('submit_admin_exam_model_review',{
+                    p_test_id:selectedPreviewModel.test_id,
+                    p_review_scope:modelReviewScope,
+                    p_question_id:modelReviewScope==='question'?selectedPreviewQuestion?.id||null:null,
+                    p_rating:modelReviewRating?Number(modelReviewRating):null,
+                    p_note:modelReviewNote.trim(),
+                    p_suggested_change:modelSuggestedChange.trim()||null,
+                    p_action_taken:modelReviewAction,
+                    p_pause_until:pauseUntil
+                  })
+                  if(error)setModelReviewNotice('لم يتم حفظ الملاحظة: '+error.message)
+                  else {
+                    setModelReviewNotice(modelReviewAction==='pause'?'تم رفع الملاحظة وإيقاف النموذج مؤقتاً.':modelReviewAction==='resume'?'تم تسجيل المراجعة وإعادة تفعيل النموذج.':'تم رفع الملاحظة إلى سجل مراجعات الإدارة.')
+                    setModelReviewNote('');setModelSuggestedChange('')
+                    const refreshed=await supabase.rpc('get_admin_question_bank')
+                    if(!refreshed.error)setQuestionBank(refreshed.data||[])
+                    const history=await supabase.from('admin_exam_model_reviews').select('id,created_at,review_scope,rating,note,suggested_change,action_taken,pause_until,status,question_id').eq('test_id',selectedPreviewModel.test_id).order('created_at',{ascending:false}).limit(100)
+                    if(!history.error)setModelReviewRows(history.data||[])
+                  }
+                  setModelReviewBusy(false)
+                }}>{modelReviewBusy?'جارٍ رفع الملاحظة...':modelReviewAction==='pause'?'رفع الملاحظة وإيقاف النموذج':modelReviewAction==='resume'?'اعتماد المراجعة وإعادة التفعيل':'رفع الملاحظات للإدارة'}</button>
+              </div>
+            </section>}
+            {selectedPreviewModel && <section className="platform-settings-card" style={{marginTop:18}}>
+              <h3>سجل ملاحظات الإدارة لهذا النموذج</h3>
+              {!modelReviewRows.length?<p className="empty-answer">لا توجد ملاحظات مسجلة لهذا النموذج حتى الآن.</p>:<div className="candidate-feedback-admin-list">{modelReviewRows.map((r:any)=><article key={r.id}>
+                <header><b>{r.review_scope==='question'?'ملاحظة على سؤال':r.review_scope==='candidate_experience'?'ملاحظة تجربة المتقدم':'تقييم النموذج'} · {r.rating?'التقييم '+r.rating+'/5':'بدون تقييم رقمي'}</b><small>{new Date(r.created_at).toLocaleString('ar')}</small></header>
+                <p>{r.note}</p>{r.suggested_change&&<p><b>التعديل المقترح:</b> {r.suggested_change}</p>}
+                <small>{r.action_taken==='pause'?'إيقاف مؤقت حتى '+new Date(r.pause_until).toLocaleString('ar'):r.action_taken==='resume'?'إعادة تفعيل النموذج':'ملاحظة للتعديل'}</small>
+              </article>)}</div>}
+            </section>}
           {adminView==='settings' && <section className="ranking-workspace employee-workspace platform-settings-workspace">
             <div className="platform-settings-topbar">
               <div><span className="eyebrow">مركز التحكم الرئيسي</span><h2>إعدادات المنصة والتطبيق</h2><p>تحكم مبسط ومنظم. عدّل ما تحتاجه فقط، واترك الثوابت التقنية المحمية كما هي.</p></div>
