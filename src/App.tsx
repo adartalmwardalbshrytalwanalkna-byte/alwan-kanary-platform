@@ -549,7 +549,22 @@ function App() {
       setPlatformSettingsUpdatedAt(data.updated_at || '')
     } else if (error) {
       console.error('تعذر تحميل إعدادات المنصة:', error.message)
-      setPlatformSettingsNotice('تعذر تحميل الإعدادات من قاعدة البيانات: ' + error.message)
+      // Compatibility fallback for isolated staging databases that expose
+      // the public exam_platform_config switch but not platform_admin_settings.
+      const { data: examConfig, error: configError } = await supabase
+        .from('exam_platform_config')
+        .select('registration_open')
+        .limit(1)
+        .maybeSingle()
+      const fallbackSettings = {
+        ...DEFAULT_PLATFORM_SETTINGS,
+        registration_open: !configError && examConfig?.registration_open === true,
+      }
+      setPlatformSettings(fallbackSettings)
+      setPlatformSettingsSaved(fallbackSettings)
+      if (configError) {
+        setPlatformSettingsNotice('تعذر تحميل إعدادات استقبال الطلبات: ' + configError.message)
+      }
     } else {
       setPlatformSettingsSaved(DEFAULT_PLATFORM_SETTINGS)
     }
