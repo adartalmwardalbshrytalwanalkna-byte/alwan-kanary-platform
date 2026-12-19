@@ -9,7 +9,7 @@ export default function AdminExamReviewCenter({supabase}:Props){
  const refresh=useCallback(async()=>{
   if(!supabase)return
   const [t,w]=await Promise.all([
-   supabase.from('tests').select('test_id,title,description,variant_number').order('title'),
+   supabase.from('tests').select('test_id,title,description,variant_group,variant_number,is_active').order('variant_group').order('variant_number'),
    supabase.rpc('get_admin_exam_ai_review_workflows')
   ])
   if(t.error)setError('تعذر تحميل النماذج: '+t.error.message);else setTests(t.data||[])
@@ -19,7 +19,7 @@ export default function AdminExamReviewCenter({supabase}:Props){
  useEffect(()=>{
   if(!testId||!supabase){setQuestions([]);return}
   let active=true
-  supabase.from('test_questions').select('id,question_text').eq('test_id',testId).order('sort_order').then(({data,error}:any)=>{
+  supabase.from('test_questions').select('id,question_text,question_type,options,correct_answer,points,time_limit_seconds,difficulty_level,is_active,ai_review_status,ai_review_notes').eq('test_id',testId).order('sort_order').then(({data,error}:any)=>{
    if(!active)return
    if(error)setError('تعذر تحميل الأسئلة: '+error.message);else setQuestions(data||[])
   })
@@ -63,7 +63,7 @@ export default function AdminExamReviewCenter({supabase}:Props){
  return <section className="ranking-workspace employee-workspace" dir="rtl">
   <div className="ranking-heading"><div><span className="eyebrow">مركز المعالجة الذكية الرسمي</span><h2>مراجعة الاختبارات بالذكاء الاصطناعي</h2><p>ملاحظة إدارية، ثم موافقة تشغيل، ثم مراجعة المقترحات واعتماد مدير المنصة نفسه. وأنت صاحب الاعتماد البشري النهائي الوحيد.</p></div><button className="secondary-btn" onClick={()=>void refresh()}>تحديث السجل</button></div>
   <div className="platform-settings-card"><h3>رفع ملاحظة جديدة</h3><form className="platform-settings-fields" onSubmit={submit}>
-   <label>نموذج الاختبار<select required value={testId} onChange={e=>{setTestId(e.target.value);setQuestionId('')}}><option value="">اختر النموذج</option>{tests.map(t=><option key={t.test_id} value={t.test_id}>{t.title} · نموذج {t.variant_number??'—'}</option>)}</select></label>
+   <label>نموذج الاختبار<select required value={testId} onChange={e=>{setTestId(e.target.value);setQuestionId('')}}><option value="">اختر النموذج</option>{tests.map(t=><option key={t.test_id} value={t.test_id}>{t.title} · نموذج {t.variant_number??'—'} · {t.is_active?'مفعّل':'غير مفعّل'}</option>)}</select></label>
    <label>نطاق المراجعة<select value={scope} onChange={e=>setScope(e.target.value as any)}><option value="model">النموذج كاملاً</option><option value="question">سؤال محدد</option></select></label>
    {scope==='question'&&<label>السؤال<select required value={questionId} onChange={e=>setQuestionId(e.target.value)}><option value="">اختر السؤال</option>{questions.map(q=><option key={q.id} value={q.id}>{q.question_text.slice(0,110)}</option>)}</select></label>}
    <label>تقييم الجودة<select value={rating} onChange={e=>setRating(e.target.value)}><option value="">بدون تقييم</option>{[1,2,3,4,5].map(n=><option key={n} value={n}>{n}</option>)}</select></label>
@@ -71,6 +71,18 @@ export default function AdminExamReviewCenter({supabase}:Props){
    <label style={{gridColumn:'1/-1'}}>التعديل المطلوب (اختياري)<textarea rows={3} maxLength={5000} value={suggestion} onChange={e=>setSuggestion(e.target.value)}/></label>
    <button className="primary-btn" type="submit" disabled={busy||!testId||note.trim().length<5}>{busy?'جارٍ التسجيل...':'إرسال الملاحظة للمراجعة'}</button>
   </form></div>
+  {testId&&<div className="platform-settings-card" style={{marginTop:16}}>
+   <h3>معاينة النموذج قبل التقييم</h3>
+   <p><b>{tests.find(t=>t.test_id===testId)?.title}</b> — {tests.find(t=>t.test_id===testId)?.is_active?'مفعّل للمتقدمين':'غير مفعّل للمتقدمين'} · عدد الأسئلة: {questions.length}</p>
+   <p>{tests.find(t=>t.test_id===testId)?.description}</p>
+   {!questions.length?<p>لا توجد أسئلة في هذا النموذج.</p>:questions.map((q:any,i:number)=><article key={q.id} style={{borderTop:'1px solid #ddd',padding:'12px 0'}}>
+    <b>{i+1}. {q.question_text}</b>
+    <p>النوع: {q.question_type||'—'} · الصعوبة: {q.difficulty_level||'—'} · الدرجة: {q.points??'—'} · الزمن: {q.time_limit_seconds??'—'} ثانية · الحالة: {q.is_active?'مفعّل':'غير مفعّل'}</p>
+    {Array.isArray(q.options)&&<ol>{q.options.map((o:any,j:number)=><li key={j}>{typeof o==='string'?o:(o?.text||o?.label||JSON.stringify(o))}</li>)}</ol>}
+    <p><b>الإجابة المسجلة:</b> {typeof q.correct_answer==='string'?q.correct_answer:JSON.stringify(q.correct_answer??'—')}</p>
+    {q.ai_review_notes&&<p><b>ملاحظات المراجعة السابقة:</b> {q.ai_review_notes}</p>}
+   </article>)}
+  </div>}
   {notice&&<p className="admin-health-note" role="status">{notice}</p>}{error&&<p className="setup-note" role="alert">{error}</p>}
   <div className="platform-settings-card"><h3>سجل الموافقات والتحليل</h3>{!rows.length?<p className="empty-answer">لا توجد ملاحظات بعد.</p>:<div className="candidate-feedback-admin-list">{rows.map(r=><article key={r.id}>
    <header><b>{r.note}</b><small>{new Date(r.created_at).toLocaleString('ar')}</small></header>
