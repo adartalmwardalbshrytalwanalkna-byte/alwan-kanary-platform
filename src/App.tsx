@@ -1227,6 +1227,8 @@ function App() {
     if (!Number.isInteger(applicantAge) || applicantAge < 22 || applicantAge > 75) { setRegistrationNotice('أدخل عمرك الصحيح بالأرقام، ويشترط ألا يقل عن 22 سنة.'); return }
     if (phone.length !== 9) { setRegistrationNotice('رقم الجوال يجب أن يتكون من 9 أرقام بعد مفتاح اليمن.'); return }
     if (!profile.qualification || !profile.major) { setRegistrationNotice('اختر المؤهل العلمي ثم التخصص العلمي من القوائم قبل بدء التقديم.'); return }
+    const experienceYears = Number(profile.experience_years)
+    if (!Number.isInteger(experienceYears) || experienceYears < 0 || experienceYears > 60) { setRegistrationNotice('أدخل سنوات الخبرة ذات الصلة رقماً صحيحاً من 0 إلى 60.'); return }
     if (!supabase) {
       setRegistrationNotice('تعذر الاتصال بقاعدة البيانات. يرجى المحاولة لاحقاً.')
       return
@@ -2401,8 +2403,9 @@ function App() {
             <label>البريد الإلكتروني <span className="optional-document">(اختياري)</span><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" autoComplete="email" /></label>
             <label>رقم الجوال<div className="phone-input"><span>+967</span><input value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 9))} placeholder="7xxxxxxxx" minLength={9} maxLength={9} required /></div></label>
             <label>المؤهل العلمي<select value={profile.qualification} onChange={(e) => setProfile({...profile,qualification:e.target.value,major:''})} required>
-              <option value="">اختر المؤهل العلمي</option><option>الثانوية العامة</option><option>دبلوم</option><option>بكالوريوس</option><option>ماجستير</option><option>دكتوراه</option><option>أخرى</option>
-            </select></label>
+              <option value="">اختر المؤهل العلمي</option><option>الثانوية العامة</option><option>دبلوم</option><option>بكالوريوس</option><option>ماجستير</option><option>دكتوراه</option>
+            </select><small>يُستخدم المؤهل في تحديد مستوى الاختبار وعمق الأسئلة.</small></label>
+            <label>سنوات الخبرة العملية ذات الصلة<input type="number" min="0" max="60" step="1" inputMode="numeric" value={profile.experience_years} onChange={(e) => setProfile({...profile,experience_years:e.target.value})} placeholder="أدخل عدد سنوات الخبرة" required /><small>تُحتسب الخبرة مع المؤهل لتحديد مستوى الصعوبة والصرامة المهنية.</small></label>
             <label>التخصص العلمي<select value={profile.major} onChange={(e) => setProfile({...profile,major:e.target.value})} required disabled={!profile.qualification}>
               <option value="">{profile.qualification ? 'اختر التخصص العلمي' : 'اختر المؤهل أولاً'}</option>
               {availableMajorOptions.map(majorOption=><option key={majorOption} value={majorOption}>{majorOption}</option>)}
