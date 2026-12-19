@@ -1239,7 +1239,8 @@ function App() {
         p_email: email.trim() || null, p_job_title: position, p_profile: profile,
       })
       if (error || !data?.access_token || !data?.applicant_id) {
-        setRegistrationNotice('تعذر إكمال التسجيل. تحقق من البيانات وحاول مجدداً.')
+        const detail = error?.message || (!data ? 'لم تُرجع قاعدة البيانات نتيجة التسجيل.' : 'استجابة التسجيل ناقصة: لم يصل رابط الاختبار أو رقم المتقدم.')
+        setRegistrationNotice('تعذر إكمال التسجيل: ' + detail)
         return
       }
       const selectedFiles = Object.entries(applicantFiles).flatMap(([documentType, files]) => (files || []).map(file => ({ documentType, file })))
