@@ -940,13 +940,15 @@ function App() {
     setAdminLoading(true)
     setAdminError('جارٍ الاتصال والتحقق من بيانات المدير...')
     try {
-      if (adminUsername.trim().toLowerCase() !== 'alwan.admin') {
+      const enteredAdminLogin = adminUsername.trim()
+      const loginEmail = enteredAdminLogin.toLowerCase() === 'alwan.admin' ? ADMIN_LOGIN_EMAIL : enteredAdminLogin.toLowerCase()
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(loginEmail)) {
         setAdminAuthorized(false)
-        setAdminError('اسم المستخدم أو كلمة المرور غير صحيحة.')
+        setAdminError('أدخل اسم المستخدم alwan.admin أو البريد الإلكتروني لحساب إداري معتمد.')
         return
       }
       const { data, error } = await supabase.auth.signInWithPassword({
-        email: ADMIN_LOGIN_EMAIL,
+        email: loginEmail,
         password: adminPassword,
       })
       if (error || data.user?.app_metadata?.role !== 'admin') {
@@ -1511,7 +1513,7 @@ function App() {
                 <p>أدخل بيانات حساب الإدارة للمتابعة إلى لوحة التحكم.</p>
               </div>
               <label className="admin-auth-field">اسم المستخدم
-                <input type="text" autoComplete="username" value={adminUsername} onChange={(e) => setAdminUsername(e.target.value)} placeholder="alwan.admin" required />
+                <input type="text" autoComplete="username" value={adminUsername} onChange={(e) => setAdminUsername(e.target.value)} placeholder="alwan.admin أو البريد الإداري" required />
               </label>
               <label className="admin-auth-field">كلمة المرور
                 <input type="password" autoComplete="current-password" value={adminPassword} onChange={(e) => setAdminPassword(e.target.value)} placeholder="أدخل كلمة المرور" required />
