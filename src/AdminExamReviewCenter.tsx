@@ -1,6 +1,6 @@
 import { useCallback,useEffect,useState } from 'react'
 type Props={supabase:any}
-const labels:Record<string,string>={awaiting_execution_approval:'بانتظار موافقة بدء التحليل',ai_processing:'جارٍ التحليل',awaiting_publish_approval:'بانتظار اعتماد مدير المنصة',published:'طُبقت المقترحات وتنتظر اعتماد الخبير',failed:'تعذر التحليل',rejected:'مرفوض'}
+const labels:Record<string,string>={awaiting_execution_approval:'بانتظار موافقة بدء التحليل',ai_processing:'جارٍ التحليل',awaiting_publish_approval:'بانتظار اعتماد مدير المنصة',published:'طُبقت المقترحات وتنتظر اعتماد مدير المنصة النهائي',human_approved:'اعتماد بشري نهائي من مدير المنصة',failed:'تعذر التحليل',rejected:'مرفوض'}
 export default function AdminExamReviewCenter({supabase}:Props){
  const [tests,setTests]=useState<any[]>([]),[rows,setRows]=useState<any[]>([]),[questions,setQuestions]=useState<any[]>([])
  const [testId,setTestId]=useState(''),[questionId,setQuestionId]=useState(''),[scope,setScope]=useState<'model'|'question'>('model')
@@ -46,6 +46,13 @@ export default function AdminExamReviewCenter({supabase}:Props){
   else setNotice('اكتمل التحليل. المقترحات بانتظار موافقة مدير آخر.')
   await refresh();setBusy(false)
  }
+ const approveHuman=async(id:string)=>{
+  if(!window.confirm('هل تعتمد الأسئلة المعدلة اعتماداً بشرياً نهائياً بصفتك مدير المنصة الرسمي؟'))return
+  setBusy(true);setError('');setNotice('')
+  const {data,error}=await supabase.rpc('approve_admin_exam_ai_review_human',{p_workflow_id:id})
+  if(error)setError('تعذر الاعتماد البشري النهائي: '+error.message);else setNotice('تم اعتماد '+(data?.approved_questions||0)+' سؤالاً اعتماداً بشرياً نهائياً من مدير المنصة.')
+  await refresh();setBusy(false)
+ }
  const approvePublish=async(id:string)=>{
   if(!window.confirm('تأكيد تطبيق المقترحات بصفتك مدير المنصة؟ ستبقى الأسئلة بحاجة لاعتماد خبير بشري قبل تفعيلها.'))return
   setBusy(true);setError('');setNotice('')
@@ -54,7 +61,7 @@ export default function AdminExamReviewCenter({supabase}:Props){
   await refresh();setBusy(false)
  }
  return <section className="ranking-workspace employee-workspace" dir="rtl">
-  <div className="ranking-heading"><div><span className="eyebrow">مركز المعالجة الذكية الرسمي</span><h2>مراجعة الاختبارات بالذكاء الاصطناعي</h2><p>ملاحظة إدارية، ثم موافقة تشغيل، ثم مراجعة المقترحات واعتماد مدير المنصة نفسه. لا تُفعّل الأسئلة قبل اعتماد خبير.</p></div><button className="secondary-btn" onClick={()=>void refresh()}>تحديث السجل</button></div>
+  <div className="ranking-heading"><div><span className="eyebrow">مركز المعالجة الذكية الرسمي</span><h2>مراجعة الاختبارات بالذكاء الاصطناعي</h2><p>ملاحظة إدارية، ثم موافقة تشغيل، ثم مراجعة المقترحات واعتماد مدير المنصة نفسه. وأنت صاحب الاعتماد البشري النهائي الوحيد.</p></div><button className="secondary-btn" onClick={()=>void refresh()}>تحديث السجل</button></div>
   <div className="platform-settings-card"><h3>رفع ملاحظة جديدة</h3><form className="platform-settings-fields" onSubmit={submit}>
    <label>نموذج الاختبار<select required value={testId} onChange={e=>{setTestId(e.target.value);setQuestionId('')}}><option value="">اختر النموذج</option>{tests.map(t=><option key={t.test_id} value={t.test_id}>{t.title} · نموذج {t.variant_number??'—'}</option>)}</select></label>
    <label>نطاق المراجعة<select value={scope} onChange={e=>setScope(e.target.value as any)}><option value="model">النموذج كاملاً</option><option value="question">سؤال محدد</option></select></label>
