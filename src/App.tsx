@@ -4,7 +4,6 @@ import { isSupabaseConfigured, supabase } from './lib/supabase'
 
 async function examGateway<T = any>(action: string, args: Record<string, any>): Promise<{ data: T | null; error: Error | null }> {
   if (!supabase) return { data: null, error: new Error('قاعدة بيانات التجربة غير متصلة.') }
-  const { data: keyData } = await supabase.auth.getSession()
   const { data, error } = await supabase.functions.invoke('exam-gateway', { body: { action, args }, headers: { apikey: import.meta.env.VITE_SUPABASE_ANON_KEY } })
   if (error) return { data: null, error: new Error(error.message) }
   if (data?.error) return { data: null, error: new Error(data.error) }
