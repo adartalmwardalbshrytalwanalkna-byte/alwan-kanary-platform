@@ -1,4 +1,4 @@
-import { useCallback,useEffect,useState } from 'react'
+import { useCallback,useEffect,useRef,useState } from 'react'
 type Props={supabase:any}
 const labels:Record<string,string>={awaiting_execution_approval:'بانتظار موافقة بدء التحليل',ai_processing:'جارٍ التحليل',awaiting_publish_approval:'بانتظار اعتماد مدير المنصة',published:'طُبقت المقترحات وتنتظر اعتماد مدير المنصة النهائي',human_approved:'اعتماد بشري نهائي من مدير المنصة',failed:'تعذر التحليل',rejected:'مرفوض'}
 export default function AdminExamReviewCenter({supabase}:Props){
@@ -6,6 +6,7 @@ export default function AdminExamReviewCenter({supabase}:Props){
  const [testId,setTestId]=useState(''),[questionId,setQuestionId]=useState(''),[scope,setScope]=useState<'model'|'question'>('model')
  const [rating,setRating]=useState('4'),[note,setNote]=useState(''),[suggestion,setSuggestion]=useState('')
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[error,setError]=useState(''),[expanded,setExpanded]=useState('')
+ const autoStarted=useRef(new Set<string>())
  const refresh=useCallback(async()=>{
   if(!supabase)return
   const [t,w]=await Promise.all([
@@ -16,6 +17,22 @@ export default function AdminExamReviewCenter({supabase}:Props){
   if(w.error)setError('تعذر تحميل سجل المراجعة: '+w.error.message);else setRows(w.data||[])
  },[supabase])
  useEffect(()=>{void refresh()},[refresh])
+ const autoProcess=useCallback(async(id:string)=>{
+  if(autoStarted.current.has(id)||!supabase)return
+  autoStarted.current.add(id);setNotice('وصلت ملاحظتك. بدأ تحليلها تلقائياً بالذكاء الاصطناعي...')
+  const {error:approvalError}=await supabase.rpc('approve_admin_exam_ai_review_execution',{p_workflow_id:id})
+  if(approvalError){setError('تعذر بدء المعالجة التلقائية: '+approvalError.message);autoStarted.current.delete(id);return}
+  const {data:{session}}=await supabase.auth.getSession()
+  if(!session?.access_token){setError('انتهت جلسة المدير؛ أعد تسجيل الدخول لبدء التحليل.');return}
+  const response=await fetch('/api/admin-exam-review',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({workflowId:id})})
+  const payload=await response.json().catch(()=>({}))
+  if(!response.ok)setError(payload.error||'تعذر إكمال التحليل التلقائي.')
+  else setNotice('اكتمل تحليل الملاحظة تلقائياً. تقرير التعديلات جاهز لمراجعتك واعتمادك النهائي.')
+  await refresh()
+ },[supabase,refresh])
+ useEffect(()=>{
+  for(const r of rows) if(r.status==='awaiting_execution_approval') void autoProcess(r.id)
+ },[rows,autoProcess])
  useEffect(()=>{
   if(!supabase)return
   const channel=supabase.channel('admin-exam-ai-review-live')
