@@ -23,7 +23,7 @@ const DEFAULT_PLATFORM_SETTINGS: PlatformSettings = {
   platform_title: 'منصة ألوان الكناري للتوظيف',
   support_phone: '778901496',
   support_email: '',
-  registration_open: true,
+  registration_open: false,
   maintenance_mode: false,
   announcement: '',
   default_exam_duration_minutes: 60,
