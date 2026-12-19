@@ -1019,7 +1019,7 @@ function App() {
 
   useEffect(() => {
     if (screen !== 'exam' || !testQuestions.length) return
-    setQuestionSecondsLeft(Number(testQuestions[current]?.timeLimitSeconds) || (testQuestions[current]?.type === 'essay' ? 900 : 180))
+    setQuestionSecondsLeft(Number(testQuestions[current]?.timeLimitSeconds) || (testQuestions[current]?.type === 'essay' ? 180 : 60))
     const questionTimer = window.setInterval(() => {
       setQuestionSecondsLeft((remaining) => {
         if (remaining <= 1) {
@@ -2202,7 +2202,7 @@ function App() {
           <div className="result-icon"><CheckCircle2 size={38} /></div>
           <span className="eyebrow">تم تسليم الاختبار</span>
           <h1>شكراً لك يا {name}</h1>
-          <p>تم حفظ إجاباتك في قاعدة البيانات، وأصبح طلبك ونتيجتك متاحين لقسم الموارد البشرية داخل المنصة. إذا وجدت إجابات مقالية فستُستكمل درجتها بعد المراجعة.</p>
+          <p>استلمت شركة ألوان الكناري للصناعات الغذائية اختبارك بنجاح. نشكرك على اهتمامك بالانضمام إلى فريقنا. ستراجع إدارة الموارد البشرية إجاباتك وفق معايير التقييم والرقابة المعتمدة، وسيتم إشعارك بالنتيجة فور اكتمال التصحيح واعتمادها. نثمّن وقتك ونتمنى لك التوفيق.</p>
           <section className="candidate-feedback-card"><h2>طلب إعادة الاختبار</h2><p>لا يمكن إعادة الاختبار تلقائياً. أرسل طلباً رسمياً موضحاً السبب، وستراجعه إدارة الموارد البشرية وتقرر الموافقة أو الرفض.</p><label className="feedback-check"><input type="checkbox" checked={retakeRequested} onChange={e=>setRetakeRequested(e.target.checked)} /> أرغب في تقديم طلب إعادة الاختبار</label>{retakeRequested && <><label>سبب طلب إعادة الاختبار<textarea rows={3} value={retakeReason} onChange={e=>setRetakeReason(e.target.value)} minLength={10} placeholder="اكتب سبب طلب الإعادة بالتفصيل..." /></label>{retakeNotice&&<p className="setup-note" role="status">{retakeNotice}</p>}<button className="secondary-btn" type="button" disabled={retakeBusy} onClick={async()=>{if(!supabase||!testToken){setRetakeNotice('تعذر التحقق من رابط الاختبار.');return}if(retakeReason.trim().length<10){setRetakeNotice('يرجى كتابة سبب واضح لا يقل عن 10 أحرف.');return}setRetakeBusy(true);const {data,error}=await supabase.rpc('request_candidate_exam_retake',{p_token:testToken,p_reason:retakeReason.trim()});setRetakeBusy(false);setRetakeNotice(error?'تعذر إرسال الطلب: '+error.message:(data?.message||'تم إرسال الطلب إلى الإدارة.'));if(!error)setRetakeStatus({status:'pending'});}}>إرسال طلب رسمي إلى الإدارة</button></>}</section>
           <section className="candidate-feedback-card">
             <h2>شاركنا رأيك لتطوير منصة التوظيف</h2>
