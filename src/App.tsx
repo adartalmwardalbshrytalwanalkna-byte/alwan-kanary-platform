@@ -891,14 +891,16 @@ function App() {
       setAdminError('الاتصال بقاعدة البيانات غير مكتمل. يرجى مراجعة إعدادات Supabase.')
       return
     }
-    if (!ADMIN_LOGIN_EMAIL) {
-      setAdminError('بيانات استعادة حساب المدير غير مكتملة.')
+    const enteredAdminLogin = adminUsername.trim()
+    const resetEmail = enteredAdminLogin.toLowerCase() === 'alwan.admin' ? ADMIN_LOGIN_EMAIL : enteredAdminLogin.toLowerCase()
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(resetEmail)) {
+      setAdminError('أدخل اسم المستخدم alwan.admin أو البريد الإلكتروني للحساب الإداري أولاً.')
       return
     }
     setAdminLoading(true)
     setAdminError('')
     setResetNotice('')
-    const { error } = await supabase.auth.resetPasswordForEmail(ADMIN_LOGIN_EMAIL, {
+    const { error } = await supabase.auth.resetPasswordForEmail(resetEmail, {
       redirectTo: `${window.location.origin}/admin`,
     })
     setAdminLoading(false)
