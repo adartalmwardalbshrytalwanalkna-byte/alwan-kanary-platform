@@ -212,6 +212,7 @@ function App() {
   const [finalObjectiveScore, setFinalObjectiveScore] = useState(0)
   const [finalObjectiveTotal, setFinalObjectiveTotal] = useState(100)
   const [examError, setExamError] = useState('')
+  const [answerSaving, setAnswerSaving] = useState(false)
   const [secondsLeft, setSecondsLeft] = useState(3600)
   const [questionSecondsLeft, setQuestionSecondsLeft] = useState(60)
   const submitExamRef = useRef<() => Promise<void>>(async () => {})
@@ -2339,7 +2340,7 @@ function App() {
             {question.type === 'objective' ? (
               <div className="options">
                 {question.options?.map((option, index) => (
-                  <button key={typeof option === 'object' && option?.id ? option.id : index} className={answers[question.id] === displayText(option, '') ? 'selected' : ''} onClick={async () => { const selected = displayText(option, ''); setAnswers({ ...answers, [question.id]: selected }); const { error } = await examGateway('save_candidate_exam_answer', { p_token: testToken, p_attempt_id: attemptId, p_question_id: question.id, p_answer_text: selected, p_selected_option_index: index }); if (error) setExamError('تعذر حفظ الإجابة على الخادم: ' + error.message); else setExamError('') }}>
+                  <button key={typeof option === 'object' && option?.id ? option.id : index} className={answers[question.id] === displayText(option, '') ? 'selected' : ''} onClick={async () => { if (answerSaving) return; const selected = displayText(option, ''); setAnswers((previous) => ({ ...previous, [question.id]: selected })); setAnswerSaving(true); const { error } = await examGateway('save_candidate_exam_answer', { p_token: testToken, p_attempt_id: attemptId, p_question_id: question.id, p_answer_text: selected, p_selected_option_index: index }); setAnswerSaving(false); if (error) setExamError('تعذر حفظ الإجابة: ' + error.message); else setExamError('') }}>
                     <span>{String.fromCharCode(1571 + index)}</span>{displayText(option)}
                   </button>
                 ))}
@@ -2350,7 +2351,7 @@ function App() {
             {examError && <p role="alert" className="setup-note">{examError}</p>}
             <footer className="question-footer">
               {current < testQuestions.length - 1 ? (
-                <button className="primary-btn" onClick={async () => { const { error } = await examGateway('advance_candidate_exam_question', { p_token: testToken, p_attempt_id: attemptId, p_question_id: testQuestions[current].id }); if (error) setExamError('تعذر الانتقال: ' + error.message); else { setExamError(''); setCurrent(current + 1) } }}>السؤال التالي <ArrowLeft size={18} /></button>
+                <button className="primary-btn" disabled={answerSaving} onClick={async () => { const activeQuestion = testQuestions[current]; const selected = answers[activeQuestion.id] || ''; const selectedIndex = activeQuestion.type === 'objective' ? (activeQuestion.options || []).findIndex((option) => displayText(option, '') === selected) : null; if (selected && activeQuestion.type === 'objective' && selectedIndex !== null && selectedIndex >= 0) { setAnswerSaving(true); const saved = await examGateway('save_candidate_exam_answer', { p_token: testToken, p_attempt_id: attemptId, p_question_id: activeQuestion.id, p_answer_text: selected, p_selected_option_index: selectedIndex }); setAnswerSaving(false); if (saved.error) { setExamError('تعذر حفظ الإجابة قبل الانتقال: ' + saved.error.message); return } } else if (selected && activeQuestion.type === 'essay') { setAnswerSaving(true); const saved = await examGateway('save_candidate_exam_answer', { p_token: testToken, p_attempt_id: attemptId, p_question_id: activeQuestion.id, p_answer_text: selected, p_selected_option_index: null }); setAnswerSaving(false); if (saved.error) { setExamError('تعذر حفظ الإجابة قبل الانتقال: ' + saved.error.message); return } } const { error } = await examGateway('advance_candidate_exam_question', { p_token: testToken, p_attempt_id: attemptId, p_question_id: activeQuestion.id }); if (error) setExamError('تعذر الانتقال: ' + error.message); else { setExamError(''); setCurrent((value) => Math.min(value + 1, testQuestions.length - 1)) } }}>{answerSaving ? 'جارٍ حفظ الإجابة…' : 'السؤال التالي'} <ArrowLeft size={18} /></button>
               ) : (
                 <button className="submit-btn" onClick={submitExam}>تسليم الاختبار</button>
               )}
