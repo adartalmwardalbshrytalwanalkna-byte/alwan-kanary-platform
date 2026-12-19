@@ -59,7 +59,7 @@ export default function AdminExamReviewCenter({ supabase }: Props) {
     event.preventDefault()
     if (busy || !templateId || note.trim().length<5) return
     setBusy(true);setError('');setNotice('')
-    const {data,error} = await supabase.rpc('submit_exam_review_note',{
+    const {error} = await supabase.rpc('submit_exam_review_note',{
       p_template_id:templateId,p_review_scope:scope,p_question_id:scope==='question'?questionId:null,
       p_rating:rating?Number(rating):null,p_note:note.trim(),p_suggested_change:suggestion.trim()||null,
     })
