@@ -1,6 +1,6 @@
 import { useCallback,useEffect,useState } from 'react'
 type Props={supabase:any}
-const labels:Record<string,string>={awaiting_execution_approval:'بانتظار موافقة بدء التحليل',ai_processing:'جارٍ التحليل',awaiting_publish_approval:'بانتظار موافقة مدير ثانٍ',published:'طُبقت المقترحات وتنتظر اعتماد الخبير',failed:'تعذر التحليل',rejected:'مرفوض'}
+const labels:Record<string,string>={awaiting_execution_approval:'بانتظار موافقة بدء التحليل',ai_processing:'جارٍ التحليل',awaiting_publish_approval:'بانتظار اعتماد مدير المنصة',published:'طُبقت المقترحات وتنتظر اعتماد الخبير',failed:'تعذر التحليل',rejected:'مرفوض'}
 export default function AdminExamReviewCenter({supabase}:Props){
  const [tests,setTests]=useState<any[]>([]),[rows,setRows]=useState<any[]>([]),[questions,setQuestions]=useState<any[]>([])
  const [testId,setTestId]=useState(''),[questionId,setQuestionId]=useState(''),[scope,setScope]=useState<'model'|'question'>('model')
@@ -47,14 +47,14 @@ export default function AdminExamReviewCenter({supabase}:Props){
   await refresh();setBusy(false)
  }
  const approvePublish=async(id:string)=>{
-  if(!window.confirm('تأكيد تطبيق المقترحات؟ يجب أن يكون الحساب الحالي لمدير مختلف عن مدير الموافقة الأولى. ستبقى الأسئلة بحاجة لاعتماد خبير.'))return
+  if(!window.confirm('تأكيد تطبيق المقترحات بصفتك مدير المنصة؟ ستبقى الأسئلة بحاجة لاعتماد خبير بشري قبل تفعيلها.'))return
   setBusy(true);setError('');setNotice('')
   const {data,error}=await supabase.rpc('approve_admin_exam_ai_review_publish',{p_workflow_id:id})
   if(error)setError('لم يتم التطبيق: '+error.message);else setNotice('تم تطبيق '+(data?.updated_questions||0)+' سؤال/أسئلة، وبقيت بحاجة لاعتماد خبير بشري.')
   await refresh();setBusy(false)
  }
  return <section className="ranking-workspace employee-workspace" dir="rtl">
-  <div className="ranking-heading"><div><span className="eyebrow">مركز المعالجة الذكية الرسمي</span><h2>مراجعة الاختبارات بالذكاء الاصطناعي</h2><p>ملاحظة إدارية، ثم موافقة تشغيل، ثم مراجعة المقترحات وموافقة مدير ثانٍ. لا تُفعّل الأسئلة قبل اعتماد خبير.</p></div><button className="secondary-btn" onClick={()=>void refresh()}>تحديث السجل</button></div>
+  <div className="ranking-heading"><div><span className="eyebrow">مركز المعالجة الذكية الرسمي</span><h2>مراجعة الاختبارات بالذكاء الاصطناعي</h2><p>ملاحظة إدارية، ثم موافقة تشغيل، ثم مراجعة المقترحات واعتماد مدير المنصة نفسه. لا تُفعّل الأسئلة قبل اعتماد خبير.</p></div><button className="secondary-btn" onClick={()=>void refresh()}>تحديث السجل</button></div>
   <div className="platform-settings-card"><h3>رفع ملاحظة جديدة</h3><form className="platform-settings-fields" onSubmit={submit}>
    <label>نموذج الاختبار<select required value={testId} onChange={e=>{setTestId(e.target.value);setQuestionId('')}}><option value="">اختر النموذج</option>{tests.map(t=><option key={t.test_id} value={t.test_id}>{t.title} · نموذج {t.variant_number??'—'}</option>)}</select></label>
    <label>نطاق المراجعة<select value={scope} onChange={e=>setScope(e.target.value as any)}><option value="model">النموذج كاملاً</option><option value="question">سؤال محدد</option></select></label>
@@ -74,7 +74,7 @@ export default function AdminExamReviewCenter({supabase}:Props){
     <p><b>الملخص:</b> {r.ai_analysis.summary}</p><p><b>مستوى المخاطر:</b> {r.ai_analysis.risk_level}</p><ul>{(r.ai_analysis.findings||[]).map((f:string,i:number)=><li key={i}>{f}</li>)}</ul>
     {(r.ai_analysis.question_patches||[]).map((p:any)=><div key={p.question_id} style={{borderTop:'1px solid #ddd',paddingTop:10,marginTop:10}}><b>{p.question_text}</b><p>الخيارات: {(p.options||[]).map((x:any)=>typeof x==='string'?x:JSON.stringify(x)).join(' | ')}</p><p>الإجابة الصحيحة: {typeof p.correct_answer==='string'?p.correct_answer:JSON.stringify(p.correct_answer)}</p><small>{p.quality_notes}</small></div>)}
    </div>}</>}
-   {r.status==='awaiting_publish_approval'&&<button className="primary-btn" disabled={busy} onClick={()=>void approvePublish(r.id)}>موافقة مدير ثانٍ وتطبيق المقترحات</button>}
+   {r.status==='awaiting_publish_approval'&&<button className="primary-btn" disabled={busy} onClick={()=>void approvePublish(r.id)}>اعتماد مدير المنصة وتطبيق المقترحات</button>}
    {r.status==='published'&&<p>طُبقت المقترحات مع إبقاء الأسئلة بحاجة إلى اعتماد خبير بشري.</p>}
    {r.status==='failed'&&<p className="setup-note">{r.error_message}</p>}
   </article>)}</div>}</div>
