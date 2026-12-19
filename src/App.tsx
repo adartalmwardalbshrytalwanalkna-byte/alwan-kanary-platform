@@ -551,14 +551,11 @@ function App() {
       console.error('تعذر تحميل إعدادات المنصة:', error.message)
       // Compatibility fallback for isolated staging databases that expose
       // the public exam_platform_config switch but not platform_admin_settings.
-      const { data: examConfig, error: configError } = await supabase
-        .from('exam_platform_config')
-        .select('registration_open')
-        .limit(1)
-        .maybeSingle()
+      const { data: registrationStatus, error: configError } = await supabase
+        .rpc('get_public_registration_status')
       const fallbackSettings = {
         ...DEFAULT_PLATFORM_SETTINGS,
-        registration_open: !configError && examConfig?.registration_open === true,
+        registration_open: !configError && registrationStatus === true,
       }
       setPlatformSettings(fallbackSettings)
       setPlatformSettingsSaved(fallbackSettings)
