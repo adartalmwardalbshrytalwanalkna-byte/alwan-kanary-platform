@@ -406,9 +406,6 @@ function App() {
     setTestToken(token)
     setAttemptId(data.attempt_id)
     setTestQuestions(data.questions as ExamQuestion[])
-    const savedKey = `alwan-exam-progress:${token}`
-    let saved: { attemptId?: string; current?: number; answers?: Record<string, string> } | null = null
-    try { saved = JSON.parse(localStorage.getItem(savedKey) || 'null') } catch { saved = null }
     const serverOrder = Math.min(Number(data.current_question_order || 0), Math.max(0, data.questions.length - 1))
     setCurrent(serverOrder)
     setQuestionSecondsLeft(Number(data.questions[serverOrder]?.timeLimitSeconds) || 60)
