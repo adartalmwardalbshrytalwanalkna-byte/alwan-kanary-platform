@@ -43,7 +43,7 @@ export default function AdminExamReviewCenter({supabase}:Props){
   const response=await fetch('/api/admin-exam-review',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({workflowId:id})})
   const payload=await response.json().catch(()=>({}))
   if(!response.ok)setError(payload.error||'تعذر تشغيل التحليل.')
-  else setNotice('اكتمل التحليل. المقترحات بانتظار موافقة مدير آخر.')
+  else setNotice('اكتمل التحليل. المقترحات بانتظار مراجعتك واعتمادك بصفتك مدير المنصة.')
   await refresh();setBusy(false)
  }
  const approveHuman=async(id:string)=>{
@@ -82,7 +82,8 @@ export default function AdminExamReviewCenter({supabase}:Props){
     {(r.ai_analysis.question_patches||[]).map((p:any)=><div key={p.question_id} style={{borderTop:'1px solid #ddd',paddingTop:10,marginTop:10}}><b>{p.question_text}</b><p>الخيارات: {(p.options||[]).map((x:any)=>typeof x==='string'?x:JSON.stringify(x)).join(' | ')}</p><p>الإجابة الصحيحة: {typeof p.correct_answer==='string'?p.correct_answer:JSON.stringify(p.correct_answer)}</p><small>{p.quality_notes}</small></div>)}
    </div>}</>}
    {r.status==='awaiting_publish_approval'&&<button className="primary-btn" disabled={busy} onClick={()=>void approvePublish(r.id)}>اعتماد مدير المنصة وتطبيق المقترحات</button>}
-   {r.status==='published'&&<p>طُبقت المقترحات مع إبقاء الأسئلة بحاجة إلى اعتماد خبير بشري.</p>}
+   {r.status==='published'&&<><p>طُبقت المقترحات، والأسئلة بانتظار اعتمادك البشري النهائي.</p><button className="primary-btn" disabled={busy} onClick={()=>void approveHuman(r.id)}>اعتماد بشري نهائي من مدير المنصة</button></>}
+    {r.status==='human_approved'&&<p>تم اعتماد الأسئلة بشرياً اعتماداً نهائياً من مدير المنصة.</p>}
    {r.status==='failed'&&<p className="setup-note">{r.error_message}</p>}
   </article>)}</div>}</div>
  </section>
