@@ -227,10 +227,16 @@ function App() {
   const [questionDrafts, setQuestionDrafts] = useState<Record<string,{answer:string;rubric:string}>>({})
   const [questionBankLoading, setQuestionBankLoading] = useState(false)
   const [questionBankError, setQuestionBankError] = useState('')
+  const [previewModelId, setPreviewModelId] = useState('')
+  const [previewQuestionIndex, setPreviewQuestionIndex] = useState(0)
+  const [previewAnswers, setPreviewAnswers] = useState<Record<string,string>>({})
+  const [previewShowAnswer, setPreviewShowAnswer] = useState(false)
+  const [previewStarted, setPreviewStarted] = useState(false)
+  const [previewComplete, setPreviewComplete] = useState(false)
   const [adminSearch, setAdminSearch] = useState('')
   const [showApplicantSearch, setShowApplicantSearch] = useState(false)
   const [adminStatusFilter, setAdminStatusFilter] = useState('all')
-  const [adminView, setAdminView] = useState<'home'|'overview'|'ranking'|'employees'|'operations'|'contracts'|'cases'|'departments'|'feedback'|'audit'|'settings'|'control'|'reports'|'retakes'|'leaves'|'exceptions'|'employeeAccounts'|'approvals'>('home')
+  const [adminView, setAdminView] = useState<'home'|'overview'|'ranking'|'employees'|'operations'|'contracts'|'cases'|'departments'|'feedback'|'audit'|'settings'|'control'|'reports'|'retakes'|'leaves'|'exceptions'|'employeeAccounts'|'approvals'|'examPreview'>('home')
   const [approvalTab, setApprovalTab] = useState<'employeeAccounts'|'retakes'|'exceptions'>('employeeAccounts')
   const [adminViewHistory, setAdminViewHistory] = useState<typeof adminView[]>([])
   const navigateAdminView = (view: typeof adminView) => { if (view !== adminView) setAdminViewHistory(history => [...history, adminView]); setAdminView(view); window.scrollTo({ top: 0, behavior: 'smooth' }) }
@@ -928,7 +934,7 @@ function App() {
       setAdminAuthorized(true)
       setAdminPassword('')
       setAdminError('')
-      const requestedView = new URLSearchParams(window.location.search).get('view') as typeof adminView; const allowedViews: typeof adminView[] = ['home','overview','ranking','employees','operations','contracts','cases','departments','feedback','audit','settings','control','reports','retakes','exceptions','employeeAccounts']; setAdminView(allowedViews.includes(requestedView) ? requestedView : 'home')
+      const requestedView = new URLSearchParams(window.location.search).get('view') as typeof adminView; const allowedViews: typeof adminView[] = ['home','overview','ranking','employees','operations','contracts','cases','departments','feedback','audit','settings','control','reports','retakes','exceptions','employeeAccounts','examPreview']; setAdminView(allowedViews.includes(requestedView) ? requestedView : 'home')
       setScreen('dashboard')
     } catch {
       setAdminError('تعذر الاتصال بالخادم. تحقق من الإنترنت ثم أعد المحاولة.')
@@ -1076,6 +1082,9 @@ function App() {
   const seconds = secondsLeft % 60
 
   const adminApplicants = dashboardData?.applicants || []
+  const selectedPreviewModel = questionBank.find((model:any) => model.test_id === previewModelId) || null
+  const selectedPreviewQuestions = Array.isArray(selectedPreviewModel?.questions) ? selectedPreviewModel.questions : []
+  const selectedPreviewQuestion = selectedPreviewQuestions[previewQuestionIndex] || null
   const filteredAdminApplicants = adminApplicants.filter((person:any) => {
     const query=adminSearch.trim().toLocaleLowerCase('ar')
     const matchesQuery=!query || [person.full_name,person.id,person.national_id,person.phone,person.email,person.job_title,person.city].some((value:any)=>String(value||'').toLocaleLowerCase('ar').includes(query))
@@ -1550,7 +1559,7 @@ function App() {
             <button type="button" className="admin-step-back" onClick={goBackAdminView} disabled={adminView==='home' && adminViewHistory.length===0}>
               <ArrowRight size={18}/><span>رجوع خطوة</span>
             </button>
-            <div className="admin-step-current"><span className="admin-step-dot"></span><span>{({home:'الرئيسية',approvals:'منح الصلاحيات والاعتماد',overview:'ملفات المتقدمين والاختبارات',ranking:'ترتيب المتقدمين',employees:'إدارة الموظفين',operations:'الحضور والإجازات',contracts:'العقود',cases:'الشكاوى والتحقيقات',departments:'الإدارات والأقسام',feedback:'آراء المتقدمين',audit:'سجل التدقيق والأمن',settings:'إعدادات المنصة',control:'مركز الإدارة والحماية',reports:'التقارير والتحليلات',retakes:'طلبات إعادة الاختبار',leaves:'الإجازات والبدلاء',exceptions:'الاستثناءات الطارئة'} as Record<typeof adminView,string>)[adminView]}</span></div>
+            <div className="admin-step-current"><span className="admin-step-dot"></span><span>{({home:'الرئيسية',approvals:'منح الصلاحيات والاعتماد',examPreview:'معاينة اختبارات مدير المنصة',overview:'ملفات المتقدمين والاختبارات',ranking:'ترتيب المتقدمين',employees:'إدارة الموظفين',operations:'الحضور والإجازات',contracts:'العقود',cases:'الشكاوى والتحقيقات',departments:'الإدارات والأقسام',feedback:'آراء المتقدمين',audit:'سجل التدقيق والأمن',settings:'إعدادات المنصة',control:'مركز الإدارة والحماية',reports:'التقارير والتحليلات',retakes:'طلبات إعادة الاختبار',leaves:'الإجازات والبدلاء',exceptions:'الاستثناءات الطارئة'} as Record<typeof adminView,string>)[adminView]}</span></div>
             <button type="button" className="admin-step-home" onClick={goHomeAdminView}><LayoutDashboard size={17}/><span>الرئيسية</span></button>
           </div>
           {adminView==='home' && <section className="admin-icon-launcher" aria-label="أقسام الإدارة">
@@ -1631,6 +1640,48 @@ function App() {
               <label className="report-individual-select">اختر المتقدم لعرض تقريره الفردي<select value={reportApplicantId} onChange={e=>setReportApplicantId(e.target.value)}><option value="">اختر متقدماً...</option>{adminApplicants.map((p:any)=><option key={p.id} value={p.id}>{p.full_name} — {p.job_title||'بدون تخصص'}</option>)}</select></label>
               {(()=>{const p=adminApplicants.find((x:any)=>x.id===reportApplicantId);if(!p)return <p className="empty-answer">حدد متقدماً لعرض بياناته ونتائج اختباراته.</p>;const a=(p.attempts||[]).find((x:any)=>x.submitted_at)||(p.attempts||[])[0];return <><div className="reports-individual-card"><div><span>اسم المتقدم</span><b>{p.full_name}</b></div><div><span>التخصص</span><b>{p.job_title||'—'}</b></div><div><span>رقم الملف</span><b>{p.id}</b></div><div><span>رقم الجوال</span><b>{p.phone||'—'}</b></div><div><span>المؤهل</span><b>{p.qualification||'—'}</b></div><div><span>سنوات الخبرة</span><b>{p.experience_years||'—'}</b></div><div><span>حالة الاختبار</span><b>{a?.status||'لم يبدأ'}</b></div><div><span>قرار التوظيف</span><b>{hiringStatusLabels[p.hiring_status]||'جديد'}</b></div></div><div className="reports-individual-actions"><button type="button" className="primary-btn" onClick={()=>openPrintDocument(buildIndividualApplicantReport(p))}><Printer size={16}/> طباعة التقرير الفردي</button><button type="button" className="secondary-btn" onClick={()=>{setSelectedApplicantId(p.id);setSelectedAttemptId(a?.id||'');navigateAdminView('overview');window.setTimeout(()=>document.getElementById('selected-applicant-file')?.scrollIntoView({behavior:'smooth'}),100)}}>فتح الملف الكامل</button></div></>})()}
             </div>}
+          </section>}
+          {adminView==='examPreview' && <section className="ranking-workspace employee-workspace" aria-label="معاينة اختبارات مدير المنصة">
+            <div className="ranking-heading"><div><span className="eyebrow">وصول إداري محمي · Admin Exam Preview</span><h2>معاينة الاختبارات لجميع التخصصات</h2><p>اختر أي نموذج لمراجعته وتجربة تسلسل الأسئلة والخيارات كما يظهر للمتقدم. هذه بيئة معاينة للقراءة والتجربة فقط؛ لا تُنشئ محاولة ولا تحفظ إجابات في سجل المتقدمين.</p></div><button type="button" className="secondary-btn" onClick={()=>navigateAdminView('approvals')}><ArrowRight size={16}/> العودة إلى منح الصلاحيات</button></div>
+            <div className="platform-settings-card" style={{marginBottom:18}}>
+              <label style={{display:'block',fontWeight:700,marginBottom:8}}>التخصص / نموذج الاختبار</label>
+              <select value={previewModelId} onChange={e=>{setPreviewModelId(e.target.value);setPreviewQuestionIndex(0);setPreviewAnswers({});setPreviewShowAnswer(false);setPreviewStarted(false);setPreviewComplete(false)}} style={{width:'100%',minHeight:48,padding:10,borderRadius:10,border:'1px solid #cbd5ce',background:'#fff'}}>
+                <option value="">اختر نموذجاً من بنك الاختبارات الكامل</option>
+                {questionBank.map((model:any)=><option key={model.test_id} value={model.test_id}>{model.variant_group||'تخصص غير محدد'} — {model.title} ({model.questions?.length||0} سؤال)</option>)}
+              </select>
+              {questionBankLoading && <p className="empty-answer">جارٍ تحميل بنك الاختبارات...</p>}
+              {questionBankError && <p className="setup-note" role="alert">{questionBankError}</p>}
+              {!questionBankLoading && !questionBank.length && <p className="setup-note">لم تصل نماذج الاختبارات. حدّث الصفحة أو أعد تحميل بنك الأسئلة من لوحة الإدارة.</p>}
+              {selectedPreviewModel && <div style={{display:'flex',gap:10,flexWrap:'wrap',marginTop:14}}>
+                <span className="admin-live-status">{selectedPreviewQuestions.length} سؤال</span>
+                <span className="admin-live-status">مخصص سابقاً لـ {selectedPreviewModel.assigned_applicants??0} متقدم</span>
+                <span className="admin-live-status">{selectedPreviewQuestions.filter((q:any)=>q.is_active).length} سؤال نشط</span>
+              </div>}
+            </div>
+            {selectedPreviewModel && !previewStarted && <div className="platform-settings-card">
+              <h3>{selectedPreviewModel.title}</h3>
+              <p>ابدأ المعاينة لمشاهدة واجهة السؤال والخيارات والتنقل المتتابع. لن يتم إرسال أو حفظ أي إجابة.</p>
+              <button type="button" className="primary-btn" disabled={!selectedPreviewQuestions.length} onClick={()=>{setPreviewQuestionIndex(0);setPreviewAnswers({});setPreviewShowAnswer(false);setPreviewComplete(false);setPreviewStarted(true)}}><FileText size={17}/> بدء المعاينة</button>
+            </div>}
+            {selectedPreviewModel && previewStarted && !previewComplete && selectedPreviewQuestion && <div className="platform-settings-card">
+              <div style={{display:'flex',justifyContent:'space-between',gap:12,flexWrap:'wrap',marginBottom:16}}>
+                <b>السؤال {previewQuestionIndex+1} من {selectedPreviewQuestions.length}</b>
+                <span>{selectedPreviewQuestion.points??0} درجة · {selectedPreviewQuestion.requires_manual_grading?'إجابة مقالية / تصحيح يدوي':'سؤال موضوعي'}</span>
+              </div>
+              <div style={{height:8,background:'#e5ebe7',borderRadius:20,overflow:'hidden',marginBottom:18}}><div style={{height:'100%',width:((previewQuestionIndex+1)/selectedPreviewQuestions.length*100)+'%',background:'#2e7650'}}/></div>
+              <h3 style={{lineHeight:1.9}}>{displayText(selectedPreviewQuestion.question_text)}</h3>
+              {Array.isArray(selectedPreviewQuestion.options) && <div style={{display:'grid',gap:9,marginTop:16}}>
+                {selectedPreviewQuestion.options.map((option:any,index:number)=>{const label=displayText(option);return <button key={index} type="button" onClick={()=>setPreviewAnswers(old=>({...old,[selectedPreviewQuestion.id]:label}))} style={{textAlign:'right',padding:13,borderRadius:10,border:previewAnswers[selectedPreviewQuestion.id]===label?'2px solid #26734d':'1px solid #d5ddd8',background:previewAnswers[selectedPreviewQuestion.id]===label?'#edf7f0':'#fff',cursor:'pointer'}}><b style={{marginLeft:8}}>{String.fromCharCode(1571+index)}.</b>{label}</button>})}
+              </div>}
+              {(!Array.isArray(selectedPreviewQuestion.options)||selectedPreviewQuestion.requires_manual_grading) && <label style={{display:'block',marginTop:16}}>إجابة تجريبية<textarea rows={4} value={previewAnswers[selectedPreviewQuestion.id]||''} onChange={e=>setPreviewAnswers(old=>({...old,[selectedPreviewQuestion.id]:e.target.value}))} placeholder="اكتب إجابة تجريبية كما يفعل المتقدم..." /></label>}
+              <div style={{display:'flex',gap:10,flexWrap:'wrap',marginTop:18}}>
+                <button type="button" className="secondary-btn" onClick={()=>setPreviewShowAnswer(v=>!v)}>{previewShowAnswer?'إخفاء الإجابة النموذجية':'مراجعة الإجابة النموذجية'}</button>
+                <button type="button" className="primary-btn" onClick={()=>{setPreviewShowAnswer(false);if(previewQuestionIndex+1>=selectedPreviewQuestions.length)setPreviewComplete(true);else setPreviewQuestionIndex(i=>i+1)}}>{previewQuestionIndex+1>=selectedPreviewQuestions.length?'إنهاء المعاينة':'السؤال التالي'} <ArrowLeft size={17}/></button>
+              </div>
+              {previewShowAnswer && <div style={{marginTop:16,padding:14,borderRadius:10,background:'#f5f7f5',border:'1px solid #d8e0da'}}><b>الإجابة النموذجية:</b><p>{displayText(selectedPreviewQuestion.correct_answer)}</p>{selectedPreviewQuestion.grading_rubric&&<><b>معايير التصحيح:</b><p>{displayText(selectedPreviewQuestion.grading_rubric)}</p></>}</div>}
+              <p className="empty-answer" style={{marginTop:14}}>المعاينة لا تستخدم مؤقت المتقدم الحقيقي ولا تغيّر محاولة أو نتيجة قائمة.</p>
+            </div>}
+            {selectedPreviewModel && previewComplete && <div className="platform-settings-card"><h3>انتهت معاينة النموذج</h3><p>تم استعراض {selectedPreviewQuestions.length} سؤالاً. لم يتم إنشاء محاولة اختبار أو تسجيل نتيجة.</p><div style={{display:'flex',gap:10,flexWrap:'wrap'}}><button type="button" className="primary-btn" onClick={()=>{setPreviewQuestionIndex(0);setPreviewAnswers({});setPreviewShowAnswer(false);setPreviewComplete(false)}}>إعادة المعاينة</button><button type="button" className="secondary-btn" onClick={()=>{setPreviewStarted(false);setPreviewComplete(false);setPreviewAnswers({})}}>اختيار نموذج آخر</button></div></div>}
           </section>}
           {adminView==='settings' && <section className="ranking-workspace employee-workspace platform-settings-workspace">
             <div className="platform-settings-topbar">
@@ -1799,6 +1850,12 @@ function App() {
               <button type="button" className={approvalTab==='employeeAccounts'?'active':''} onClick={()=>{setApprovalTab('employeeAccounts');void loadEmployeeAccountRequests()}}><UserRound size={17}/> اعتماد حسابات الموظفين</button>
               <button type="button" className={approvalTab==='retakes'?'active':''} onClick={async()=>{setApprovalTab('retakes');setRetakeLoading(true);const {data,error}=await supabase!.rpc('get_admin_exam_retake_requests');if(error)setDashboardError(error.message);else setRetakeRows(data||[]);setRetakeLoading(false)}}><RefreshCw size={17}/> إعادة الاختبار</button>
               <button type="button" className={approvalTab==='exceptions'?'active':''} onClick={()=>{setApprovalTab('exceptions');void loadExamExceptions()}}><Siren size={17}/> الاستثناءات الطارئة</button>
+            </div>
+            <div className="approval-exam-preview-access" style={{marginTop:18,padding:18,border:'1px solid #d8e2dc',borderRadius:14,background:'#f7faf8'}}>
+              <div style={{display:'flex',alignItems:'center',gap:12,flexWrap:'wrap',justifyContent:'space-between'}}>
+                <div><b style={{display:'block',marginBottom:5}}>صلاحيات مدير المنصة للاختبارات</b><span style={{color:'#52635a'}}>معاينة جميع النماذج والأسئلة كما يراها المتقدم، دون إنشاء محاولة حقيقية أو التأثير على سجلات المرشحين.</span></div>
+                <button type="button" className="primary-btn" onClick={()=>{setPreviewModelId(questionBank[0]?.test_id||'');setPreviewQuestionIndex(0);setPreviewAnswers({});setPreviewShowAnswer(false);setPreviewStarted(false);setPreviewComplete(false);navigateAdminView('examPreview')}}><ShieldCheck size={17}/> فتح صلاحية معاينة الاختبارات</button>
+              </div>
             </div>
           </section>}
           {adminView==='approvals' && approvalTab==='employeeAccounts' && <section className="ranking-workspace employee-workspace">
