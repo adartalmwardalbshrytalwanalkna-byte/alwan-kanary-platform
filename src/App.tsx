@@ -1721,7 +1721,7 @@ function App() {
                   if(!supabase||!selectedPreviewModel)return
                   setModelReviewBusy(true);setModelReviewNotice('')
                   const pauseUntil=modelReviewAction==='pause'?new Date(Date.now()+Number(modelPauseDays)*86400000).toISOString():null
-                  const {data,error}=await supabase.rpc('submit_admin_exam_model_review',{
+                  const {error}=await supabase.rpc('submit_admin_exam_model_review',{
                     p_test_id:selectedPreviewModel.test_id,
                     p_review_scope:modelReviewScope,
                     p_question_id:modelReviewScope==='question'?selectedPreviewQuestion?.id||null:null,
