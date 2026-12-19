@@ -401,10 +401,10 @@ function App() {
     const savedKey = `alwan-exam-progress:${token}`
     let saved: { attemptId?: string; current?: number; answers?: Record<string, string> } | null = null
     try { saved = JSON.parse(localStorage.getItem(savedKey) || 'null') } catch { saved = null }
-    const canResume = saved?.attemptId === data.attempt_id
-    setCurrent(canResume ? Math.min(Number(saved?.current || 0), Math.max(0, data.questions.length - 1)) : 0)
-    setQuestionSecondsLeft(Number(data.questions[canResume ? Math.min(Number(saved?.current || 0), Math.max(0, data.questions.length - 1)) : 0]?.timeLimitSeconds) || 180)
-    setAnswers(canResume && saved?.answers ? saved.answers : {})
+    const serverOrder = Math.min(Number(data.current_question_order || 0), Math.max(0, data.questions.length - 1))
+    setCurrent(serverOrder)
+    setQuestionSecondsLeft(Number(data.questions[serverOrder]?.timeLimitSeconds) || 60)
+    setAnswers(data.answers && typeof data.answers === 'object' ? data.answers : {})
     const deadline = data.deadline_at ? new Date(data.deadline_at).getTime() : Date.now() + platformSettings.default_exam_duration_minutes * 60000
     setSecondsLeft(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)))
     setScreen('exam')
@@ -1025,7 +1025,11 @@ function App() {
         if (remaining <= 1) {
           window.clearInterval(questionTimer)
           if (current >= testQuestions.length - 1) void submitExamRef.current()
-          else setCurrent((index) => index + 1)
+          else void (async () => {
+            const { error } = await supabase!.rpc('advance_candidate_exam_question', { p_token: testToken, p_attempt_id: attemptId, p_question_id: testQuestions[current].id })
+            if (!error) setCurrent((index) => index + 1)
+            else setExamError('تعذر الانتقال خادمياً: ' + error.message)
+          })()
           return 0
         }
         return remaining - 1
@@ -1034,26 +1038,19 @@ function App() {
     return () => window.clearInterval(questionTimer)
   }, [screen, current, testQuestions.length])
 
-  useEffect(() => {
-    if (screen !== 'exam' || !testToken || !attemptId) return
-    try { localStorage.setItem(`alwan-exam-progress:${testToken}`, JSON.stringify({ attemptId, current, answers })) } catch { /* تظل الإجابات الحالية محفوظة في الذاكرة */ }
-  }, [screen, testToken, attemptId, current, answers])
+  // Exam progress is stored only through token-validated server RPCs; browser storage is not authoritative.
 
   useEffect(() => {
     if (screen !== 'exam' || !testToken || !attemptId || !supabase) return
     let cancelled = false
     let exitHandled = false
-    const cancelForLeaving = () => {
+    const recordFocusLoss = () => {
       if (exitHandled || cancelled) return
       exitHandled = true
-      void supabase!.rpc('cancel_exam_on_exit', { p_token: testToken, p_attempt_id: attemptId })
-      try { localStorage.removeItem(`alwan-exam-progress:${testToken}`) } catch { /* تجاهل */ }
-      window.history.replaceState({}, '', '/')
-      setTestToken(''); setAttemptId(''); setAnswers({}); setTestQuestions([]); setScreen('register')
-      setRegistrationNotice('تم إلغاء محاولة الاختبار بسبب مغادرة الصفحة. يلزم تقديم طلب تسجيل جديد.')
+      void supabase!.rpc('record_exam_focus_loss', { p_token: testToken, p_attempt_id: attemptId })
     }
-    const onVisibility = () => { if (document.visibilityState === 'hidden') cancelForLeaving() }
-    const onPageHide = () => cancelForLeaving()
+    const onVisibility = () => { if (document.visibilityState === 'hidden') recordFocusLoss() }
+    const onPageHide = () => recordFocusLoss()
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'PrintScreen') { event.preventDefault(); setExamError('التصوير غير مسموح أثناء الاختبار.'); try { void navigator.clipboard.writeText('') } catch { /* لا يدعم المتصفح ذلك */ } }
       if ((event.ctrlKey || event.metaKey) && ['c','x','v','p','s'].includes(event.key.toLowerCase())) event.preventDefault()
@@ -1256,7 +1253,7 @@ function App() {
               if (uploadError) throw new Error(`تعذر رفع الملف ${file.name}: ${uploadError.message}`)
               documentRows.push({ document_type: documentType, file_name: file.name, file_path: path, mime_type: file.type, size_bytes: file.size })
             }
-            const { error: saveError } = await supabase!.rpc('save_candidate_applicant_documents', { p_token: data.access_token, p_documents: documentRows })
+            const { error: saveError } = await supabase!.rpc('save_candidate_exam_documents', { p_token: data.access_token, p_documents: documentRows })
             if (saveError) throw new Error('تعذر حفظ بيانات المرفقات: '+saveError.message)
             setCandidateUploadNotice('تم رفع جميع المرفقات وحفظها بنجاح.')
           } catch (uploadError) {
@@ -1287,7 +1284,7 @@ function App() {
     const { data, error } = await supabase.rpc('submit_exam_by_test_token', {
       p_token: testToken,
       p_attempt_id: attemptId,
-      p_answers: answers,
+      p_answers: {},
     })
     if (error) {
       setExamError('تعذر حفظ الإجابات: ' + error.message)
@@ -2326,7 +2323,7 @@ function App() {
             {question.type === 'objective' ? (
               <div className="options">
                 {question.options?.map((option, index) => (
-                  <button key={typeof option === 'object' && option?.id ? option.id : index} className={answers[question.id] === displayText(option, '') ? 'selected' : ''} onClick={() => setAnswers({ ...answers, [question.id]: displayText(option, '') })}>
+                  <button key={typeof option === 'object' && option?.id ? option.id : index} className={answers[question.id] === displayText(option, '') ? 'selected' : ''} onClick={async () => { const selected = displayText(option, ''); setAnswers({ ...answers, [question.id]: selected }); const { error } = await supabase!.rpc('save_candidate_exam_answer', { p_token: testToken, p_attempt_id: attemptId, p_question_id: question.id, p_answer_text: selected, p_selected_option_index: index }); if (error) setExamError('تعذر حفظ الإجابة على الخادم: ' + error.message); else setExamError('') }}>
                     <span>{String.fromCharCode(1571 + index)}</span>{displayText(option)}
                   </button>
                 ))}
@@ -2337,7 +2334,7 @@ function App() {
             {examError && <p role="alert" className="setup-note">{examError}</p>}
             <footer className="question-footer">
               {current < testQuestions.length - 1 ? (
-                <button className="primary-btn" onClick={() => setCurrent(current + 1)}>السؤال التالي <ArrowLeft size={18} /></button>
+                <button className="primary-btn" onClick={async () => { const { error } = await supabase!.rpc('advance_candidate_exam_question', { p_token: testToken, p_attempt_id: attemptId, p_question_id: testQuestions[current].id }); if (error) setExamError('تعذر الانتقال: ' + error.message); else { setExamError(''); setCurrent(current + 1) } }}>السؤال التالي <ArrowLeft size={18} /></button>
               ) : (
                 <button className="submit-btn" onClick={submitExam}>تسليم الاختبار</button>
               )}
