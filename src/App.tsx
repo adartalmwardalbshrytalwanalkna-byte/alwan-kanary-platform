@@ -138,7 +138,7 @@ function App() {
   const [registrationLoading, setRegistrationLoading] = useState(false)
   const [pushNotice, setPushNotice] = useState('')
   const [notificationsOpen, setNotificationsOpen] = useState(false)
-  const [notificationPrefs, setNotificationPrefs] = useState({enabled:true,applicant_new:true,exam_retake:true,employee_account:true,leave_request:true,leave_decision:true,security_alert:true,system_updates:true})
+  const [notificationPrefs, setNotificationPrefs] = useState({enabled:true,applicant_new:true,exam_retake:true,exam_submitted:true,employee_account:true,leave_request:true,leave_decision:true,security_alert:true,system_updates:true})
   const [notificationPrefsBusy, setNotificationPrefsBusy] = useState(false)
   const [notificationPrefsNotice, setNotificationPrefsNotice] = useState('')
   const [notificationPermission, setNotificationPermission] = useState<NotificationPermission>(typeof Notification !== 'undefined' ? Notification.permission : 'default')
@@ -491,9 +491,9 @@ function App() {
       ])
       if (prefs.error) throw prefs.error
       if (devices.error) throw devices.error
-      if (prefs.data) setNotificationPrefs({enabled:prefs.data.enabled,applicant_new:prefs.data.applicant_new,exam_retake:prefs.data.exam_retake,employee_account:prefs.data.employee_account,leave_request:prefs.data.leave_request,leave_decision:prefs.data.leave_decision,security_alert:prefs.data.security_alert,system_updates:prefs.data.system_updates})
+      if (prefs.data) setNotificationPrefs({enabled:prefs.data.enabled,applicant_new:prefs.data.applicant_new,exam_retake:prefs.data.exam_retake,exam_submitted:prefs.data.exam_submitted!==false,employee_account:prefs.data.employee_account,leave_request:prefs.data.leave_request,leave_decision:prefs.data.leave_decision,security_alert:prefs.data.security_alert,system_updates:prefs.data.system_updates})
       else {
-        const defaults={enabled:true,applicant_new:true,exam_retake:true,employee_account:true,leave_request:true,leave_decision:true,security_alert:true,system_updates:true}
+        const defaults={enabled:true,applicant_new:true,exam_retake:true,exam_submitted:true,employee_account:true,leave_request:true,leave_decision:true,security_alert:true,system_updates:true}
         setNotificationPrefs(defaults)
         const {error}=await supabase.from('admin_notification_preferences').upsert({user_id:user.id,...defaults},{onConflict:'user_id'})
         if(error) throw error
@@ -972,7 +972,7 @@ function App() {
       const currentIds = new Set<string>(attempts.map((attempt: any) => attempt.id))
       if (!firstLoad) {
         const fresh = attempts.find((attempt: any) => !seenAttemptIds.current.has(attempt.id))
-        if (fresh) setLiveNotice('تم استلام اختبار جديد من ' + fresh.applicant_name + ' — النتيجة محفوظة داخل ملفه.')
+        if (fresh) setLiveNotice('تنبيه فوري: المتقدم ' + fresh.applicant_name + ' سلّم الاختبار. الرجاء استكمال تصحيحه ومراجعة إجاباته.')
       }
       seenAttemptIds.current = currentIds
       firstLoad = false
@@ -1570,7 +1570,7 @@ function App() {
               <div className="notification-actions"><button type="button" className="primary-notification-action" disabled={notificationPrefsBusy} onClick={async()=>{await enablePushNotifications();await loadNotificationPreferences()}}><Bell size={17}/> تفعيل هذا الجهاز</button><button type="button" className="secondary-notification-action" disabled={notificationPrefsBusy||notificationDeviceCount===0} onClick={sendNotificationTest}><Send size={16}/> إرسال إشعار تجريبي</button></div>
               <div className="notification-master-toggle"><div><strong>تفعيل جميع الإشعارات</strong><small>تشغيل أو إيقاف التنبيهات الخارجية لهذا الحساب</small></div><button type="button" role="switch" aria-checked={notificationPrefs.enabled} className={notificationPrefs.enabled?'notification-switch on':'notification-switch'} disabled={notificationPrefsBusy} onClick={()=>void saveNotificationPreference('enabled',!notificationPrefs.enabled)}><span/></button></div>
               <div className="notification-preference-list">
-                {([{key:'applicant_new',title:'طلبات المتقدمين الجدد',desc:'تسجيل متقدم جديد وإرسال طلب توظيف.'},{key:'exam_retake',title:'إعادة الاختبار',desc:'طلبات إعادة الاختبار وملاحظات المتقدمين.'},{key:'employee_account',title:'حسابات الموظفين',desc:'طلبات التسجيل واعتماد الحسابات الرسمية.'},{key:'leave_request',title:'طلبات الإجازات',desc:'الطلبات الجديدة المحالة لمسار الاعتماد.'},{key:'leave_decision',title:'قرارات الإجازات',desc:'الاعتماد والرفض والتحويل بين مراحل الإجازة.'},{key:'security_alert',title:'التنبيهات الأمنية',desc:'محاولات الوصول والتنبيهات الإدارية الحساسة.'},{key:'system_updates',title:'تنبيهات النظام والاختبارات',desc:'التحديثات والإشعارات التجريبية وحالة المنصة.'}] as const).map(item=><div className="notification-preference-item" key={item.key}><div><strong>{item.title}</strong><small>{item.desc}</small></div><button type="button" role="switch" aria-checked={notificationPrefs[item.key]} className={notificationPrefs[item.key]?'notification-switch on':'notification-switch'} disabled={notificationPrefsBusy||!notificationPrefs.enabled} onClick={()=>void saveNotificationPreference(item.key,!notificationPrefs[item.key])}><span/></button></div>)}
+                {([{key:'applicant_new',title:'طلبات المتقدمين الجدد',desc:'تسجيل متقدم جديد وإرسال طلب توظيف.'},{key:'exam_retake',title:'إعادة الاختبار',desc:'طلبات إعادة الاختبار وملاحظات المتقدمين.'},{key:'exam_submitted',title:'تسليم الاختبارات للتصحيح',desc:'تنبيه فوري باسم المتقدم عند تسليم الاختبار مع طلب استكمال التصحيح.'},{key:'employee_account',title:'حسابات الموظفين',desc:'طلبات التسجيل واعتماد الحسابات الرسمية.'},{key:'leave_request',title:'طلبات الإجازات',desc:'الطلبات الجديدة المحالة لمسار الاعتماد.'},{key:'leave_decision',title:'قرارات الإجازات',desc:'الاعتماد والرفض والتحويل بين مراحل الإجازة.'},{key:'security_alert',title:'التنبيهات الأمنية',desc:'محاولات الوصول والتنبيهات الإدارية الحساسة.'},{key:'system_updates',title:'تنبيهات النظام والاختبارات',desc:'التحديثات والإشعارات التجريبية وحالة المنصة.'}] as const).map(item=><div className="notification-preference-item" key={item.key}><div><strong>{item.title}</strong><small>{item.desc}</small></div><button type="button" role="switch" aria-checked={notificationPrefs[item.key]} className={notificationPrefs[item.key]?'notification-switch on':'notification-switch'} disabled={notificationPrefsBusy||!notificationPrefs.enabled} onClick={()=>void saveNotificationPreference(item.key,!notificationPrefs[item.key])}><span/></button></div>)}
               </div>
               {notificationPrefsNotice && <div className="notification-feedback" role="status">{notificationPrefsNotice}</div>}
               <footer className="notification-manager-footer"><span>الإعدادات محفوظة لكل حساب مدير وعلى جميع جلساته.</span><button type="button" onClick={()=>setNotificationsOpen(false)}>إغلاق</button></footer>
