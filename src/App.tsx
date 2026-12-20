@@ -4,6 +4,7 @@ import { isSupabaseConfigured, supabase } from './lib/supabase'
 import { COMPANY_LOGO_DATA_URI } from './companyLogo'
 import './App.css'
 import LeaveManagement from './LeaveManagementV2'
+import AdminExamReviewCenter from './AdminExamReviewCenter'
 
 type Screen = 'home' | 'portal' | 'employeeSignup' | 'employeeVerify' | 'employeeHome' | 'register' | 'exam' | 'result' | 'candidateReview' | 'login' | 'reset' | 'dashboard' | 'link'
 type PlatformSettings = {
@@ -137,7 +138,7 @@ function App() {
   const [registrationLoading, setRegistrationLoading] = useState(false)
   const [pushNotice, setPushNotice] = useState('')
   const [notificationsOpen, setNotificationsOpen] = useState(false)
-  const [notificationPrefs, setNotificationPrefs] = useState({enabled:true,applicant_new:true,exam_retake:true,employee_account:true,leave_request:true,leave_decision:true,security_alert:true,system_updates:true})
+  const [notificationPrefs, setNotificationPrefs] = useState({enabled:true,applicant_new:true,exam_retake:true,exam_submitted:true,employee_account:true,leave_request:true,leave_decision:true,security_alert:true,system_updates:true})
   const [notificationPrefsBusy, setNotificationPrefsBusy] = useState(false)
   const [notificationPrefsNotice, setNotificationPrefsNotice] = useState('')
   const [notificationPermission, setNotificationPermission] = useState<NotificationPermission>(typeof Notification !== 'undefined' ? Notification.permission : 'default')
@@ -245,13 +246,13 @@ function App() {
   const [adminSearch, setAdminSearch] = useState('')
   const [showApplicantSearch, setShowApplicantSearch] = useState(false)
   const [adminStatusFilter, setAdminStatusFilter] = useState('all')
-  const [adminView, setAdminView] = useState<'home'|'overview'|'ranking'|'employees'|'operations'|'contracts'|'cases'|'departments'|'feedback'|'audit'|'settings'|'control'|'reports'|'retakes'|'leaves'|'exceptions'|'employeeAccounts'|'approvals'|'examPreview'>('home')
+  const [adminView, setAdminView] = useState<'home'|'overview'|'ranking'|'employees'|'operations'|'contracts'|'cases'|'departments'|'feedback'|'audit'|'settings'|'control'|'reports'|'retakes'|'leaves'|'exceptions'|'employeeAccounts'|'approvals'|'examPreview'|'examReview'>('home')
   const [approvalTab, setApprovalTab] = useState<'employeeAccounts'|'retakes'|'exceptions'>('employeeAccounts')
   const [adminViewHistory, setAdminViewHistory] = useState<typeof adminView[]>([])
   const navigateAdminView = (view: typeof adminView) => { if (view !== adminView) setAdminViewHistory(history => [...history, adminView]); setAdminView(view); window.scrollTo({ top: 0, behavior: 'smooth' }) }
   const goBackAdminView = () => { if (adminViewHistory.length) { setAdminView(adminViewHistory[adminViewHistory.length - 1]); setAdminViewHistory(history => history.slice(0, -1)) } else { setAdminView('home') } window.scrollTo({ top: 0, behavior: 'smooth' }) }
   const goHomeAdminView = () => { if (adminView !== 'home') setAdminViewHistory(history => [...history, adminView]); setAdminView('home'); window.scrollTo({ top: 0, behavior: 'smooth' }) }
-  const [reportsMode, setReportsMode] = useState<'analytics'|'conditional'|'individual'>('analytics')
+  const [reportsMode, setReportsMode] = useState<'analytics'|'conditional'|'individual'|'fairness'>('analytics')
   const [reportJobFilter, setReportJobFilter] = useState('all')
   const [reportStatusFilter, setReportStatusFilter] = useState('all')
   const [reportMinScore, setReportMinScore] = useState('')
@@ -490,9 +491,9 @@ function App() {
       ])
       if (prefs.error) throw prefs.error
       if (devices.error) throw devices.error
-      if (prefs.data) setNotificationPrefs({enabled:prefs.data.enabled,applicant_new:prefs.data.applicant_new,exam_retake:prefs.data.exam_retake,employee_account:prefs.data.employee_account,leave_request:prefs.data.leave_request,leave_decision:prefs.data.leave_decision,security_alert:prefs.data.security_alert,system_updates:prefs.data.system_updates})
+      if (prefs.data) setNotificationPrefs({enabled:prefs.data.enabled,applicant_new:prefs.data.applicant_new,exam_retake:prefs.data.exam_retake,exam_submitted:prefs.data.exam_submitted!==false,employee_account:prefs.data.employee_account,leave_request:prefs.data.leave_request,leave_decision:prefs.data.leave_decision,security_alert:prefs.data.security_alert,system_updates:prefs.data.system_updates})
       else {
-        const defaults={enabled:true,applicant_new:true,exam_retake:true,employee_account:true,leave_request:true,leave_decision:true,security_alert:true,system_updates:true}
+        const defaults={enabled:true,applicant_new:true,exam_retake:true,exam_submitted:true,employee_account:true,leave_request:true,leave_decision:true,security_alert:true,system_updates:true}
         setNotificationPrefs(defaults)
         const {error}=await supabase.from('admin_notification_preferences').upsert({user_id:user.id,...defaults},{onConflict:'user_id'})
         if(error) throw error
@@ -739,7 +740,7 @@ function App() {
     }
   }
 
-  // إنهاء جلسة الإدارة تلقائياً بعد عشر دقائق من عدم النشاط.
+  // إنهاء جلسة الإدارة تلقائياً بعد خمس دقائق من عدم النشاط.
   useEffect(() => {
     if (screen !== 'dashboard' || !adminAuthorized || !supabase) return
     const client = supabase
@@ -749,7 +750,7 @@ function App() {
     const activityEvents: Array<keyof WindowEventMap> = ['pointerdown', 'pointermove', 'keydown', 'touchstart', 'scroll', 'wheel', 'click']
     activityEvents.forEach((eventName) => window.addEventListener(eventName, recordActivity, { passive: true }))
     const inactivityTimer = window.setInterval(async () => {
-      if (endingSession || Date.now() - adminLastActivityRef.current < 3 * 60 * 1000) return
+      if (endingSession || Date.now() - adminLastActivityRef.current < 5 * 60 * 1000) return
       endingSession = true
       window.clearInterval(inactivityTimer)
       const { error } = await client.auth.signOut({ scope: 'local' })
@@ -824,7 +825,7 @@ function App() {
       setAdminAuthorized(isAdmin)
       const wantsAdmin = window.location.pathname === '/admin' || window.location.pathname.startsWith('/admin/')
       if (reviewToken) { setTestToken(reviewToken); setScreen('candidateReview') }
-      else if (wantsAdmin && isAdmin) { const requestedView = params.get('view') as typeof adminView; const allowedViews: typeof adminView[] = ['home','approvals','overview','ranking','employees','operations','contracts','cases','departments','feedback','audit','settings','control','reports','retakes','leaves','exceptions','employeeAccounts']; const requestedTab = params.get('tab'); setAdminView(allowedViews.includes(requestedView) ? requestedView : 'home'); if (requestedView === 'approvals') setApprovalTab(requestedTab === 'retakes' || requestedTab === 'exceptions' ? requestedTab : 'employeeAccounts'); setScreen('dashboard') }
+      else if (wantsAdmin && isAdmin) { const requestedView = params.get('view') as typeof adminView; const allowedViews: typeof adminView[] = ['home','approvals','overview','ranking','employees','operations','contracts','cases','departments','feedback','audit','settings','control','reports','retakes','leaves','exceptions','employeeAccounts','examReview']; const requestedTab = params.get('tab'); setAdminView(allowedViews.includes(requestedView) ? requestedView : 'home'); if (requestedView === 'approvals') setApprovalTab(requestedTab === 'retakes' || requestedTab === 'exceptions' ? requestedTab : 'employeeAccounts'); setScreen('dashboard') }
       else if (wantsAdmin) setScreen('login')
       else if (window.location.pathname === '/portal') setScreen('portal')
       else if (window.location.pathname === '/apply') setScreen('register')
@@ -943,7 +944,7 @@ function App() {
       setAdminAuthorized(true)
       setAdminPassword('')
       setAdminError('')
-      const requestedView = new URLSearchParams(window.location.search).get('view') as typeof adminView; const allowedViews: typeof adminView[] = ['home','overview','ranking','employees','operations','contracts','cases','departments','feedback','audit','settings','control','reports','retakes','exceptions','employeeAccounts','examPreview']; setAdminView(allowedViews.includes(requestedView) ? requestedView : 'home')
+      const requestedView = new URLSearchParams(window.location.search).get('view') as typeof adminView; const allowedViews: typeof adminView[] = ['home','overview','ranking','employees','operations','contracts','cases','departments','feedback','audit','settings','control','reports','retakes','exceptions','employeeAccounts','examPreview','examReview']; setAdminView(allowedViews.includes(requestedView) ? requestedView : 'home')
       setScreen('dashboard')
     } catch {
       setAdminError('تعذر الاتصال بالخادم. تحقق من الإنترنت ثم أعد المحاولة.')
@@ -971,7 +972,7 @@ function App() {
       const currentIds = new Set<string>(attempts.map((attempt: any) => attempt.id))
       if (!firstLoad) {
         const fresh = attempts.find((attempt: any) => !seenAttemptIds.current.has(attempt.id))
-        if (fresh) setLiveNotice('تم استلام اختبار جديد من ' + fresh.applicant_name + ' — النتيجة محفوظة داخل ملفه.')
+        if (fresh) setLiveNotice('تنبيه فوري: المتقدم ' + fresh.applicant_name + ' سلّم الاختبار. الرجاء استكمال تصحيحه ومراجعة إجاباته.')
       }
       seenAttemptIds.current = currentIds
       firstLoad = false
@@ -1555,7 +1556,7 @@ function App() {
             <button title="إعدادات المنصة والتطبيق" aria-label="إعدادات المنصة والتطبيق" className={adminView==='settings'?'nav-item active':'nav-item'} onClick={()=>{navigateAdminView('settings');window.scrollTo({top:0,behavior:'smooth'})}}><span className="nav-icon nav-icon--settings"><SlidersHorizontal size={20}/></span><span>إعدادات المنصة</span></button>
             <button title="مركز الإدارة والحماية" aria-label="مركز الإدارة والحماية" className={adminView==='control'?'nav-item active':'nav-item'} onClick={()=>{navigateAdminView('control');window.scrollTo({top:0,behavior:'smooth'})}}><span className="nav-icon nav-icon--security"><ShieldCheck size={20}/></span><span>مركز الإدارة والحماية</span></button>
             <button title="الاختبارات والإحصائيات" aria-label="الاختبارات والإحصائيات" className="nav-item" onClick={() => {navigateAdminView('overview');window.setTimeout(()=>document.getElementById("stats-grid")?.scrollIntoView({behavior:"smooth"}),50)}}><span className="nav-icon nav-icon--stats"><Activity size={20}/></span><span>الاختبارات والإحصائيات</span></button>
-            <button title="نماذج الاختبارات المتعددة" aria-label="نماذج الاختبارات المتعددة" className="nav-item" onClick={() => {navigateAdminView('overview');window.setTimeout(()=>document.getElementById("question-bank")?.scrollIntoView({behavior:"smooth"}),50)}}><span className="nav-icon nav-icon--models"><Layers3 size={20}/></span><span>نماذج الاختبارات</span></button>
+            <button title="مراجعة الاختبارات بالذكاء الاصطناعي" aria-label="مراجعة الاختبارات بالذكاء الاصطناعي" className={adminView==='examReview'?'nav-item active':'nav-item'} onClick={()=>navigateAdminView('examReview')}><span className="nav-icon nav-icon--models"><ShieldCheck size={20}/></span><span>مراجعة الاختبارات بالذكاء الاصطناعي</span></button>\n            <button title="نماذج الاختبارات المتعددة" aria-label="نماذج الاختبارات المتعددة" className="nav-item" onClick={() => {navigateAdminView('overview');window.setTimeout(()=>document.getElementById("question-bank")?.scrollIntoView({behavior:"smooth"}),50)}}><span className="nav-icon nav-icon--models"><Layers3 size={20}/></span><span>نماذج الاختبارات</span></button>
           </nav>
           <button className="nav-item logout" onClick={async () => { if (!supabase) { setAdminError('تعذر الاتصال بخدمة تسجيل الخروج.'); return } const { error } = await supabase.auth.signOut({ scope: 'local' }); if (error) { setAdminError('تعذر إنهاء الجلسة بأمان. حاول مرة أخرى.'); return } setAdminAuthorized(false); window.location.replace('/') }}><LogOut size={19} /> خروج</button>
         </aside>
@@ -1569,7 +1570,7 @@ function App() {
               <div className="notification-actions"><button type="button" className="primary-notification-action" disabled={notificationPrefsBusy} onClick={async()=>{await enablePushNotifications();await loadNotificationPreferences()}}><Bell size={17}/> تفعيل هذا الجهاز</button><button type="button" className="secondary-notification-action" disabled={notificationPrefsBusy||notificationDeviceCount===0} onClick={sendNotificationTest}><Send size={16}/> إرسال إشعار تجريبي</button></div>
               <div className="notification-master-toggle"><div><strong>تفعيل جميع الإشعارات</strong><small>تشغيل أو إيقاف التنبيهات الخارجية لهذا الحساب</small></div><button type="button" role="switch" aria-checked={notificationPrefs.enabled} className={notificationPrefs.enabled?'notification-switch on':'notification-switch'} disabled={notificationPrefsBusy} onClick={()=>void saveNotificationPreference('enabled',!notificationPrefs.enabled)}><span/></button></div>
               <div className="notification-preference-list">
-                {([{key:'applicant_new',title:'طلبات المتقدمين الجدد',desc:'تسجيل متقدم جديد وإرسال طلب توظيف.'},{key:'exam_retake',title:'إعادة الاختبار',desc:'طلبات إعادة الاختبار وملاحظات المتقدمين.'},{key:'employee_account',title:'حسابات الموظفين',desc:'طلبات التسجيل واعتماد الحسابات الرسمية.'},{key:'leave_request',title:'طلبات الإجازات',desc:'الطلبات الجديدة المحالة لمسار الاعتماد.'},{key:'leave_decision',title:'قرارات الإجازات',desc:'الاعتماد والرفض والتحويل بين مراحل الإجازة.'},{key:'security_alert',title:'التنبيهات الأمنية',desc:'محاولات الوصول والتنبيهات الإدارية الحساسة.'},{key:'system_updates',title:'تنبيهات النظام والاختبارات',desc:'التحديثات والإشعارات التجريبية وحالة المنصة.'}] as const).map(item=><div className="notification-preference-item" key={item.key}><div><strong>{item.title}</strong><small>{item.desc}</small></div><button type="button" role="switch" aria-checked={notificationPrefs[item.key]} className={notificationPrefs[item.key]?'notification-switch on':'notification-switch'} disabled={notificationPrefsBusy||!notificationPrefs.enabled} onClick={()=>void saveNotificationPreference(item.key,!notificationPrefs[item.key])}><span/></button></div>)}
+                {([{key:'applicant_new',title:'طلبات المتقدمين الجدد',desc:'تسجيل متقدم جديد وإرسال طلب توظيف.'},{key:'exam_retake',title:'إعادة الاختبار',desc:'طلبات إعادة الاختبار وملاحظات المتقدمين.'},{key:'exam_submitted',title:'تسليم الاختبارات للتصحيح',desc:'تنبيه فوري باسم المتقدم عند تسليم الاختبار مع طلب استكمال التصحيح.'},{key:'employee_account',title:'حسابات الموظفين',desc:'طلبات التسجيل واعتماد الحسابات الرسمية.'},{key:'leave_request',title:'طلبات الإجازات',desc:'الطلبات الجديدة المحالة لمسار الاعتماد.'},{key:'leave_decision',title:'قرارات الإجازات',desc:'الاعتماد والرفض والتحويل بين مراحل الإجازة.'},{key:'security_alert',title:'التنبيهات الأمنية',desc:'محاولات الوصول والتنبيهات الإدارية الحساسة.'},{key:'system_updates',title:'تنبيهات النظام والاختبارات',desc:'التحديثات والإشعارات التجريبية وحالة المنصة.'}] as const).map(item=><div className="notification-preference-item" key={item.key}><div><strong>{item.title}</strong><small>{item.desc}</small></div><button type="button" role="switch" aria-checked={notificationPrefs[item.key]} className={notificationPrefs[item.key]?'notification-switch on':'notification-switch'} disabled={notificationPrefsBusy||!notificationPrefs.enabled} onClick={()=>void saveNotificationPreference(item.key,!notificationPrefs[item.key])}><span/></button></div>)}
               </div>
               {notificationPrefsNotice && <div className="notification-feedback" role="status">{notificationPrefsNotice}</div>}
               <footer className="notification-manager-footer"><span>الإعدادات محفوظة لكل حساب مدير وعلى جميع جلساته.</span><button type="button" onClick={()=>setNotificationsOpen(false)}>إغلاق</button></footer>
@@ -1579,7 +1580,7 @@ function App() {
             <button type="button" className="admin-step-back" onClick={goBackAdminView} disabled={adminView==='home' && adminViewHistory.length===0}>
               <ArrowRight size={18}/><span>رجوع خطوة</span>
             </button>
-            <div className="admin-step-current"><span className="admin-step-dot"></span><span>{({home:'الرئيسية',approvals:'منح الصلاحيات والاعتماد',examPreview:'معاينة اختبارات مدير المنصة',overview:'ملفات المتقدمين والاختبارات',ranking:'ترتيب المتقدمين',employees:'إدارة الموظفين',operations:'الحضور والإجازات',contracts:'العقود',cases:'الشكاوى والتحقيقات',departments:'الإدارات والأقسام',feedback:'آراء المتقدمين',audit:'سجل التدقيق والأمن',settings:'إعدادات المنصة',control:'مركز الإدارة والحماية',reports:'التقارير والتحليلات',retakes:'طلبات إعادة الاختبار',leaves:'الإجازات والبدلاء',exceptions:'الاستثناءات الطارئة'} as Record<typeof adminView,string>)[adminView]}</span></div>
+            <div className="admin-step-current"><span className="admin-step-dot"></span><span>{({home:'الرئيسية',examReview:'مراجعة الاختبارات بالذكاء الاصطناعي',approvals:'منح الصلاحيات والاعتماد',examPreview:'معاينة اختبارات مدير المنصة',overview:'ملفات المتقدمين والاختبارات',ranking:'ترتيب المتقدمين',employees:'إدارة الموظفين',operations:'الحضور والإجازات',contracts:'العقود',cases:'الشكاوى والتحقيقات',departments:'الإدارات والأقسام',feedback:'آراء المتقدمين',audit:'سجل التدقيق والأمن',settings:'إعدادات المنصة',control:'مركز الإدارة والحماية',reports:'التقارير والتحليلات',retakes:'طلبات إعادة الاختبار',leaves:'الإجازات والبدلاء',exceptions:'الاستثناءات الطارئة'} as Record<typeof adminView,string>)[adminView]}</span></div>
             <button type="button" className="admin-step-home" onClick={goHomeAdminView}><LayoutDashboard size={17}/><span>الرئيسية</span></button>
           </div>
           {adminView==='home' && <section className="admin-icon-launcher" aria-label="أقسام الإدارة">
@@ -1601,10 +1602,10 @@ function App() {
               <button type="button" title="إعدادات المنصة" aria-label="إعدادات المنصة" onClick={()=>navigateAdminView('settings')}><span className="nav-icon nav-icon--settings"><SlidersHorizontal size={29}/></span><span className="admin-icon-label">إعدادات النظام</span></button>
               <button type="button" title="مركز الإدارة والحماية" aria-label="مركز الإدارة والحماية" onClick={()=>navigateAdminView('control')}><span className="nav-icon nav-icon--security"><ShieldCheck size={29}/></span><span className="admin-icon-label">الصلاحيات والحماية</span></button>
               <button type="button" title="الاختبارات والإحصائيات" aria-label="الاختبارات والإحصائيات" onClick={()=>{navigateAdminView('overview');window.setTimeout(()=>document.getElementById('stats-grid')?.scrollIntoView({behavior:'smooth'}),100)}}><span className="nav-icon nav-icon--stats"><Activity size={29}/></span><span className="admin-icon-label">مؤشرات الاختبارات</span></button>
-              <button type="button" title="نماذج الاختبارات" aria-label="نماذج الاختبارات" onClick={()=>{navigateAdminView('overview');window.setTimeout(()=>document.getElementById('question-bank')?.scrollIntoView({behavior:'smooth'}),100)}}><span className="nav-icon nav-icon--models"><Layers3 size={29}/></span><span className="admin-icon-label">بنك نماذج الاختبارات</span></button>
+              <button type="button" title="مراجعة الاختبارات بالذكاء الاصطناعي" aria-label="مراجعة الاختبارات بالذكاء الاصطناعي" onClick={()=>navigateAdminView('examReview')}><span className="nav-icon nav-icon--models"><ShieldCheck size={29}/></span><span className="admin-icon-label">مراجعة الاختبارات بالذكاء الاصطناعي</span></button>\n              <button type="button" title="نماذج الاختبارات" aria-label="نماذج الاختبارات" onClick={()=>{navigateAdminView('overview');window.setTimeout(()=>document.getElementById('question-bank')?.scrollIntoView({behavior:'smooth'}),100)}}><span className="nav-icon nav-icon--models"><Layers3 size={29}/></span><span className="admin-icon-label">بنك نماذج الاختبارات</span></button>
             </div>
           </section>}
-          {adminView==='overview' && <>
+          {adminView==='examReview' && <AdminExamReviewCenter supabase={supabase}/>}\n          {adminView==='overview' && <>
           <section className="table-card hr-notifications" aria-live="polite">
             <div className="table-title"><div><h2>إشعارات الاختبارات والطلبات الجديدة</h2><p>تتحدث تلقائياً عند تسليم اختبار أو وصول مستند جديد، وتبقى تفاصيل كل متقدم داخل ملفه.</p></div><span className="admin-live-status">تحديث تلقائي كل 15 ثانية</span></div>
             {liveNotice && <div className="admin-health-note">{liveNotice}<button type="button" className="secondary-btn" onClick={()=>setLiveNotice('')}>إخفاء</button></div>}
@@ -1632,6 +1633,7 @@ function App() {
               <button type="button" className={reportsMode==='analytics'?'active':''} onClick={()=>setReportsMode('analytics')}><BarChart3 size={17}/> تقارير تحليلية</button>
               <button type="button" className={reportsMode==='conditional'?'active':''} onClick={()=>setReportsMode('conditional')}><Filter size={17}/> تقارير شرطية</button>
               <button type="button" className={reportsMode==='individual'?'active':''} onClick={()=>setReportsMode('individual')}><UserRound size={17}/> تقارير فردية</button>
+              <button type="button" className={reportsMode==='fairness'?'active':''} onClick={async()=>{setReportsMode('fairness');if(weightedRanking.length||rankingLoading)return;if(!supabase)return;setRankingLoading(true);const {data,error}=await supabase.rpc('get_admin_candidate_ranking',{p_variant_group:null});if(error)setDashboardError('تعذر تحميل المفاضلة: '+error.message);else{setWeightedRanking(Array.isArray(data)?data.map((p:any)=>({...p,attempt_status:p.exam_status,scorePercent:Number(p.weighted_score)||0})):[]);setDashboardError('')}setRankingLoading(false)}}><BarChart3 size={17}/> المفاضلة العادلة</button>
             </div>
             {reportsMode==='analytics' && <div className="reports-panel">
               <div className="reports-kpi-grid">
@@ -1655,6 +1657,21 @@ function App() {
                 <label>إلى تاريخ التسجيل<input type="date" value={reportToDate} onChange={e=>setReportToDate(e.target.value)}/></label>
               </div>
               {(()=>{const filtered=adminApplicants.filter((p:any)=>{const latest=(p.attempts||[]).find((a:any)=>a.submitted_at)|| (p.attempts||[])[0];const score=latest&&Number(latest.total_points)>0?Number(latest.total_score||0)/Number(latest.total_points)*100:null;const date=String(p.created_at||'').slice(0,10);return (reportJobFilter==='all'||p.job_title===reportJobFilter)&&(reportStatusFilter==='all'||(p.attempt_status||'not_started')===reportStatusFilter)&&(reportMinScore===''||(score!==null&&score>=Number(reportMinScore)))&&(reportMaxScore===''||(score!==null&&score<=Number(reportMaxScore)))&&(!reportFromDate||date>=reportFromDate)&&(!reportToDate||date<=reportToDate)});return <><div className="reports-section-head"><h3>نتائج الشروط المحددة: {filtered.length} متقدم</h3><div><button type="button" className="secondary-btn" onClick={()=>openPrintDocument(buildApplicantsReport('التقرير الشرطي للمتقدمين',filtered))}><Printer size={16}/> طباعة</button> <button type="button" className="secondary-btn" onClick={()=>{const rows=[['الاسم','الوظيفة','الدرجة','النسبة','حالة الاختبار','قرار التوظيف','تاريخ التسجيل'],...filtered.map((p:any)=>{const a=(p.attempts||[]).find((x:any)=>x.submitted_at)||(p.attempts||[])[0];const pct=a&&Number(a.total_points)>0?(Number(a.total_score||0)/Number(a.total_points)*100).toFixed(2)+'%':'';return [p.full_name,p.job_title,a?.total_score,a?.total_points?Number(a.total_points):'',pct,p.attempt_status,p.hiring_status,p.created_at]})];const csv='\ufeff'+rows.map(r=>r.map((v:any)=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');const u=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download='conditional-applicant-report.csv';a.click();URL.revokeObjectURL(u)}}><FileSpreadsheet size={16}/> Excel / CSV</button></div></div><div className="table-scroll"><table><thead><tr><th>المتقدم</th><th>الوظيفة</th><th>النتيجة</th><th>الحالة</th><th>قرار التوظيف</th><th>التسجيل</th></tr></thead><tbody>{filtered.map((p:any)=><tr key={p.id}><td>{p.full_name}</td><td>{p.job_title||'—'}</td><td>{p.total_score??'—'} / {p.total_points??'—'}</td><td>{p.attempt_status||'لم يبدأ'}</td><td>{hiringStatusLabels[p.hiring_status]||'جديد'}</td><td>{p.created_at?new Date(p.created_at).toLocaleDateString('ar'):'—'}</td></tr>)}</tbody></table></div></>})()}
+            </div>}
+            {reportsMode==='fairness' && <div className="reports-panel">
+              <div className="reports-section-head"><div><h3>مفاضلة موحّدة بمعايير معلنة</h3><p>تعتمد على نتيجة المفاضلة الموزونة المسجلة في النظام، وتُقارن النتائج داخل الوظيفة نفسها فقط.</p></div><button type="button" className="secondary-btn" disabled={rankingLoading} onClick={async()=>{if(!supabase)return;setRankingLoading(true);const {data,error}=await supabase.rpc('get_admin_candidate_ranking',{p_variant_group:null});if(error)setDashboardError('تعذر تحديث المفاضلة: '+error.message);else{setWeightedRanking(Array.isArray(data)?data.map((p:any)=>({...p,attempt_status:p.exam_status,scorePercent:Number(p.weighted_score)||0})):[]);setDashboardError('تم تحديث بيانات المفاضلة.')}setRankingLoading(false)}}><RefreshCw size={16}/> تحديث المفاضلة</button></div>
+              <div className="ranking-filters">
+                <label>الوظيفة للمقارنة<select value={rankingJobFilter} onChange={e=>setRankingJobFilter(e.target.value)}><option value="all">كل الوظائف (تظهر مجموعات منفصلة)</option>{rankingJobs.map((job:string)=><option key={job} value={job}>{job}</option>)}</select></label>
+              </div>
+              <div className="ranking-summary">
+                <article><span>نتائج مكتملة قابلة للمقارنة</span><strong>{rankingLoading?'…':rankedApplicants.filter((p:any)=>p.attempt_status==='completed').length}</strong></article>
+                <article><span>بانتظار التصحيح</span><strong>{rankingPendingReview}</strong></article>
+                <article><span>وظائف ضمن البيانات</span><strong>{rankingJobs.length}</strong></article>
+                <article><span>متوسط المفاضلة المكتملة</span><strong>{(()=>{const rows=rankedApplicants.filter((p:any)=>p.attempt_status==='completed');return rows.length?(rows.reduce((n:number,p:any)=>n+Number(p.scorePercent||0),0)/rows.length).toFixed(2)+'%':'—'})()}</strong></article>
+              </div>
+              <div className="ranking-disclaimer" role="note"><b>ضوابط العدالة والشفافية:</b> لا تُقارن وظائف مختلفة في ترتيب واحد؛ لا يدخل الاختبار غير المكتمل أو الذي ينتظر التصحيح في ترتيب النتائج المكتملة؛ تظهر الدرجة الموزونة المسجلة فقط ولا تُستكمل البيانات الناقصة بافتراضات؛ ويظل القرار النهائي بشرياً مع مراجعة الملف والتقييمات.</div>
+              <div className="table-scroll"><table className="ranking-table"><thead><tr><th>الترتيب داخل الوظيفة</th><th>المتقدم</th><th>الوظيفة</th><th>درجة الاختبار</th><th>المفاضلة الموزونة</th><th>حالة الاختبار</th><th>الإجراء</th></tr></thead><tbody>{(()=>{const rows=rankedApplicants.filter((p:any)=>p.attempt_status==='completed').slice().sort((a:any,b:any)=>String(a.job_title||'').localeCompare(String(b.job_title||''),'ar')||Number(b.scorePercent)-Number(a.scorePercent));let previousJob='';let previousScore:number|null=null;let position=0;let rank=0;return rows.map((p:any)=>{const job=String(p.job_title||'غير محدد');if(job!==previousJob){previousJob=job;previousScore=null;position=0;rank=0}position+=1;if(previousScore===null||Number(p.scorePercent)!==previousScore)rank=position;previousScore=Number(p.scorePercent);return <tr key={p.id}><td>{rank}</td><td><b>{p.full_name}</b></td><td>{job}</td><td>{p.total_score??'—'} / {p.total_points??'—'}</td><td><b>{Number(p.scorePercent||0).toFixed(2)}%</b></td><td>مكتمل</td><td><div className="ranking-row-actions"><button type="button" className="secondary-btn" onClick={()=>openApplicantEvaluation(p)}>مراجعة التقييم</button><button type="button" className="secondary-btn" onClick={()=>{setSelectedApplicantId(p.id);setSelectedAttemptId('');navigateAdminView('overview')}}>فتح الملف</button></div></td></tr>})})()}{!rankingLoading&&!rankedApplicants.some((p:any)=>p.attempt_status==='completed')&&<tr><td colSpan={7} className="ranking-empty">لا توجد نتائج مكتملة قابلة للمقارنة حالياً.</td></tr>}</tbody></table></div>
+              {evaluationApplicant && <div className="table-card" style={{marginTop:18,padding:18}}><div className="table-title"><div><h3>تقييم المتقدم: {evaluationApplicant.full_name}</h3><p>كل درجة من 0 إلى 100، مع توثيق الملاحظات.</p></div><button type="button" className="secondary-btn" onClick={()=>{setEvaluationApplicant(null);setEvaluationNotice('')}}>إغلاق</button></div><div className="ranking-filters"><label>التقييم العملي<input type="number" min="0" max="100" value={evaluationDraft.practical_score} onChange={e=>setEvaluationDraft({...evaluationDraft,practical_score:e.target.value})}/></label><label>المقابلة<input type="number" min="0" max="100" value={evaluationDraft.interview_score} onChange={e=>setEvaluationDraft({...evaluationDraft,interview_score:e.target.value})}/></label><label>المؤهل<input type="number" min="0" max="100" value={evaluationDraft.qualification_score} onChange={e=>setEvaluationDraft({...evaluationDraft,qualification_score:e.target.value})}/></label></div><label style={{display:'block',marginTop:12}}>ملاحظات التقييم<textarea rows={3} value={evaluationDraft.notes} onChange={e=>setEvaluationDraft({...evaluationDraft,notes:e.target.value})}/></label>{evaluationNotice&&<p className="setup-note" role="status">{evaluationNotice}</p>}<button type="button" className="primary-btn" disabled={evaluationBusy} onClick={saveApplicantEvaluation}>حفظ التقييم وتحديث المفاضلة</button></div>}
             </div>}
             {reportsMode==='individual' && <div className="reports-panel">
               <label className="report-individual-select">اختر المتقدم لعرض تقريره الفردي<select value={reportApplicantId} onChange={e=>setReportApplicantId(e.target.value)}><option value="">اختر متقدماً...</option>{adminApplicants.map((p:any)=><option key={p.id} value={p.id}>{p.full_name} — {p.job_title||'بدون تخصص'}</option>)}</select></label>
