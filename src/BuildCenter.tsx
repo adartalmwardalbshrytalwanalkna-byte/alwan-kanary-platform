@@ -91,6 +91,7 @@ export default function BuildCenter() {
     })
     if (rpcError || !data?.workflow_id) { setError('تعذر رفع طلب المراجعة: '+(rpcError?.message||'لم يرجع النظام رقم الطلب.')); setBusy(false); return }
     const {data:userData}=await supabase.auth.getUser()
+    if (!userData.user) { setError('انتهت جلسة المدير. أعد تسجيل الدخول قبل إرفاق الملفات.'); setBusy(false); return }
     const workflowId=String(data.workflow_id)
     const uploadErrors:string[]=[]
     for (const file of files) {
