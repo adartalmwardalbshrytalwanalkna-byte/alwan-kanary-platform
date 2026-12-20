@@ -51,12 +51,18 @@ export default async function handler(req: any, res: any) {
     const content=payload?.candidates?.[0]?.content?.parts?.map((part:any)=>part.text||'').join('').trim()
     const analysis=typeof content==='string'&&content?JSON.parse(content):null
     if (!analysis || !Array.isArray(analysis.question_patches) || typeof analysis.summary!=='string') throw new Error('نتيجة الذكاء الاصطناعي لا تطابق المخطط المطلوب.')
-    const allowed=new Set(questions.map((q:any)=>q.id))
+    const sourceQuestions=new Map(questions.map((q:any)=>[q.id,q]))
     for (const p of analysis.question_patches) {
-      if (!allowed.has(p.question_id)) throw new Error('تتضمن النتيجة سؤالاً خارج النموذج.')
+      const source:any=sourceQuestions.get(p.question_id)
+      if (!source) throw new Error('تتضمن النتيجة سؤالاً خارج النموذج.')
       if (typeof p.question_text!=='string'||p.question_text.trim().length<20) throw new Error('صياغة سؤال غير مكتملة.')
-      if (!Array.isArray(p.options)||p.options.length!==4) throw new Error('يجب أن يحتوي السؤال الموضوعي على أربعة خيارات.')
-      if (p.correct_answer===undefined||p.correct_answer===null) throw new Error('الإجابة الصحيحة مطلوبة.')
+      if (source.question_type==='multiple_choice') {
+        if (!Array.isArray(p.options)||p.options.length!==4) throw new Error('يجب أن يحتوي السؤال الموضوعي على أربعة خيارات.')
+      } else {
+        // Written/essay questions do not have selectable options.
+        p.options=Array.isArray(p.options)?p.options:(source.options||[])
+      }
+      if (p.correct_answer===undefined||p.correct_answer===null||String(p.correct_answer).trim()==='') throw new Error('الإجابة النموذجية أو معيار التصحيح مطلوب.')
       if (!(Number(p.points)>0&&Number(p.points)<=100)) throw new Error('درجة السؤال المقترحة غير صالحة.')
       if (!Number.isInteger(Number(p.time_limit_seconds))||Number(p.time_limit_seconds)<10||Number(p.time_limit_seconds)>1800) throw new Error('زمن السؤال المقترح غير صالح.')
     }
