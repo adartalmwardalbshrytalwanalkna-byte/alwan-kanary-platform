@@ -1,4 +1,4 @@
-const CACHE_NAME = 'alwan-kanary-shell-v8'
+const CACHE_NAME = 'alwan-kanary-shell-v9'
 const APP_SHELL = ['/', '/index.html', '/favicon.svg', '/manifest.webmanifest', '/admin.webmanifest', '/icons/admin-icon.svg', '/icons/admin-192.png', '/icons/admin-512.png', '/icons/icon-192.svg', '/icons/icon-512.svg']
 
 self.addEventListener('install', (event) => {
@@ -34,10 +34,15 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (url.pathname.startsWith('/assets/')) {
-    event.respondWith(fetch(request).then((response) => {
-      if (response.ok) caches.open(CACHE_NAME).then((cache) => cache.put(request, response.clone()))
+    // Vite asset filenames are content-hashed: cached files are immutable and safe to reuse.
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_NAME)
+      const cached = await cache.match(request)
+      if (cached) return cached
+      const response = await fetch(request)
+      if (response.ok) await cache.put(request, response.clone())
       return response
-    }).catch(async () => (await caches.match(request)) || Response.error()))
+    })().catch(async () => (await caches.match(request)) || Response.error()))
   }
 })
 
