@@ -267,11 +267,11 @@ export default function BuildCenter() {
     if (!supabase || busy) return
     const note=decision==='approved'?'':(window.prompt('اكتب سبب إرجاع النموذج للتعديل (خمسة أحرف على الأقل):')||'').trim()
     if (decision==='revision_requested' && note.length<5) { setError('يلزم كتابة سبب واضح لإرجاع النموذج للتعديل.'); return }
-    if (!window.confirm(decision==='approved'?'تأكيد تسجيل الاعتماد البشري النهائي لهذا النموذج؟ لن يتم تفعيل النموذج أو نشره تلقائياً.':'تأكيد تسجيل طلب تعديل النموذج؟')) return
+    if (!window.confirm(decision==='approved'?'تأكيد اعتماد النموذج بشرياً؟ سيتم تفعيله فقط إذا كانت جميع أسئلته مكتملة ومفعّلة.':'تأكيد تسجيل طلب تعديل النموذج؟')) return
     setBusy(true); setError(''); setNotice('')
     const {data,error:rpcError}=await supabase.rpc('admin_record_exam_model_human_decision',{p_test_id:id,p_decision:decision,p_note:note||null})
     if (rpcError || data?.success===false) setError('تعذر تسجيل قرار النموذج: '+(rpcError?.message||data?.error||''))
-    else setNotice(decision==='approved'?'تم تسجيل الاعتماد البشري للنموذج وحفظه في سجل الاعتمادات.':'تم تسجيل إعادة النموذج للتعديل وحفظ السبب.')
+    else setNotice(decision==='approved'?'تم اعتماد النموذج وتفعيله بعد اجتياز فحص اكتمال جميع الأسئلة.':'تم تسجيل إعادة النموذج للتعديل وحفظ السبب.')
     await load(); setBusy(false)
   }
 
@@ -283,7 +283,7 @@ export default function BuildCenter() {
     setBusy(true); setError(''); setNotice('')
     const {data,error:rpcError}=await supabase.rpc('admin_set_exam_question_human_decision',{p_question_id:id,p_decision:decision,p_note:note||null})
     if (rpcError || data?.success===false) setError('تعذر تسجيل قرار السؤال: '+(rpcError?.message||data?.error||''))
-    else setNotice(decision==='approved'?'تم اعتماد السؤال بشرياً.':'تم حفظ قرار مراجعة السؤال.')
+    else setNotice(decision==='approved'?'تم اعتماد السؤال وتفعيله للمتقدمين.':'تم حفظ قرار مراجعة السؤال.')
     const refreshed=await supabase.from('test_questions').select('id,question_text,question_type,options,correct_answer,points,time_limit_seconds,difficulty_level,ai_review_status,ai_review_notes,is_active,requires_manual_grading,grading_rubric').eq('test_id',testId).order('sort_order')
     if (!refreshed.error) setQuestions(refreshed.data||[])
     await load(); setBusy(false)
