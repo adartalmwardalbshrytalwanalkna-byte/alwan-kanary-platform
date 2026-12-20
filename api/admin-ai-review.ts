@@ -8,10 +8,11 @@ const json = (res: ServerResponse, status: number, body: unknown) => {
 
 export default async function handler(req: IncomingMessage & { method?: string; headers: Record<string, string | string[] | undefined>; body?: any }, res: ServerResponse) {
   if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed' })
+  const geminiKey = process.env.GEMINI_API_KEY
   const gatewayKey = process.env.AI_GATEWAY_API_KEY
   const supabaseUrl = process.env.VITE_SUPABASE_URL
   const anonKey = process.env.VITE_SUPABASE_ANON_KEY
-  if (!gatewayKey || !supabaseUrl || !anonKey) return json(res, 503, { error: 'إعدادات محرك المعالجة أو اتصال قاعدة البيانات غير مكتملة على الخادم.' })
+  if ((!geminiKey && !gatewayKey) || !supabaseUrl || !anonKey) return json(res, 503, { error: 'إعدادات محرك المعالجة أو اتصال قاعدة البيانات غير مكتملة على الخادم.' })
 
   const authHeader = req.headers.authorization
   const token = Array.isArray(authHeader) ? authHeader[0] : authHeader
@@ -61,27 +62,42 @@ export default async function handler(req: IncomingMessage & { method?: string; 
       test: context.test,
       questions: context.questions
     }
-    const aiResponse = await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${gatewayKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: 'openai/gpt-6-astra',
-        temperature: 0.1,
-        max_tokens: 9000,
-        response_format: { type: 'json_object' },
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: JSON.stringify(promptData) }
-        ]
-      })
-    })
+    // Prefer the project's existing Gemini credential to avoid requiring Vercel AI Gateway billing.
+    // Fall back to AI Gateway only when no Gemini key is configured.
+    const useGemini = Boolean(geminiKey)
+    const aiResponse = useGemini
+      ? await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent', {
+          method: 'POST',
+          headers: { 'x-goog-api-key': geminiKey as string, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents: [{ role: 'user', parts: [{ text: JSON.stringify(promptData) }] }],
+            generationConfig: { temperature: 0.1, maxOutputTokens: 9000, responseMimeType: 'application/json' }
+          })
+        })
+      : await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${gatewayKey}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model: 'openai/gpt-6-astra',
+            temperature: 0.1,
+            max_tokens: 9000,
+            response_format: { type: 'json_object' },
+            messages: [
+              { role: 'system', content: systemPrompt },
+              { role: 'user', content: JSON.stringify(promptData) }
+            ]
+          })
+        })
     const aiPayload = await aiResponse.json().catch(() => ({}))
     if (!aiResponse.ok) {
-      const message = aiPayload?.error?.message || aiPayload?.message || `AI Gateway request failed: ${aiResponse.status}`
+      const message = aiPayload?.error?.message || aiPayload?.message || `AI provider request failed: ${aiResponse.status}`
       throw new Error(message)
     }
-    const content = aiPayload?.choices?.[0]?.message?.content
-    if (typeof content !== 'string') throw new Error('لم يرجع محرك الذكاء الاصطناعي نتيجة نصية قابلة للتحقق.')
+    const content = useGemini
+      ? aiPayload?.candidates?.[0]?.content?.parts?.map((part: any) => part.text || '').join('')
+      : aiPayload?.choices?.[0]?.message?.content
+    if (typeof content !== 'string' || !content.trim()) throw new Error('لم يرجع محرك الذكاء الاصطناعي نتيجة نصية قابلة للتحقق.')
     const analysis = JSON.parse(content)
     if (!analysis || typeof analysis !== 'object' || !Array.isArray(analysis.findings) || !Array.isArray(analysis.question_patches)) {
       throw new Error('تنسيق نتيجة الذكاء الاصطناعي غير مكتمل.')
@@ -101,7 +117,7 @@ export default async function handler(req: IncomingMessage & { method?: string; 
     const completed = await rpc('complete_admin_exam_ai_review', {
       p_workflow_id: workflowId,
       p_ai_analysis: analysis,
-      p_ai_model: aiPayload?.model || 'openai/gpt-6-astra'
+      p_ai_model: useGemini ? (aiPayload?.modelVersion || 'gemini-3.8-flash') : (aiPayload?.model || 'openai/gpt-6-astra')
     })
     return json(res, 200, { success: true, status: completed?.status || 'awaiting_publish_approval', summary: analysis.summary, findings: analysis.findings.length, proposed_changes: analysis.question_patches.length })
   } catch (error: any) {
