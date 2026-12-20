@@ -191,7 +191,7 @@ export default function BuildCenter() {
     const needle=normalizeArabicSearch(questionSearch)
     if(!needle) return questions
     return questions.filter((question:any,index:number)=>
-      normalizeArabicSearch([index+1,question.question_text,question.difficulty_level,question.ai_review_status,...(Array.isArray(question.options)?question.options.map((o:any)=>formatValue(o)):[])].join(' ')).includes(needle)
+      normalizeArabicSearch([index+1,question.question_text,question.difficulty_level,question.ai_review_status,...(Array.isArray(question.options)?question.options.map((o:any)=>typeof o==='string'?o:JSON.stringify(o)):[])].join(' ')).includes(needle)
     )
   },[questions,questionSearch])
   const submitBankSearch = () => setBankQuery(bankDraftQuery.trim())
@@ -448,7 +448,6 @@ export default function BuildCenter() {
             <button type="button" className="build-center-primary" disabled={busy} onClick={()=>void saveQuestionEdit()}>{busy?'جارٍ الحفظ...':'حفظ التعديل وإعادته للمراجعة'}</button>
           </div>}
           <div className="build-center-question-list">{filteredPreviewQuestions.map((question:any)=><article key={question.id}>
-            {(() => { const index=questions.findIndex((item:any)=>item.id===question.id); return null })()}
             <header><b>السؤال {questions.findIndex((item:any)=>item.id===question.id)+1}</b><span>{question.difficulty_level||'مستوى غير محدد'}</span><span>{question.is_active?'مفعّل':'غير مفعّل'}</span></header>
             <p className="build-center-question-text">{question.question_text||'نص السؤال غير متوفر'}</p>
             {Array.isArray(question.options)&&question.options.length>0?<ol className="build-center-options">{question.options.map((option:any,i:number)=><li key={i}>{formatValue(option)}</li>)}</ol>:<p className="build-center-no-options">سؤال مقالي أو لا يحتوي على خيارات متعددة.</p>}
