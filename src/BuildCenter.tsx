@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AlertCircle, CheckCircle2, FileText, Filter, RefreshCw, Search, Send, ShieldCheck, Sparkles, Upload, X } from 'lucide-react'
+import { AlertCircle, CheckCircle2, FileText, Filter, RefreshCw, Search, Send, ShieldCheck, Sparkles, Upload, X, Eye, BookOpen, Clock3, ListChecks } from 'lucide-react'
 import { supabase } from './lib/supabase'
 import './BuildCenter.css'
 
@@ -40,13 +40,17 @@ export default function BuildCenter() {
   const [suggestion,setSuggestion] = useState('')
   const [files,setFiles] = useState<File[]>([])
   const [questions,setQuestions] = useState<any[]>([])
+  const [bankQuery,setBankQuery] = useState('')
+  const [bankStatus,setBankStatus] = useState('all')
+  const [previewOpen,setPreviewOpen] = useState(false)
+  const [previewError,setPreviewError] = useState('')
 
   const load = async () => {
     if (!supabase) { setError('اتصال قاعدة البيانات غير متاح.'); setLoading(false); return }
     setLoading(true); setError('')
     const [w,t] = await Promise.all([
       supabase.rpc('get_admin_exam_ai_review_workflows'),
-      supabase.from('tests').select('test_id,title,variant_group').order('title')
+      supabase.from('tests').select('test_id,title,variant_group,is_active').order('title')
     ])
     if (w.error) setError('تعذر تحميل سجل المعالجة: '+w.error.message)
     else setWorkflows((w.data||[]) as Workflow[])
@@ -67,7 +71,7 @@ export default function BuildCenter() {
   useEffect(()=>{
     if (!supabase || !testId) { setQuestions([]); return }
     let active=true
-    supabase.from('test_questions').select('id,question_text').eq('test_id',testId).order('sort_order').then(({data,error})=>{ if(active) setQuestions(error?[]:data||[]) })
+    supabase.from('test_questions').select('id,question_text,question_type,options,correct_answer,points,time_limit_seconds,difficulty_level,ai_review_status,ai_review_notes,is_active,requires_manual_grading,grading_rubric').eq('test_id',testId).order('sort_order').then(({data,error})=>{ if(active) { setQuestions(error?[]:data||[]); setPreviewError(error?'تعذر تحميل أسئلة النموذج: '+error.message:'') } })
     return ()=>{active=false}
   },[testId])
 
