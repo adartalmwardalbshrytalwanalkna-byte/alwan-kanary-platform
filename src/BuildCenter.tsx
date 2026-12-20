@@ -159,6 +159,13 @@ export default function BuildCenter() {
     else { setQuestions([]); setPreviewError(''); setPreviewLoading(false) }
   },[testId])
 
+  useEffect(()=>{
+    if (!previewOpen) return
+    const previousOverflow=document.body.style.overflow
+    document.body.style.overflow='hidden'
+    return ()=>{ document.body.style.overflow=previousOverflow }
+  },[previewOpen])
+
 
   const filtered = useMemo(()=>workflows.filter(w=>{
     const title=tests.find(t=>t.test_id===w.test_id)?.title||''
@@ -184,7 +191,7 @@ export default function BuildCenter() {
     if (Array.isArray(value)) return value.map((item:any)=>typeof item==='string'?item:JSON.stringify(item)).join('، ')
     try { return JSON.stringify(value) } catch { return String(value) }
   }
-  const openTestPreview = (id:string) => { setPreviewOpen(true); setPreviewError(''); if (id===testId) void fetchTestQuestions(id); else setTestId(id) }
+  const openTestPreview = (id:string) => { setPreviewOpen(true); setPreviewError(''); setQuestions([]); setPreviewLoading(true); setEditingQuestionId(''); if (id===testId) void fetchTestQuestions(id); else setTestId(id) }
   const counts = useMemo(()=>({
     total:workflows.length, waiting:workflows.filter(w=>['awaiting_execution_approval','awaiting_publish_approval'].includes(w.status)).length,
     processing:workflows.filter(w=>w.status==='ai_processing').length,
@@ -370,7 +377,7 @@ export default function BuildCenter() {
             <button type="button" disabled={busy} onClick={()=>void recordModelDecision(test.test_id,'revision_requested')}>إرجاع للتعديل</button>
           </div>
         </article>)}</div>}
-      {previewOpen&&<section className="build-center-question-preview">
+      {previewOpen&&<div className="build-center-preview-backdrop" role="presentation"><section className="build-center-question-preview" role="dialog" aria-modal="true" aria-label="معاينة نموذج الاختبار">
         <header><div><h4><ListChecks size={18}/> معاينة النموذج</h4><b>{selectedTest?.title||'نموذج الاختبار'}</b><small>{selectedTest?.variant_group||''}</small></div><button type="button" className="build-center-preview-close" onClick={()=>setPreviewOpen(false)}><X size={16}/> إغلاق المعاينة</button></header>
         {previewLoading?<p className="build-center-empty"><RefreshCw size={16} className="build-center-spin"/> جارٍ تحميل أسئلة النموذج...</p>:previewError?<p className="build-center-error-text">{previewError}</p>:!questions.length?<p className="build-center-empty">لا توجد أسئلة متاحة للمعاينة في هذا النموذج.</p>:
           <><div className="build-center-preview-summary"><span>{questions.length} سؤالاً</span><span>{questions.filter(q=>q.is_active).length} مفعّل</span><span>{questions.reduce((sum,q)=>sum+Number(q.points||0),0)} درجة</span></div>
@@ -397,7 +404,7 @@ export default function BuildCenter() {
               <button type="button" disabled={busy} onClick={()=>void recordQuestionDecision(question.id,'rejected')}>رفض السؤال</button>
             </div>
           </article>)}</div></>}
-      </section>}
+      </section></div>}
     </section>
     <div className="build-center-grid">
       <section className="build-center-card">
