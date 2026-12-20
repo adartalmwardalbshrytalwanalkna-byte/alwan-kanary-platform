@@ -51,10 +51,27 @@ export default function BuildCenter() {
   const [previewOpen,setPreviewOpen] = useState(false)
   const [previewLoading,setPreviewLoading] = useState(false)
   const [previewError,setPreviewError] = useState('')
+  const [managerRole,setManagerRole] = useState('جارٍ التحقق')
+  const [editingQuestionId,setEditingQuestionId] = useState('')
+  const [editQuestionText,setEditQuestionText] = useState('')
+  const [editOptions,setEditOptions] = useState('')
+  const [editCorrectAnswer,setEditCorrectAnswer] = useState('')
+  const [editPoints,setEditPoints] = useState('1')
+  const [editTimeSeconds,setEditTimeSeconds] = useState('')
+  const [editRubric,setEditRubric] = useState('')
 
   const load = async () => {
     if (!supabase) { setError('اتصال قاعدة البيانات غير متاح.'); setLoading(false); return }
     setLoading(true); setError('')
+    const {data:authData,error:authError}=await supabase.auth.getUser()
+    const currentUser=authData.user
+    const role=currentUser?.app_metadata?.role||'غير محدد'
+    setManagerRole(role)
+    if(authError||!currentUser||role!=='admin') {
+      setWorkflows([]); setTests([]); setModelApprovals({})
+      setError('لا يمكن فتح مكتبة الاختبارات بهذا الحساب. يجب الدخول بحساب مدير المنصة الرسمي الذي يحمل صلاحية admin في بيانات app_metadata. الحساب الحالي: '+role+'. سجّل الخروج ثم ادخل بحساب المدير الصحيح.')
+      setLoading(false); return
+    }
     const [w,t,m] = await Promise.all([
       supabase.rpc('get_admin_exam_ai_review_workflows'),
       supabase.from('tests').select('test_id,title,variant_group,is_active').order('title'),
@@ -64,8 +81,9 @@ export default function BuildCenter() {
     else setWorkflows((w.data||[]) as Workflow[])
     if (t.error) setError(old=>old || 'تعذر تحميل نماذج الاختبارات: '+t.error.message)
     else { setTests(t.data||[]); if (!testId && t.data?.length) setTestId(t.data[0].test_id) }
+    if (m.error) setError(old=>old || 'تعذر تحميل سجل الاعتمادات البشرية: '+m.error.message)
     if (!m.error) {
-      const latest:Record<string,any>={}
+      const latest:Record<string,any>={
       for (const approval of m.data||[]) if (!latest[approval.test_id]) latest[approval.test_id]=approval
       setModelApprovals(latest)
     }
@@ -250,6 +268,37 @@ export default function BuildCenter() {
     await load(); setBusy(false)
   }
 
+  const beginQuestionEdit = (question:any) => {
+    setEditingQuestionId(question.id)
+    setEditQuestionText(String(question.question_text||''))
+    setEditOptions(Array.isArray(question.options)?question.options.map((option:any)=>typeof option==='string'?option:formatValue(option)).join('\n'):'')
+    setEditCorrectAnswer(formatValue(question.correct_answer)==='غير محدد'?'':formatValue(question.correct_answer))
+    setEditPoints(String(question.points??1))
+    setEditTimeSeconds(question.time_limit_seconds==null?'':String(question.time_limit_seconds))
+    setEditRubric(String(question.grading_rubric||''))
+  }
+  const saveQuestionEdit = async () => {
+    if(!supabase||busy||!editingQuestionId) return
+    if(editQuestionText.trim().length<5){setError('اكتب نص السؤال كاملاً قبل الحفظ.');return}
+    const points=Number(editPoints)
+    const time=editTimeSeconds.trim()===''?null:Number(editTimeSeconds)
+    if(!Number.isFinite(points)||points<0||points>100){setError('أدخل درجة صحيحة بين صفر و100.');return}
+    if(time!==null&&(!Number.isInteger(time)||time<0||time>7200)){setError('أدخل الزمن بالثواني بين صفر و7200.');return}
+    setBusy(true);setError('');setNotice('')
+    const options=editOptions.split('\n').map(x=>x.trim()).filter(Boolean)
+    const {data,error:saveError}=await supabase.rpc('admin_update_exam_question',{
+      p_question_id:editingQuestionId,p_question_text:editQuestionText.trim(),
+      p_options:options,p_correct_answer:editCorrectAnswer.trim()||null,
+      p_points:points,p_time_limit_seconds:time,p_grading_rubric:editRubric.trim()||null
+    })
+    if(saveError||data?.success===false){setError('تعذر حفظ تعديل السؤال: '+(saveError?.message||data?.error||'تحقق من صلاحية المدير.'));setBusy(false);return}
+    setNotice('تم حفظ التعديل وتسجيله في سجل المراجعة. أعيد السؤال إلى حالة «بانتظار الاعتماد البشري».')
+    setEditingQuestionId('')
+    await fetchTestQuestions(testId)
+    await load()
+    setBusy(false)
+  }
+
   const openAttachment = async (file:Attachment) => {
     if (!supabase) return
     const {data,error:linkError}=await supabase.storage.from('admin-ai-review-files').createSignedUrl(file.file_path,300)
@@ -260,7 +309,7 @@ export default function BuildCenter() {
   return <section className="build-center" dir="rtl">
     <header className="build-center-hero">
       <div className="build-center-hero-icon"><Sparkles size={30}/></div>
-      <div><span>مركز المراجعة والإدارة الذكية</span><h2>مركز المعالجة بالذكاء الاصطناعي</h2><p>متابعة طلبات مراجعة نماذج الاختبارات، الملاحظات، التوصيات، واعتمادات النشر والاعتماد البشري.</p></div>
+      <div><span>صلاحية الحساب: {managerRole==='admin'?'مدير منصة معتمد':managerRole}</span><span>مركز المراجعة والإدارة الذكية</span><h2>مركز المعالجة بالذكاء الاصطناعي</h2><p>متابعة طلبات مراجعة نماذج الاختبارات، الملاحظات، التوصيات، واعتمادات النشر والاعتماد البشري.</p></div>
       <button type="button" onClick={()=>void load()} disabled={loading}><RefreshCw size={17}/> تحديث السجل</button>
     </header>
 
@@ -304,6 +353,15 @@ export default function BuildCenter() {
         <header><div><h4><ListChecks size={18}/> معاينة النموذج</h4><b>{selectedTest?.title||'نموذج الاختبار'}</b><small>{selectedTest?.variant_group||''}</small></div><button type="button" className="build-center-preview-close" onClick={()=>setPreviewOpen(false)}><X size={16}/> إغلاق المعاينة</button></header>
         {previewLoading?<p className="build-center-empty"><RefreshCw size={16} className="build-center-spin"/> جارٍ تحميل أسئلة النموذج...</p>:previewError?<p className="build-center-error-text">{previewError}</p>:!questions.length?<p className="build-center-empty">لا توجد أسئلة متاحة للمعاينة في هذا النموذج.</p>:
           <><div className="build-center-preview-summary"><span>{questions.length} سؤالاً</span><span>{questions.filter(q=>q.is_active).length} مفعّل</span><span>{questions.reduce((sum,q)=>sum+Number(q.points||0),0)} درجة</span></div>
+          {editingQuestionId&&<div className="build-center-question-editor">
+            <header><h4>تعديل السؤال قبل الاعتماد</h4><button type="button" onClick={()=>setEditingQuestionId('')}><X size={16}/> إلغاء</button></header>
+            <label>نص السؤال<textarea rows={4} value={editQuestionText} onChange={e=>setEditQuestionText(e.target.value)}/></label>
+            <label>الخيارات (كل خيار في سطر مستقل)<textarea rows={5} value={editOptions} onChange={e=>setEditOptions(e.target.value)} placeholder="الخيار الأول\nالخيار الثاني\nالخيار الثالث\nالخيار الرابع"/></label>
+            <label>الإجابة الصحيحة / النموذجية<input value={editCorrectAnswer} onChange={e=>setEditCorrectAnswer(e.target.value)}/></label>
+            <div className="build-center-editor-fields"><label>الدرجة<input type="number" min="0" max="100" step="0.5" value={editPoints} onChange={e=>setEditPoints(e.target.value)}/></label><label>الزمن بالثواني<input type="number" min="0" max="7200" value={editTimeSeconds} onChange={e=>setEditTimeSeconds(e.target.value)} placeholder="فارغ = دون حد"/></label></div>
+            <label>معيار التصحيح<textarea rows={3} value={editRubric} onChange={e=>setEditRubric(e.target.value)}/></label>
+            <button type="button" className="build-center-primary" disabled={busy} onClick={()=>void saveQuestionEdit()}>{busy?'جارٍ الحفظ...':'حفظ التعديل وإعادته للمراجعة'}</button>
+          </div>}
           <div className="build-center-question-list">{questions.map((question:any,index:number)=><article key={question.id}>
             <header><b>السؤال {index+1}</b><span>{question.difficulty_level||'مستوى غير محدد'}</span><span>{question.is_active?'مفعّل':'غير مفعّل'}</span></header>
             <p className="build-center-question-text">{question.question_text||'نص السؤال غير متوفر'}</p>
@@ -312,6 +370,7 @@ export default function BuildCenter() {
             {(question.ai_review_status||question.ai_review_notes)&&<div className="build-center-question-ai"><b>حالة المراجعة:</b> {question.ai_review_status==='human_approved'?'معتمد بشرياً':question.ai_review_status==='needs_human_review'?'بانتظار الاعتماد البشري':question.ai_review_status==='needs_revision'?'يحتاج تعديلاً':question.ai_review_status==='rejected'?'مرفوض':question.ai_review_status||'ملاحظة'} {question.ai_review_notes||''}</div>}
             {question.grading_rubric&&<details><summary>معيار التصحيح</summary><p>{question.grading_rubric}</p></details>}
             <div className="build-center-question-actions">
+              <button type="button" disabled={busy} onClick={()=>beginQuestionEdit(question)}><FileText size={14}/> تعديل السؤال</button>
               <button type="button" disabled={busy||question.ai_review_status==='human_approved'} onClick={()=>void recordQuestionDecision(question.id,'approved')}><ShieldCheck size={14}/> اعتماد السؤال</button>
               <button type="button" disabled={busy} onClick={()=>void recordQuestionDecision(question.id,'revision_requested')}>طلب تعديل</button>
               <button type="button" disabled={busy} onClick={()=>void recordQuestionDecision(question.id,'rejected')}>رفض السؤال</button>
