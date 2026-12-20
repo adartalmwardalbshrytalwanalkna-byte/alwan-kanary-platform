@@ -190,6 +190,7 @@ export default function BuildCenter() {
       return matchesText && matchesStatus && matchesSpecialty
     })
   },[tests,bankQuery,bankStatus,specialtyFilter])
+  const selectedTest = tests.find((test:any)=>test.test_id===testId)
   const specialtyChoices = useMemo(()=>Array.from(new Set(tests.map((test:any)=>String(test.variant_group||'')).filter(Boolean))),[tests])
   const previewResultWorkflows = useMemo(()=>{
     const specialty=String(selectedTest?.variant_group||'')
@@ -209,7 +210,6 @@ export default function BuildCenter() {
   },[questions,questionSearch])
   const submitBankSearch = () => setBankQuery(bankDraftQuery.trim())
   const clearBankSearch = () => { setBankDraftQuery(''); setBankQuery(''); setBankStatus('all'); setSpecialtyFilter('all') }
-  const selectedTest = tests.find((test:any)=>test.test_id===testId)
   const formatValue = (value:any):string => {
     if (value===null || value===undefined || value==='') return 'غير محدد'
     if (typeof value==='string') return value
