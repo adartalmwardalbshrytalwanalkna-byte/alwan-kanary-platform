@@ -62,6 +62,9 @@ export default function BuildCenter() {
   const [questionRecommendations,setQuestionRecommendations] = useState<Record<string,string>>({})
   const [questionFiles,setQuestionFiles] = useState<Record<string,File[]>>({})
   const [questionReviewBusy,setQuestionReviewBusy] = useState('')
+  const [reviewSpecialty,setReviewSpecialty] = useState('')
+  const [previewResultScope,setPreviewResultScope] = useState<'question'|'model'|'specialty'>('model')
+  const [previewResultQuestionId,setPreviewResultQuestionId] = useState('')
   const [bankQuery,setBankQuery] = useState('')
   const [bankDraftQuery,setBankDraftQuery] = useState('')
   const [bankStatus,setBankStatus] = useState('all')
@@ -187,6 +190,16 @@ export default function BuildCenter() {
       return matchesText && matchesStatus && matchesSpecialty
     })
   },[tests,bankQuery,bankStatus,specialtyFilter])
+  const specialtyChoices = useMemo(()=>Array.from(new Set(tests.map((test:any)=>String(test.variant_group||'')).filter(Boolean))),[tests])
+  const previewResultWorkflows = useMemo(()=>{
+    const specialty=String(selectedTest?.variant_group||'')
+    return workflows.filter(workflow=>{
+      if(previewResultScope==='specialty') return !!specialty && tests.some((test:any)=>test.test_id===workflow.test_id&&test.variant_group===specialty)
+      if(workflow.test_id!==testId) return false
+      if(previewResultScope==='question') return !!previewResultQuestionId && workflow.review_scope==='question' && workflow.question_id===previewResultQuestionId
+      return workflow.review_scope==='model' && !workflow.question_id
+    })
+  },[workflows,tests,selectedTest,testId,previewResultScope,previewResultQuestionId])
   const filteredPreviewQuestions = useMemo(()=>{
     const needle=normalizeArabicSearch(questionSearch)
     if(!needle) return questions
@@ -213,33 +226,46 @@ export default function BuildCenter() {
 
   const submit = async () => {
     if (!supabase || busy) return
-    if (!testId) { setError('اختر نموذج الاختبار أولاً.'); return }
+    if (scope==='specialty' && !reviewSpecialty) { setError('اختر التخصص المراد مراجعته أولاً.'); return }
+    if (scope!=='specialty' && !testId) { setError('اختر نموذج الاختبار أولاً.'); return }
     if (note.trim().length<5) { setError('اكتب ملاحظة واضحة لا تقل عن خمسة أحرف.'); return }
     if (scope==='question' && !questionId) { setError('اختر السؤال الذي تريد مراجعته.'); return }
     if (files.some(f=>f.size>fileLimit)) { setError('حجم كل ملف يجب ألا يتجاوز 25 ميجابايت.'); return }
+    const targetTests=scope==='specialty'?tests.filter((test:any)=>test.variant_group===reviewSpecialty):tests.filter((test:any)=>test.test_id===testId)
+    if(!targetTests.length){setError('لا توجد نماذج مرتبطة بالتخصص المحدد.');return}
     setBusy(true); setError(''); setNotice('')
-    const {data,error:rpcError}=await supabase.rpc('submit_admin_exam_ai_review',{
-      p_test_id:testId,p_review_scope:scope,p_question_id:scope==='question'?questionId:null,
-      p_rating:rating?Number(rating):null,p_note:note.trim(),p_suggested_change:suggestion.trim()||null
-    })
-    if (rpcError || !data?.workflow_id) { setError('تعذر رفع طلب المراجعة: '+(rpcError?.message||'لم يرجع النظام رقم الطلب.')); setBusy(false); return }
     const {data:userData}=await supabase.auth.getUser()
-    if (!userData.user) { setError('انتهت جلسة المدير. أعد تسجيل الدخول قبل إرفاق الملفات.'); setBusy(false); return }
-    const workflowId=String(data.workflow_id)
-    const uploadErrors:string[]=[]
-    for (const file of files) {
-      const safeName=file.name.replace(/[^\p{L}\p{N}._-]/gu,'_')
-      const path=userData.user!.id+'/'+workflowId+'/'+crypto.randomUUID()+'-'+safeName
-      const uploaded=await supabase.storage.from('admin-ai-review-files').upload(path,file,{upsert:false,contentType:file.type||'application/octet-stream'})
-      if (uploaded.error) { uploadErrors.push(file.name+': '+uploaded.error.message); continue }
-      const saved=await supabase.from('admin_exam_ai_review_attachments').insert({
-        workflow_id:workflowId,uploaded_by:userData.user!.id,file_name:file.name,file_path:path,mime_type:file.type||null,size_bytes:file.size
+    if(!userData.user){setError('انتهت جلسة المدير. أعد تسجيل الدخول.');setBusy(false);return}
+    const uploadErrors:string[]=[], created:string[]=[]
+    for(const target of targetTests){
+      const {data,error:rpcError}=await supabase.rpc('submit_admin_exam_ai_review',{
+        p_test_id:target.test_id,
+        p_review_scope:scope==='question'?'question':'model',
+        p_question_id:scope==='question'?questionId:null,
+        p_rating:rating?Number(rating):null,
+        p_note:note.trim(),
+        p_suggested_change:suggestion.trim()||null
       })
-      if (saved.error) uploadErrors.push(file.name+': تعذر حفظ سجل الملف.')
+      if(rpcError||!data?.workflow_id){uploadErrors.push((target.title||'النموذج')+': '+(rpcError?.message||'تعذر إنشاء طلب المعالجة.'));continue}
+      const workflowId=String(data.workflow_id);created.push(workflowId)
+      for(const file of files){
+        const safeName=file.name.replace(/[^\\p{L}\\p{N}._-]/gu,'_')
+        const path=userData.user.id+'/'+workflowId+'/'+crypto.randomUUID()+'-'+safeName
+        const uploaded=await supabase.storage.from('admin-ai-review-files').upload(path,file,{upsert:false,contentType:file.type||'application/octet-stream'})
+        if(uploaded.error){uploadErrors.push(file.name+' ('+(target.title||'النموذج')+'): '+uploaded.error.message);continue}
+        const saved=await supabase.from('admin_exam_ai_review_attachments').insert({
+          workflow_id:workflowId,uploaded_by:userData.user.id,file_name:file.name,file_path:path,mime_type:file.type||null,size_bytes:file.size
+        })
+        if(saved.error) uploadErrors.push(file.name+': تعذر حفظ سجل المرفق.')
+      }
     }
-    setNote(''); setSuggestion(''); setRating(''); setFiles([]); setQuestionId('')
-    setNotice(uploadErrors.length?'تم إنشاء طلب المراجعة، لكن تعذر إرفاق بعض الملفات: '+uploadErrors.join('، '):'تم رفع الملاحظة والتوصية وإنشاء طلب مراجعة جديد بنجاح.')
-    await load(); setBusy(false)
+    if(created.length){
+      setNote('');setSuggestion('');setRating('');setFiles([]);setQuestionId('')
+      if(scope==='specialty'){setPreviewResultScope('specialty');setReviewSpecialty(reviewSpecialty)}
+      else {setPreviewResultScope(scope==='question'?'question':'model');if(scope==='question')setPreviewResultQuestionId(questionId)}
+      setNotice((scope==='specialty'?'تم إنشاء طلب معالجة لكل نموذج في التخصص. عدد الطلبات: '+created.length+'. ':'تم إنشاء طلب المراجعة بنجاح. ')+(uploadErrors.length?'ملاحظات الرفع: '+uploadErrors.join(' | '):'ستظهر نتيجة كل طلب في نافذة المعاينة بعد بدء المعالجة واعتماد مراحلها.'))
+    } else setError('لم يتم إنشاء أي طلب معالجة. '+uploadErrors.join(' | '))
+    await load();setBusy(false)
   }
 
   const startProcessing = async (id:string) => {
@@ -432,6 +458,38 @@ export default function BuildCenter() {
         <header><div><h4><ListChecks size={18}/> معاينة النموذج</h4><b>{selectedTest?.title||'نموذج الاختبار'}</b><small>{selectedTest?.variant_group||''}</small></div><button type="button" className="build-center-preview-close" onClick={()=>setPreviewOpen(false)}><X size={16}/> إغلاق المعاينة</button></header>
         {previewLoading?<p className="build-center-empty"><RefreshCw size={16} className="build-center-spin"/> جارٍ تحميل أسئلة النموذج...</p>:previewError?<p className="build-center-error-text">{previewError}</p>:!questions.length?<p className="build-center-empty">لا توجد أسئلة متاحة للمعاينة في هذا النموذج.</p>:
           <><div className="build-center-preview-summary"><span>{questions.length} سؤالاً</span><span>{questions.filter(q=>q.is_active).length} مفعّل</span><span>{questions.reduce((sum,q)=>sum+Number(q.points||0),0)} درجة</span></div>
+          <section className="build-center-preview-results">
+            <header><div><h4><Sparkles size={18}/> نتيجة المعالجة والاعتماد</h4><small>تظهر هنا نتائج الذكاء الاصطناعي والتنفيذ والاعتماد البشري لهذا النطاق.</small></div>
+              <select aria-label="نطاق نتائج المعالجة" value={previewResultScope} onChange={e=>setPreviewResultScope(e.target.value as 'question'|'model'|'specialty')}><option value="question">نتائج سؤال محدد</option><option value="model">نتائج النموذج كاملاً</option><option value="specialty">نتائج التخصص كاملاً</option></select>
+            </header>
+            {previewResultScope==='question'&&<label className="build-center-result-question">اختر السؤال<select value={previewResultQuestionId} onChange={e=>setPreviewResultQuestionId(e.target.value)}><option value="">اختر السؤال لعرض نتيجته</option>{questions.map((q:any,i:number)=><option key={q.id} value={q.id}>السؤال {i+1}: {String(q.question_text||'').slice(0,85)}</option>)}</select></label>}
+            {previewResultScope==='specialty'&&<p className="build-center-result-hint">التخصص: <b>{specialtyName(String(selectedTest?.variant_group||''),String(selectedTest?.title||''))}</b> · تُجمع نتائج جميع نماذج هذا التخصص.</p>}
+            {!previewResultWorkflows.length?<p className="build-center-empty">لا توجد نتيجة معالجة مسجلة لهذا النطاق حتى الآن. ارفع ملاحظة أو توصية أولاً.</p>:
+              <div className="build-center-result-list">{previewResultWorkflows.map(w=>{
+                const relatedTest=tests.find((t:any)=>t.test_id===w.test_id)
+                return <article key={w.id} className="build-center-result-item">
+                  <header><div><b>{relatedTest?.title||'نموذج الاختبار'}</b><small>{w.review_scope==='question'?'مراجعة السؤال المحدد':'مراجعة النموذج'} · {new Date(w.created_at).toLocaleString('ar')}</small></div><span className={'build-center-status '+(statusClass[w.status]||'pending')}>{statusLabels[w.status]||w.status}</span></header>
+                  <p><b>الملاحظة المرفوعة:</b> {w.note}</p>
+                  {w.suggested_change&&<p><b>التوصية:</b> {w.suggested_change}</p>}
+                  {w.error_message&&<p className="build-center-error-text">تعذر التنفيذ: {w.error_message}</p>}
+                  {w.ai_analysis?<div className="build-center-result-analysis">
+                    <b>نتيجة المعالجة الفعلية</b><p>{w.ai_analysis.summary||'اكتمل التحليل دون ملخص.'}</p>
+                    <div className="build-center-result-counts"><span>{Array.isArray(w.ai_analysis.findings)?w.ai_analysis.findings.length:0} ملاحظة</span><span>{Array.isArray(w.ai_analysis.question_patches)?w.ai_analysis.question_patches.length:0} تعديل مقترح</span><span>{w.ai_model||'نموذج الذكاء الاصطناعي غير محدد'}</span></div>
+                    {Array.isArray(w.ai_analysis.findings)&&w.ai_analysis.findings.map((finding:any,i:number)=><p key={i}><b>{finding.severity||'ملاحظة'}:</b> {finding.issue||String(finding)} {finding.recommendation?'— التوصية: '+finding.recommendation:''}</p>)}
+                    {Array.isArray(w.ai_analysis.question_patches)&&w.ai_analysis.question_patches.map((patch:any,i:number)=><details key={patch.question_id||i}><summary>التعديل المقترح للسؤال {i+1}</summary><p>{patch.question_text}</p><p><b>الإجابة:</b> {formatValue(patch.correct_answer)} · <b>الدرجة:</b> {formatValue(patch.points)} · <b>الزمن:</b> {formatValue(patch.time_limit_seconds)} ثانية</p><p>{patch.quality_notes||''}</p></details>)}
+                    {w.status==='published'?<p className="build-center-result-state"><CheckCircle2 size={15}/> تم تطبيق التعديلات المقترحة، وهي بانتظار الاعتماد البشري النهائي.</p>:w.status==='human_approved'?<p className="build-center-result-state"><CheckCircle2 size={15}/> تم الاعتماد البشري النهائي.</p>:w.status==='ai_reviewed_no_changes'?<p className="build-center-result-state"><CheckCircle2 size={15}/> اكتملت المعالجة دون تعديلات مطلوبة.</p>:null}
+                  </div>:<p className="build-center-result-hint">لم تبدأ المعالجة بعد؛ الطلب محفوظ وينتظر موافقة المدير على بدء التحليل.</p>}
+                  <footer>
+                    {w.status==='awaiting_execution_approval'&&<button type="button" disabled={busy} onClick={()=>void startProcessing(w.id)}><Sparkles size={15}/> بدء المعالجة</button>}
+                    {w.status==='awaiting_publish_approval'&&<button type="button" disabled={busy} onClick={()=>void approve(w.id,'publish')}>تطبيق التعديلات المقترحة</button>}
+                    {w.status==='published'&&<button type="button" disabled={busy} onClick={()=>void approve(w.id,'human')}><ShieldCheck size={15}/> الاعتماد البشري النهائي</button>}
+                    {w.status==='human_approved'&&<span className="build-center-approved"><CheckCircle2 size={15}/> معتمد بشرياً</span>}
+                    {w.status==='ai_reviewed_no_changes'&&<span className="build-center-approved"><CheckCircle2 size={15}/> لا توجد تعديلات مطلوبة</span>}
+                    {w.status==='failed'&&<span className="build-center-error-text">فشلت المعالجة؛ راجع سبب التعذر في الأعلى.</span>}
+                  </footer>
+                </article>
+              })}</div>}
+          </section>
           <div className="build-center-question-search">
             <Search size={18}/>
             <input value={questionSearch} onChange={e=>setQuestionSearch(e.target.value)} placeholder="ابحث داخل أسئلة هذا النموذج..." aria-label="البحث داخل أسئلة النموذج"/>
@@ -476,8 +534,8 @@ export default function BuildCenter() {
     <div className="build-center-grid">
       <section className="build-center-card">
         <div className="build-center-card-title"><h3><Send size={18}/> رفع ملاحظة أو توصية جديدة</h3><span>تُسجل باسم المدير</span></div>
-        <label>نموذج الاختبار<select value={testId} onChange={e=>{setTestId(e.target.value);setQuestionId('')}}><option value="">اختر النموذج</option>{tests.map(t=><option key={t.test_id} value={t.test_id}>{t.variant_group?t.variant_group+' — ':''}{t.title}</option>)}</select></label>
-        <label>نطاق المراجعة<select value={scope} onChange={e=>setScope(e.target.value)}><option value="model">النموذج كاملاً</option><option value="question">سؤال محدد</option></select></label>
+        <label>نطاق المراجعة<select value={scope} onChange={e=>setScope(e.target.value)}><option value="question">سؤال محدد</option><option value="model">النموذج كاملاً</option><option value="specialty">التخصص كاملاً (جميع النماذج)</option></select></label>
+        {scope==='specialty'?<label>التخصص<select value={reviewSpecialty} onChange={e=>setReviewSpecialty(e.target.value)}><option value="">اختر التخصص</option>{specialtyChoices.map((specialty:string)=><option key={specialty} value={specialty}>{specialtyName(specialty)}</option>)}</select><small>سينشئ النظام طلب معالجة مستقلّاً لكل نموذج تابع للتخصص، وتظهر نتائجه مجمعة في نافذة المعاينة.</small></label>:<label>نموذج الاختبار<select value={testId} onChange={e=>{setTestId(e.target.value);setQuestionId('')}}><option value="">اختر النموذج</option>{tests.map(t=><option key={t.test_id} value={t.test_id}>{t.variant_group?t.variant_group+' — ':''}{t.title}</option>)}</select></label>}
         {scope==='question'&&<label>السؤال<select value={questionId} onChange={e=>setQuestionId(e.target.value)}><option value="">اختر السؤال</option>{questions.map((q:any,i:number)=><option key={q.id} value={q.id}>السؤال {i+1}: {String(q.question_text||'').slice(0,100)}</option>)}</select><small>اختر «النموذج كاملاً» أو انتقل لمعاينة الاختبار لتحديد السؤال.</small></label>}
         <label>تقييم الجودة<select value={rating} onChange={e=>setRating(e.target.value)}><option value="">بدون تقييم رقمي</option><option value="1">1 — ضعيف جداً</option><option value="2">2 — ضعيف</option><option value="3">3 — متوسط</option><option value="4">4 — جيد</option><option value="5">5 — ممتاز</option></select></label>
         <label>الملاحظة الإدارية<textarea rows={4} maxLength={5000} value={note} onChange={e=>setNote(e.target.value)} placeholder="اكتب الخلل أو الملاحظة أو سبب طلب المعالجة..." /></label>
