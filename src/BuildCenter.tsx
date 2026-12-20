@@ -15,11 +15,11 @@ type AuditSnapshot = { id:string; workflow_id:string; question_id:string; before
 const statusLabels: Record<string,string> = {
   awaiting_execution_approval:'بانتظار اعتماد بدء المعالجة', ai_processing:'قيد المعالجة بالذكاء الاصطناعي',
   awaiting_publish_approval:'بانتظار اعتماد النشر', published:'بانتظار الاعتماد البشري النهائي',
-  human_approved:'معتمد بشرياً', ai_reviewed_no_changes:'اكتملت المراجعة دون تعديلات', rejected:'مرفوض', failed:'تعذرت المعالجة'
+  human_approved:'معتمد بشرياً', ai_reviewed_no_changes:'اكتملت المعالجة دون تعديلات', rejected:'مرفوض', failed:'تعذرت المعالجة'
 }
 const statusClass: Record<string,string> = {
   awaiting_execution_approval:'pending', ai_processing:'processing', awaiting_publish_approval:'pending',
-  published:'review', human_approved:'done', rejected:'danger', failed:'danger'
+  published:'review', human_approved:'done', ai_reviewed_no_changes:'done', rejected:'danger', failed:'danger'
 }
 const fileLimit = 25 * 1024 * 1024
 
