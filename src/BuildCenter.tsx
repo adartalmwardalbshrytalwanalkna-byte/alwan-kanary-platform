@@ -255,8 +255,14 @@ export default function BuildCenter() {
       </div>
       {loading?<p className="build-center-empty">جارٍ تحميل مكتبة النماذج...</p>:!filteredTests.length?<p className="build-center-empty">لا توجد نماذج تطابق البحث أو الفلتر.</p>:
         <div className="build-center-test-library">{filteredTests.map((test:any)=><article key={test.test_id} className={test.test_id===testId?'selected':''}>
-          <div className="build-center-test-info"><b>{test.title||'نموذج دون عنوان'}</b><small>{test.variant_group||'دون تصنيف تخصصي'}</small><span className={'build-center-status '+(test.is_active?'done':'pending')}>{test.is_active?'مفعّل':'غير مفعّل'}</span></div>
-          <button type="button" onClick={()=>openTestPreview(test.test_id)}><Eye size={16}/> معاينة الأسئلة</button>
+          <div className="build-center-test-info"><b>{test.title||'نموذج دون عنوان'}</b><small>{test.variant_group||'دون تصنيف تخصصي'}</small><span className={'build-center-status '+(test.is_active?'done':'pending')}>{test.is_active?'مفعّل':'غير مفعّل'}</span>
+            {modelApprovals[test.test_id]&&<span className={'build-center-status '+(modelApprovals[test.test_id].decision==='approved'?'done':'danger')}>{modelApprovals[test.test_id].decision==='approved'?'اعتماد بشري مسجل':'أعيد للمراجعة'}</span>}
+          </div>
+          <div className="build-center-test-actions">
+            <button type="button" onClick={()=>openTestPreview(test.test_id)}><Eye size={16}/> معاينة الأسئلة</button>
+            <button type="button" disabled={busy} onClick={()=>void recordModelDecision(test.test_id,'approved')}><ShieldCheck size={15}/> اعتماد النموذج</button>
+            <button type="button" disabled={busy} onClick={()=>void recordModelDecision(test.test_id,'revision_requested')}>إرجاع للتعديل</button>
+          </div>
         </article>)}</div>}
       {previewOpen&&<section className="build-center-question-preview">
         <header><div><h4><ListChecks size={18}/> معاينة النموذج</h4><b>{selectedTest?.title||'نموذج الاختبار'}</b><small>{selectedTest?.variant_group||''}</small></div><button type="button" className="build-center-preview-close" onClick={()=>setPreviewOpen(false)}><X size={16}/> إغلاق المعاينة</button></header>
@@ -267,8 +273,13 @@ export default function BuildCenter() {
             <p className="build-center-question-text">{question.question_text||'نص السؤال غير متوفر'}</p>
             {Array.isArray(question.options)&&question.options.length>0?<ol className="build-center-options">{question.options.map((option:any,i:number)=><li key={i}>{formatValue(option)}</li>)}</ol>:<p className="build-center-no-options">سؤال مقالي أو لا يحتوي على خيارات متعددة.</p>}
             <div className="build-center-question-meta"><span>الإجابة النموذجية: <b>{formatValue(question.correct_answer)}</b></span><span>الدرجة: {Number(question.points||0)}</span><span><Clock3 size={13}/> {question.time_limit_seconds?Math.floor(question.time_limit_seconds/60)+' د '+question.time_limit_seconds%60+' ث':'دون زمن محدد'}</span>{question.requires_manual_grading&&<span>يحتاج تصحيحاً يدوياً</span>}</div>
-            {(question.ai_review_status||question.ai_review_notes)&&<div className="build-center-question-ai"><b>مراجعة الذكاء الاصطناعي:</b> {question.ai_review_status||'ملاحظة'} {question.ai_review_notes||''}</div>}
+            {(question.ai_review_status||question.ai_review_notes)&&<div className="build-center-question-ai"><b>حالة المراجعة:</b> {question.ai_review_status==='human_approved'?'معتمد بشرياً':question.ai_review_status==='needs_human_review'?'بانتظار الاعتماد البشري':question.ai_review_status==='needs_revision'?'يحتاج تعديلاً':question.ai_review_status==='rejected'?'مرفوض':question.ai_review_status||'ملاحظة'} {question.ai_review_notes||''}</div>}
             {question.grading_rubric&&<details><summary>معيار التصحيح</summary><p>{question.grading_rubric}</p></details>}
+            <div className="build-center-question-actions">
+              <button type="button" disabled={busy||question.ai_review_status==='human_approved'} onClick={()=>void recordQuestionDecision(question.id,'approved')}><ShieldCheck size={14}/> اعتماد السؤال</button>
+              <button type="button" disabled={busy} onClick={()=>void recordQuestionDecision(question.id,'revision_requested')}>طلب تعديل</button>
+              <button type="button" disabled={busy} onClick={()=>void recordQuestionDecision(question.id,'rejected')}>رفض السؤال</button>
+            </div>
           </article>)}</div></>}
       </section>}
     </section>
