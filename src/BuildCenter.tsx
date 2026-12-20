@@ -83,7 +83,7 @@ export default function BuildCenter() {
     else { setTests(t.data||[]); if (!testId && t.data?.length) setTestId(t.data[0].test_id) }
     if (m.error) setError(old=>old || 'تعذر تحميل سجل الاعتمادات البشرية: '+m.error.message)
     if (!m.error) {
-      const latest:Record<string,any>={
+      const latest:Record<string,any>={}
       for (const approval of m.data||[]) if (!latest[approval.test_id]) latest[approval.test_id]=approval
       setModelApprovals(latest)
     }
