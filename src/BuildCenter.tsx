@@ -80,6 +80,20 @@ export default function BuildCenter() {
     const matchesText=!query.trim() || (w.note+' '+(w.suggested_change||'')+' '+title).toLocaleLowerCase('ar').includes(query.trim().toLocaleLowerCase('ar'))
     return matchesText && (statusFilter==='all'||w.status===statusFilter)
   }),[workflows,tests,query,statusFilter])
+  const filteredTests = useMemo(()=>tests.filter((test:any)=>{
+    const title=String(test.title||'')+' '+String(test.variant_group||'')
+    const matchesText=!bankQuery.trim() || title.toLocaleLowerCase('ar').includes(bankQuery.trim().toLocaleLowerCase('ar'))
+    const matchesStatus=bankStatus==='all' || (bankStatus==='active'?test.is_active===true:test.is_active!==true)
+    return matchesText && matchesStatus
+  }),[tests,bankQuery,bankStatus])
+  const selectedTest = tests.find((test:any)=>test.test_id===testId)
+  const formatValue = (value:any):string => {
+    if (value===null || value===undefined || value==='') return 'غير محدد'
+    if (typeof value==='string') return value
+    if (Array.isArray(value)) return value.map((item:any)=>typeof item==='string'?item:JSON.stringify(item)).join('، ')
+    try { return JSON.stringify(value) } catch { return String(value) }
+  }
+  const openTestPreview = (id:string) => { setTestId(id); setPreviewOpen(true); setPreviewError('') }
   const counts = useMemo(()=>({
     total:workflows.length, waiting:workflows.filter(w=>['awaiting_execution_approval','awaiting_publish_approval'].includes(w.status)).length,
     processing:workflows.filter(w=>w.status==='ai_processing').length,
