@@ -28,6 +28,7 @@ export default function BuildCenter() {
   const [tests,setTests] = useState<any[]>([])
   const [attachments,setAttachments] = useState<Record<string,Attachment[]>>({})
   const [auditSnapshots,setAuditSnapshots] = useState<Record<string,AuditSnapshot[]>>({})
+  const [workflowQuestions,setWorkflowQuestions] = useState<Record<string,any>>({})
   const [loading,setLoading] = useState(true)
   const [busy,setBusy] = useState(false)
   const [notice,setNotice] = useState('')
@@ -73,6 +74,19 @@ export default function BuildCenter() {
         const auditGrouped:Record<string,AuditSnapshot[]>={}
         for (const item of (audit.data||[]) as AuditSnapshot[]) (auditGrouped[item.workflow_id] ||= []).push(item)
         setAuditSnapshots(auditGrouped)
+      }
+      const patchIds=Array.from(new Set((w.data as Workflow[]).flatMap(item=>
+        Array.isArray(item.ai_analysis?.question_patches)?item.ai_analysis.question_patches.map((patch:any)=>patch.question_id).filter(Boolean):[]
+      )))
+      if (patchIds.length) {
+        const originals=await supabase.from('test_questions')
+          .select('id,question_text,options,correct_answer,points,time_limit_seconds')
+          .in('id',patchIds)
+        if (!originals.error) {
+          const originalMap:Record<string,any>={}
+          for (const question of originals.data||[]) originalMap[question.id]=question
+          setWorkflowQuestions(originalMap)
+        }
       }
     }
     setLoading(false)
