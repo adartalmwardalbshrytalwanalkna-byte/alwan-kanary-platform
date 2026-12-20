@@ -52,7 +52,7 @@ export default function BuildCenter() {
   const load = async () => {
     if (!supabase) { setError('اتصال قاعدة البيانات غير متاح.'); setLoading(false); return }
     setLoading(true); setError('')
-    const [w,t] = await Promise.all([
+    const [w,t,m] = await Promise.all([
       supabase.rpc('get_admin_exam_ai_review_workflows'),
       supabase.from('tests').select('test_id,title,variant_group,is_active').order('title'),
       supabase.from('admin_exam_model_human_approvals').select('id,test_id,decision,note,created_at').order('created_at',{ascending:false})
