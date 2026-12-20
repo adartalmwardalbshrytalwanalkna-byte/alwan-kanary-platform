@@ -1899,7 +1899,7 @@ function App() {
             <p className="ranking-disclaimer">التنبيهات الفورية تعتمد على اشتراك إشعارات المدير على جهازه، وعلى سماح المتصفح بالإشعارات. لا تعرض هذه الصفحة سجلات محاولات الدخول الفاشلة من مزود المصادقة.</p>
           </section>}
           {adminView==='approvals' && approvalTab==='exceptions' && <section className="ranking-workspace employee-workspace">
-            <div className="ranking-heading"><div><span className="eyebrow">صلاحية حصرية لمدير المنصة</span><h2>الاستثناءات الطارئة لدخول الاختبار</h2><p>إصدار رابط فردي عند ثبوت خلل تقني أو ظرف طارئ منع المتقدم من الدخول عبر المسار المعتاد. كل إصدار يسجل اسم المتقدم والمبرر والمنفذ ومدة الصلاحية.</p></div><button className="secondary-btn" type="button" disabled={exceptionBusy} onClick={()=>void loadExamExceptions()}><RefreshCw size={16}/> تحديث السجل</button></div>
+            <div className="ranking-heading"><div><span className="eyebrow">صلاحية حصرية لمدير المنصة</span><h2>الاستثناءات الطارئة لدخول الاختبار</h2><p>يُسمح لكل متقدم بأربع فرص طارئة كحد أقصى طوال ملفه. كل فرصة تصدر برابط مستقل لمرة واحدة وبنموذج بديل مختلف، مع تسجيل المبرر والمنفذ ومدة الصلاحية.</p></div><button className="secondary-btn" type="button" disabled={exceptionBusy} onClick={()=>void loadExamExceptions()}><RefreshCw size={16}/> تحديث السجل</button></div>
             <section className="platform-control-card">
               <div className="platform-settings-card-heading"><span><ShieldCheck size={18}/></span><div><h3>إنشاء استثناء طارئ جديد</h3><p>لا يظهر هذا الإجراء إلا بعد تسجيل الدخول بصلاحية مدير المنصة.</p></div></div>
               <div className="employee-form-grid">
@@ -1907,7 +1907,8 @@ function App() {
                 <label>مدة صلاحية الرابط<select value={exceptionExpiryHours} onChange={e=>setExceptionExpiryHours(e.target.value)}><option value="1">ساعة واحدة</option><option value="6">6 ساعات</option><option value="12">12 ساعة</option><option value="24">24 ساعة</option><option value="48">48 ساعة</option></select></label>
                 <label style={{gridColumn:'1 / -1'}}>سبب الاستثناء والمبرر التفصيلي<textarea rows={4} value={exceptionReason} onChange={e=>setExceptionReason(e.target.value)} placeholder="مثال: تعذر على المتقدم فتح رابط الاختبار بسبب خلل تقني موثق في المنصة بتاريخ... يرجى ذكر تفاصيل الحالة والإجراء المتخذ." /></label>
               </div>
-              <div className="platform-control-actions"><button className="primary-btn" type="button" disabled={exceptionBusy||!exceptionApplicantId||exceptionReason.trim().length<15} onClick={()=>void createExamException()}>{exceptionBusy?'جارٍ إصدار الاستثناء...':'إصدار رابط استثناء طارئ'}</button></div>
+              {exceptionApplicantId&&<p className="admin-health-note" role="status">الفرص الطارئة المستخدمة لهذا المتقدم: {exceptionRows.filter((r:any)=>r.applicant_id===exceptionApplicantId).length} من 4 — المتبقي: {Math.max(0,4-exceptionRows.filter((r:any)=>r.applicant_id===exceptionApplicantId).length)}</p>}
+              <div className="platform-control-actions"><button className="primary-btn" type="button" disabled={exceptionBusy||!exceptionApplicantId||exceptionRows.filter((r:any)=>r.applicant_id===exceptionApplicantId).length>=4||exceptionReason.trim().length<15} onClick={()=>void createExamException()}>{exceptionBusy?'جارٍ إصدار الاستثناء...':'إصدار رابط استثناء طارئ'}</button></div>
               {exceptionNotice&&<p className="admin-health-note" role="status">{exceptionNotice}</p>}
               {exceptionCreatedLink&&<div className="platform-control-card" style={{marginTop:14}}>
                 <b>الرابط الخاص الذي تم إصداره</b>
@@ -1915,7 +1916,7 @@ function App() {
                 <input dir="ltr" readOnly value={exceptionCreatedLink} onFocus={e=>e.currentTarget.select()} />
                 <div className="platform-control-actions"><button className="primary-btn" type="button" onClick={()=>{void navigator.clipboard?.writeText(exceptionCreatedLink);setExceptionNotice('تم نسخ رابط الاستثناء.')}}>نسخ الرابط</button><button className="secondary-btn" type="button" onClick={()=>window.open('https://wa.me/?text='+encodeURIComponent('مرحباً، هذا رابط الاختبار الاستثنائي الخاص بك لدى شركة ألوان الكناري للصناعات الغذائية: '+exceptionCreatedLink),'_blank','noopener,noreferrer')}>إرساله عبر واتساب</button></div>
               </div>}
-              <p className="ranking-disclaimer">ضوابط الحماية: الرابط عشوائي وغير قابل للتخمين، مرتبط بملف متقدم واحد ونموذج الاختبار المخصص له، وينتهي تلقائياً. يبدأ عبر آلية الاختبار المعتادة ويُسجل ضمن محاولات المتقدم ونتائجه. لا يمنح أي صلاحيات إدارية.</p>
+              <p className="ranking-disclaimer">ضوابط الحماية: الحد الأعلى أربع فرص طارئة لكل متقدم، وكل رابط مستقل ومرة واحدة فقط، مرتبط بملف المتقدم ونموذج بديل غير مكرر. تُحتسب الفرص الصادرة حتى عند انتهاء الرابط أو سحبه، وتُسجل جميع العمليات في سجل التدقيق. لا يمنح الرابط أي صلاحيات إدارية.</p>
             </section>
             <section className="platform-control-card">
               <div className="table-title"><div><h3>سجل الاستثناءات الصادرة</h3><p>الشفافية والمراجعة اللاحقة لجميع الروابط الاستثنائية.</p></div><span className="admin-live-status">{exceptionRows.length} استثناء</span></div>
