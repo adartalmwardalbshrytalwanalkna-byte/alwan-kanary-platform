@@ -1,4 +1,4 @@
-import { Component, StrictMode, type ErrorInfo, type ReactNode } from 'react'
+import { Component, StrictMode, Suspense, type ErrorInfo, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
@@ -82,7 +82,17 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AppErrorBoundary>
-      <App />
+      <Suspense fallback={
+        <main dir="rtl" style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 24, background: '#f7f8f5', color: '#174b39', fontFamily: 'Tahoma, Arial, sans-serif' }}>
+          <section role="status" aria-live="polite" style={{ textAlign: 'center' }}>
+            <div style={{ width: 34, height: 34, margin: '0 auto 14px', border: '3px solid #dce8e1', borderTopColor: '#174b39', borderRadius: '50%', animation: 'alwan-loading-spin .8s linear infinite' }} />
+            <strong>جارٍ تجهيز الشاشة المطلوبة...</strong>
+          </section>
+          <style>{'@keyframes alwan-loading-spin{to{transform:rotate(360deg)}}'}</style>
+        </main>
+      }>
+        <App />
+      </Suspense>
     </AppErrorBoundary>
   </StrictMode>,
 )
