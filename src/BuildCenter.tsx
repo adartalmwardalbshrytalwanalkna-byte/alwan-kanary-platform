@@ -29,6 +29,7 @@ export default function BuildCenter() {
   const [attachments,setAttachments] = useState<Record<string,Attachment[]>>({})
   const [auditSnapshots,setAuditSnapshots] = useState<Record<string,AuditSnapshot[]>>({})
   const [workflowQuestions,setWorkflowQuestions] = useState<Record<string,any>>({})
+  const [modelApprovals,setModelApprovals] = useState<Record<string,any>>({})
   const [loading,setLoading] = useState(true)
   const [busy,setBusy] = useState(false)
   const [notice,setNotice] = useState('')
@@ -53,12 +54,18 @@ export default function BuildCenter() {
     setLoading(true); setError('')
     const [w,t] = await Promise.all([
       supabase.rpc('get_admin_exam_ai_review_workflows'),
-      supabase.from('tests').select('test_id,title,variant_group,is_active').order('title')
+      supabase.from('tests').select('test_id,title,variant_group,is_active').order('title'),
+      supabase.from('admin_exam_model_human_approvals').select('id,test_id,decision,note,created_at').order('created_at',{ascending:false})
     ])
     if (w.error) setError('تعذر تحميل سجل المعالجة: '+w.error.message)
     else setWorkflows((w.data||[]) as Workflow[])
     if (t.error) setError(old=>old || 'تعذر تحميل نماذج الاختبارات: '+t.error.message)
     else { setTests(t.data||[]); if (!testId && t.data?.length) setTestId(t.data[0].test_id) }
+    if (!m.error) {
+      const latest:Record<string,any>={}
+      for (const approval of m.data||[]) if (!latest[approval.test_id]) latest[approval.test_id]=approval
+      setModelApprovals(latest)
+    }
     if (!w.error && w.data?.length) {
       const ids=(w.data as Workflow[]).map(x=>x.id)
       const a=await supabase.from('admin_exam_ai_review_attachments').select('*').in('workflow_id',ids).order('created_at',{ascending:false})
@@ -186,6 +193,32 @@ export default function BuildCenter() {
     const {data,error:rpcError}=await supabase.rpc(fn,{p_workflow_id:id})
     if (rpcError || data?.success===false) setError('تعذر تنفيذ الاعتماد: '+(rpcError?.message||data?.error||'تحقق من حالة الطلب.'))
     else setNotice(action==='publish'?'تم تطبيق المقترحات. ما زال الاعتماد البشري النهائي مطلوباً قبل تفعيل الأسئلة.':'تم تسجيل الاعتماد البشري النهائي بنجاح.')
+    await load(); setBusy(false)
+  }
+
+  const recordModelDecision = async (id:string, decision:'approved'|'revision_requested') => {
+    if (!supabase || busy) return
+    const note=decision==='approved'?'':(window.prompt('اكتب سبب إرجاع النموذج للتعديل (خمسة أحرف على الأقل):')||'').trim()
+    if (decision==='revision_requested' && note.length<5) { setError('يلزم كتابة سبب واضح لإرجاع النموذج للتعديل.'); return }
+    if (!window.confirm(decision==='approved'?'تأكيد تسجيل الاعتماد البشري النهائي لهذا النموذج؟ لن يتم تفعيل النموذج أو نشره تلقائياً.':'تأكيد تسجيل طلب تعديل النموذج؟')) return
+    setBusy(true); setError(''); setNotice('')
+    const {data,error:rpcError}=await supabase.rpc('admin_record_exam_model_human_decision',{p_test_id:id,p_decision:decision,p_note:note||null})
+    if (rpcError || data?.success===false) setError('تعذر تسجيل قرار النموذج: '+(rpcError?.message||data?.error||''))
+    else setNotice(decision==='approved'?'تم تسجيل الاعتماد البشري للنموذج وحفظه في سجل الاعتمادات.':'تم تسجيل إعادة النموذج للتعديل وحفظ السبب.')
+    await load(); setBusy(false)
+  }
+
+  const recordQuestionDecision = async (id:string, decision:'approved'|'rejected'|'revision_requested') => {
+    if (!supabase || busy) return
+    const note=decision==='approved'?'':(window.prompt(decision==='rejected'?'اكتب سبب رفض السؤال:':'اكتب التعديل المطلوب على السؤال:')||'').trim()
+    if (decision!=='approved' && note.length<5) { setError('يلزم كتابة سبب واضح لا يقل عن خمسة أحرف.'); return }
+    if (!window.confirm(decision==='approved'?'تأكيد اعتماد هذا السؤال بشرياً؟':'تأكيد تسجيل القرار على هذا السؤال؟')) return
+    setBusy(true); setError(''); setNotice('')
+    const {data,error:rpcError}=await supabase.rpc('admin_set_exam_question_human_decision',{p_question_id:id,p_decision:decision,p_note:note||null})
+    if (rpcError || data?.success===false) setError('تعذر تسجيل قرار السؤال: '+(rpcError?.message||data?.error||''))
+    else setNotice(decision==='approved'?'تم اعتماد السؤال بشرياً.':'تم حفظ قرار مراجعة السؤال.')
+    const refreshed=await supabase.from('test_questions').select('id,question_text,question_type,options,correct_answer,points,time_limit_seconds,difficulty_level,ai_review_status,ai_review_notes,is_active,requires_manual_grading,grading_rubric').eq('test_id',testId).order('sort_order')
+    if (!refreshed.error) setQuestions(refreshed.data||[])
     await load(); setBusy(false)
   }
 
