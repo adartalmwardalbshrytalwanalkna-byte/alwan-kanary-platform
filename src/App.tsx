@@ -982,15 +982,23 @@ function App() {
     }
     setDashboardLoading(true)
     void refreshDashboard()
-    const refreshTimer = window.setInterval(() => { void refreshDashboard() }, 15000)
+    // Realtime changes are coalesced to avoid repeated dashboard RPCs during a burst of writes.
+    let refreshDebounce: number | undefined
+    const scheduleDashboardRefresh = () => {
+      if (refreshDebounce !== undefined) window.clearTimeout(refreshDebounce)
+      refreshDebounce = window.setTimeout(() => { void refreshDashboard() }, 250)
+    }
+    // Realtime is the fast path; a slower poll is retained as a recovery fallback.
+    const refreshTimer = window.setInterval(() => { void refreshDashboard() }, 30000)
     const channel = supabase.channel('hr-admin-live-updates')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'test_attempts' }, () => { void refreshDashboard() })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'applicants' }, () => { void refreshDashboard() })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'applicant_documents' }, () => { void refreshDashboard() })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'test_attempts' }, scheduleDashboardRefresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'applicants' }, scheduleDashboardRefresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'applicant_documents' }, scheduleDashboardRefresh)
       .subscribe()
     return () => {
       cancelled = true
       window.clearInterval(refreshTimer)
+      if (refreshDebounce !== undefined) window.clearTimeout(refreshDebounce)
       void supabase!.removeChannel(channel)
     }
   }, [screen, adminAuthorized])
