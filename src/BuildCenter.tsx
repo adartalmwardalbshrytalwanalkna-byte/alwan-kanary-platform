@@ -57,6 +57,11 @@ export default function BuildCenter() {
   const [suggestion,setSuggestion] = useState('')
   const [files,setFiles] = useState<File[]>([])
   const [questions,setQuestions] = useState<any[]>([])
+  const [questionSearch,setQuestionSearch] = useState('')
+  const [questionNotes,setQuestionNotes] = useState<Record<string,string>>({})
+  const [questionRecommendations,setQuestionRecommendations] = useState<Record<string,string>>({})
+  const [questionFiles,setQuestionFiles] = useState<Record<string,File[]>>({})
+  const [questionReviewBusy,setQuestionReviewBusy] = useState('')
   const [bankQuery,setBankQuery] = useState('')
   const [bankDraftQuery,setBankDraftQuery] = useState('')
   const [bankStatus,setBankStatus] = useState('all')
@@ -182,6 +187,13 @@ export default function BuildCenter() {
       return matchesText && matchesStatus && matchesSpecialty
     })
   },[tests,bankQuery,bankStatus,specialtyFilter])
+  const filteredPreviewQuestions = useMemo(()=>{
+    const needle=normalizeArabicSearch(questionSearch)
+    if(!needle) return questions
+    return questions.filter((question:any,index:number)=>
+      normalizeArabicSearch([index+1,question.question_text,question.difficulty_level,question.ai_review_status,...(Array.isArray(question.options)?question.options.map((o:any)=>formatValue(o)):[])].join(' ')).includes(needle)
+    )
+  },[questions,questionSearch])
   const submitBankSearch = () => setBankQuery(bankDraftQuery.trim())
   const clearBankSearch = () => { setBankDraftQuery(''); setBankQuery(''); setBankStatus('all'); setSpecialtyFilter('all') }
   const selectedTest = tests.find((test:any)=>test.test_id===testId)
@@ -289,6 +301,45 @@ export default function BuildCenter() {
     await load(); setBusy(false)
   }
 
+  const submitQuestionReview = async (question:any) => {
+    if(!supabase||busy||questionReviewBusy) return
+    const questionNote=(questionNotes[question.id]||'').trim()
+    const recommendation=(questionRecommendations[question.id]||'').trim()
+    const selectedFiles=questionFiles[question.id]||[]
+    if(questionNote.length<5){setError('اكتب ملاحظة واضحة لهذا السؤال لا تقل عن خمسة أحرف.');return}
+    if(selectedFiles.some(file=>file.size>fileLimit)){setError('حجم كل مرفق يجب ألا يتجاوز 25 ميجابايت.');return}
+    setQuestionReviewBusy(question.id);setError('');setNotice('')
+    const {data,error:rpcError}=await supabase.rpc('submit_admin_exam_ai_review',{
+      p_test_id:testId,p_review_scope:'question',p_question_id:question.id,
+      p_rating:null,p_note:questionNote,
+      p_suggested_change:recommendation||null
+    })
+    if(rpcError||!data?.workflow_id){
+      setError('تعذر إرسال ملاحظة السؤال إلى مركز المعالجة: '+(rpcError?.message||'لم يرجع النظام رقم الطلب.'))
+      setQuestionReviewBusy('');return
+    }
+    const {data:userData}=await supabase.auth.getUser()
+    if(!userData.user){setError('انتهت جلسة المدير. أعد تسجيل الدخول لإكمال رفع المرفقات.');setQuestionReviewBusy('');return}
+    const workflowId=String(data.workflow_id), uploadErrors:string[]=[]
+    for(const file of selectedFiles){
+      const safeName=file.name.replace(/[^\\p{L}\\p{N}._-]/gu,'_')
+      const path=userData.user.id+'/'+workflowId+'/'+crypto.randomUUID()+'-'+safeName
+      const uploaded=await supabase.storage.from('admin-ai-review-files').upload(path,file,{upsert:false,contentType:file.type||'application/octet-stream'})
+      if(uploaded.error){uploadErrors.push(file.name+': '+uploaded.error.message);continue}
+      const saved=await supabase.from('admin_exam_ai_review_attachments').insert({
+        workflow_id:workflowId,uploaded_by:userData.user.id,file_name:file.name,file_path:path,
+        mime_type:file.type||null,size_bytes:file.size
+      })
+      if(saved.error) uploadErrors.push(file.name+': تعذر حفظ سجل الملف.')
+    }
+    setQuestionNotes(old=>({...old,[question.id]:''}))
+    setQuestionRecommendations(old=>({...old,[question.id]:''}))
+    setQuestionFiles(old=>({...old,[question.id]:[]}))
+    setNotice('تم إرسال ملاحظة السؤال رقم '+(questions.findIndex((q:any)=>q.id===question.id)+1)+' إلى مركز المعالجة وربطها بالنموذج. '+(uploadErrors.length?'تعذر رفع بعض المرفقات: '+uploadErrors.join(' | '):''))
+    await load()
+    setQuestionReviewBusy('')
+  }
+
   const beginQuestionEdit = (question:any) => {
     setEditingQuestionId(question.id)
     setEditQuestionText(String(question.question_text||''))
@@ -381,6 +432,12 @@ export default function BuildCenter() {
         <header><div><h4><ListChecks size={18}/> معاينة النموذج</h4><b>{selectedTest?.title||'نموذج الاختبار'}</b><small>{selectedTest?.variant_group||''}</small></div><button type="button" className="build-center-preview-close" onClick={()=>setPreviewOpen(false)}><X size={16}/> إغلاق المعاينة</button></header>
         {previewLoading?<p className="build-center-empty"><RefreshCw size={16} className="build-center-spin"/> جارٍ تحميل أسئلة النموذج...</p>:previewError?<p className="build-center-error-text">{previewError}</p>:!questions.length?<p className="build-center-empty">لا توجد أسئلة متاحة للمعاينة في هذا النموذج.</p>:
           <><div className="build-center-preview-summary"><span>{questions.length} سؤالاً</span><span>{questions.filter(q=>q.is_active).length} مفعّل</span><span>{questions.reduce((sum,q)=>sum+Number(q.points||0),0)} درجة</span></div>
+          <div className="build-center-question-search">
+            <Search size={18}/>
+            <input value={questionSearch} onChange={e=>setQuestionSearch(e.target.value)} placeholder="ابحث داخل أسئلة هذا النموذج..." aria-label="البحث داخل أسئلة النموذج"/>
+            <span>{filteredPreviewQuestions.length} / {questions.length}</span>
+            {questionSearch&&<button type="button" onClick={()=>setQuestionSearch('')} aria-label="مسح البحث"><X size={15}/></button>}
+          </div>
           {editingQuestionId&&<div className="build-center-question-editor">
             <header><h4>تعديل السؤال قبل الاعتماد</h4><button type="button" onClick={()=>setEditingQuestionId('')}><X size={16}/> إلغاء</button></header>
             <label>نص السؤال<textarea rows={4} value={editQuestionText} onChange={e=>setEditQuestionText(e.target.value)}/></label>
@@ -390,13 +447,24 @@ export default function BuildCenter() {
             <label>معيار التصحيح<textarea rows={3} value={editRubric} onChange={e=>setEditRubric(e.target.value)}/></label>
             <button type="button" className="build-center-primary" disabled={busy} onClick={()=>void saveQuestionEdit()}>{busy?'جارٍ الحفظ...':'حفظ التعديل وإعادته للمراجعة'}</button>
           </div>}
-          <div className="build-center-question-list">{questions.map((question:any,index:number)=><article key={question.id}>
-            <header><b>السؤال {index+1}</b><span>{question.difficulty_level||'مستوى غير محدد'}</span><span>{question.is_active?'مفعّل':'غير مفعّل'}</span></header>
+          <div className="build-center-question-list">{filteredPreviewQuestions.map((question:any)=><article key={question.id}>
+            {(() => { const index=questions.findIndex((item:any)=>item.id===question.id); return null })()}
+            <header><b>السؤال {questions.findIndex((item:any)=>item.id===question.id)+1}</b><span>{question.difficulty_level||'مستوى غير محدد'}</span><span>{question.is_active?'مفعّل':'غير مفعّل'}</span></header>
             <p className="build-center-question-text">{question.question_text||'نص السؤال غير متوفر'}</p>
             {Array.isArray(question.options)&&question.options.length>0?<ol className="build-center-options">{question.options.map((option:any,i:number)=><li key={i}>{formatValue(option)}</li>)}</ol>:<p className="build-center-no-options">سؤال مقالي أو لا يحتوي على خيارات متعددة.</p>}
             <div className="build-center-question-meta"><span>الإجابة النموذجية: <b>{formatValue(question.correct_answer)}</b></span><span>الدرجة: {Number(question.points||0)}</span><span><Clock3 size={13}/> {question.time_limit_seconds?Math.floor(question.time_limit_seconds/60)+' د '+question.time_limit_seconds%60+' ث':'دون زمن محدد'}</span>{question.requires_manual_grading&&<span>يحتاج تصحيحاً يدوياً</span>}</div>
             {(question.ai_review_status||question.ai_review_notes)&&<div className="build-center-question-ai"><b>حالة المراجعة:</b> {question.ai_review_status==='human_approved'?'معتمد بشرياً':question.ai_review_status==='needs_human_review'?'بانتظار الاعتماد البشري':question.ai_review_status==='needs_revision'?'يحتاج تعديلاً':question.ai_review_status==='rejected'?'مرفوض':question.ai_review_status||'ملاحظة'} {question.ai_review_notes||''}</div>}
             {question.grading_rubric&&<details><summary>معيار التصحيح</summary><p>{question.grading_rubric}</p></details>}
+            <section className="build-center-inline-review">
+              <h5><Search size={15}/> مراجعة هذا السؤال ورفع التوصيات</h5>
+              <label>الملاحظة المهمة<textarea rows={2} maxLength={3000} value={questionNotes[question.id]||''} onChange={e=>setQuestionNotes(old=>({...old,[question.id]:e.target.value}))} placeholder="حدد موضع الخلل أو الغموض أو التكرار أو ضعف الخيارات..."/></label>
+              <label>التوصية أو التعديل المقترح<textarea rows={2} maxLength={3000} value={questionRecommendations[question.id]||''} onChange={e=>setQuestionRecommendations(old=>({...old,[question.id]:e.target.value}))} placeholder="اكتب الإجراء المطلوب لتحسين السؤال ورفع جودته..."/></label>
+              <label className="build-center-inline-files"><span><Upload size={15}/> إرفاق ملف أو صورة لهذا السؤال</span><input type="file" multiple accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp" onChange={e=>setQuestionFiles(old=>({...old,[question.id]:Array.from(e.target.files||[])}))}/></label>
+              {(questionFiles[question.id]||[]).length>0&&<small>{(questionFiles[question.id]||[]).map(file=>file.name).join('، ')}</small>}
+              <button type="button" className="build-center-inline-submit" disabled={!!questionReviewBusy||busy} onClick={()=>void submitQuestionReview(question)}>
+                <Send size={15}/>{questionReviewBusy===question.id?'جارٍ الإرسال...':'رفع الملاحظة والتوصية إلى مركز المعالجة'}
+              </button>
+            </section>
             <div className="build-center-question-actions">
               <button type="button" disabled={busy} onClick={()=>beginQuestionEdit(question)}><FileText size={14}/> تعديل السؤال</button>
               <button type="button" disabled={busy||question.ai_review_status==='human_approved'} onClick={()=>void recordQuestionDecision(question.id,'approved')}><ShieldCheck size={14}/> اعتماد السؤال</button>
