@@ -22,6 +22,18 @@ const statusClass: Record<string,string> = {
   published:'review', human_approved:'done', rejected:'danger', failed:'danger'
 }
 const fileLimit = 25 * 1024 * 1024
+
+const specialtyLabels:Record<string,string> = {
+  accounting:'المحاسبة',business_admin:'إدارة الأعمال',data_entry:'إدخال البيانات',drivers:'القيادة',
+  electrical_maintenance:'الصيانة الكهربائية',financial_audit:'التدقيق المالي',food_technology:'الجودة والكيمياء والهندسة الغذائية',
+  forklift:'تشغيل الرافعات الشوكية',human_resources:'الموارد البشرية',hvac_refrigeration:'التكييف والتبريد',
+  industrial_control:'التحكم الصناعي',industrial_security:'الأمن الصناعي',industrial_security_v2:'الأمن الصناعي',
+  it_networks:'تقنية المعلومات والشبكات',it_specialist_v1:'مختص تقنية المعلومات',legal:'القانون',
+  machine_operators:'تشغيل المكائن',mechanical_maintenance:'الصيانة الميكانيكية',mechatronics:'الميكاترونكس',
+  production:'الإنتاج',quality:'مراقبة الجودة',sales:'المبيعات',security_guard:'حراسة البوابات',
+  security_guard_v2:'حراسة البوابات',supervision_control:'الإشراف والرقابة',warehouse:'المخازن'
+}
+const specialtyName=(group:string,title='')=>specialtyLabels[group]||title.replace(/^اختبار القبول التخصصي\s*[–-]\s*/,'').replace(/^اختبار القبول الوظيفي\s*-\s*/,'').replace(/\s*[—-]\s*النموذج.*$/,'')||'تخصص غير مصنف'
 const normalizeArabicSearch = (value:string) => value.toLocaleLowerCase('ar').normalize('NFKD').replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/ئ/g,'ي').replace(/ؤ/g,'و').trim()
 
 export default function BuildCenter() {
@@ -48,6 +60,7 @@ export default function BuildCenter() {
   const [bankQuery,setBankQuery] = useState('')
   const [bankDraftQuery,setBankDraftQuery] = useState('')
   const [bankStatus,setBankStatus] = useState('all')
+  const [specialtyFilter,setSpecialtyFilter] = useState('all')
   const [previewOpen,setPreviewOpen] = useState(false)
   const [previewLoading,setPreviewLoading] = useState(false)
   const [previewError,setPreviewError] = useState('')
@@ -155,14 +168,15 @@ export default function BuildCenter() {
   const filteredTests = useMemo(()=>{
     const needle=normalizeArabicSearch(bankQuery)
     return tests.filter((test:any)=>{
-      const title=normalizeArabicSearch(String(test.title||'')+' '+String(test.variant_group||''))
+      const title=normalizeArabicSearch(String(test.title||'')+' '+String(test.variant_group||'')+' '+specialtyName(String(test.variant_group||''),String(test.title||'')))
       const matchesText=!needle || title.includes(needle)
       const matchesStatus=bankStatus==='all' || (bankStatus==='active'?test.is_active===true:test.is_active!==true)
-      return matchesText && matchesStatus
+      const matchesSpecialty=specialtyFilter==='all'||test.variant_group===specialtyFilter
+      return matchesText && matchesStatus && matchesSpecialty
     })
-  },[tests,bankQuery,bankStatus])
+  },[tests,bankQuery,bankStatus,specialtyFilter])
   const submitBankSearch = () => setBankQuery(bankDraftQuery.trim())
-  const clearBankSearch = () => { setBankDraftQuery(''); setBankQuery(''); setBankStatus('all') }
+  const clearBankSearch = () => { setBankDraftQuery(''); setBankQuery(''); setBankStatus('all'); setSpecialtyFilter('all') }
   const selectedTest = tests.find((test:any)=>test.test_id===testId)
   const formatValue = (value:any):string => {
     if (value===null || value===undefined || value==='') return 'غير محدد'
@@ -332,6 +346,13 @@ export default function BuildCenter() {
           <button type="button" className="build-center-search-button" onClick={submitBankSearch} disabled={loading}><Search size={16}/> بحث</button>
           <button type="button" className="build-center-search-clear" onClick={clearBankSearch} disabled={!bankDraftQuery&&!bankQuery&&bankStatus==='all'}><X size={15}/> مسح</button>
         </div>
+        <div className="build-center-filter-row build-center-specialty-row">
+          <label htmlFor="build-center-specialty"><BookOpen size={16}/> اختر التخصص</label>
+          <select id="build-center-specialty" value={specialtyFilter} onChange={e=>setSpecialtyFilter(e.target.value)}>
+            <option value="all">جميع التخصصات ({new Set(tests.map((t:any)=>t.variant_group).filter(Boolean)).size})</option>
+            {[...new Set(tests.map((t:any)=>String(t.variant_group||'')).filter(Boolean))].sort((a,b)=>specialtyName(a).localeCompare(specialtyName(b),'ar')).map(group=><option key={group} value={group}>{specialtyName(group)} · {tests.filter((t:any)=>t.variant_group===group).length} نماذج</option>)}
+          </select>
+        </div>
         <div className="build-center-filter-row">
           <label htmlFor="build-center-bank-status"><Filter size={16}/> تصفية النماذج</label>
           <select id="build-center-bank-status" value={bankStatus} onChange={e=>setBankStatus(e.target.value)}><option value="all">كل النماذج</option><option value="active">النماذج المفعّلة</option><option value="inactive">النماذج غير المفعّلة</option></select>
@@ -340,11 +361,11 @@ export default function BuildCenter() {
       <p className="build-center-search-results" role="status" aria-live="polite">{loading?'جارٍ تحديث النتائج...':'نتيجة البحث: '+filteredTests.length+' من أصل '+tests.length+' نموذجاً'}{bankQuery?' · البحث عن: '+bankQuery:''}</p>
       {loading?<p className="build-center-empty">جارٍ تحميل مكتبة النماذج...</p>:!filteredTests.length?<div className="build-center-no-results"><Search size={24}/><b>لم نعثر على نموذج مطابق</b><span>جرّب كتابة جزء من اسم التخصص، أو اضغط «مسح» لعرض جميع النماذج.</span><button type="button" onClick={clearBankSearch}>عرض جميع النماذج</button></div>:
         <div className="build-center-test-library">{filteredTests.map((test:any)=><article key={test.test_id} className={test.test_id===testId?'selected':''}>
-          <div className="build-center-test-info"><b>{test.title||'نموذج دون عنوان'}</b><small>{test.variant_group||'دون تصنيف تخصصي'}</small><span className={'build-center-status '+(test.is_active?'done':'pending')}>{test.is_active?'مفعّل':'غير مفعّل'}</span>
+          <div className="build-center-test-info"><b>{test.title||'نموذج دون عنوان'}</b><small>{specialtyName(String(test.variant_group||''),String(test.title||''))} · {test.variant_group||'دون رمز تخصص'}</small><span className={'build-center-status '+(test.is_active?'done':'pending')}>{test.is_active?'مفعّل':'غير مفعّل'}</span>
             {modelApprovals[test.test_id]&&<span className={'build-center-status '+(modelApprovals[test.test_id].decision==='approved'?'done':'danger')}>{modelApprovals[test.test_id].decision==='approved'?'اعتماد بشري مسجل':'أعيد للمراجعة'}</span>}
           </div>
           <div className="build-center-test-actions">
-            <button type="button" onClick={()=>openTestPreview(test.test_id)}><Eye size={16}/> معاينة الأسئلة</button>
+            <button type="button" onClick={()=>openTestPreview(test.test_id)}><Eye size={16}/> اختيار النموذج ومعاينة أسئلته</button>
             <button type="button" disabled={busy} onClick={()=>void recordModelDecision(test.test_id,'approved')}><ShieldCheck size={15}/> اعتماد النموذج</button>
             <button type="button" disabled={busy} onClick={()=>void recordModelDecision(test.test_id,'revision_requested')}>إرجاع للتعديل</button>
           </div>
