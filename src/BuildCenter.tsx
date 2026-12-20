@@ -22,6 +22,7 @@ const statusClass: Record<string,string> = {
   published:'review', human_approved:'done', rejected:'danger', failed:'danger'
 }
 const fileLimit = 25 * 1024 * 1024
+const normalizeArabicSearch = (value:string) => value.toLocaleLowerCase('ar').normalize('NFKD').replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/ئ/g,'ي').replace(/ؤ/g,'و').trim()
 
 export default function BuildCenter() {
   const [workflows,setWorkflows] = useState<Workflow[]>([])
@@ -45,6 +46,7 @@ export default function BuildCenter() {
   const [files,setFiles] = useState<File[]>([])
   const [questions,setQuestions] = useState<any[]>([])
   const [bankQuery,setBankQuery] = useState('')
+  const [bankDraftQuery,setBankDraftQuery] = useState('')
   const [bankStatus,setBankStatus] = useState('all')
   const [previewOpen,setPreviewOpen] = useState(false)
   const [previewError,setPreviewError] = useState('')
@@ -111,12 +113,17 @@ export default function BuildCenter() {
     const matchesText=!query.trim() || (w.note+' '+(w.suggested_change||'')+' '+title).toLocaleLowerCase('ar').includes(query.trim().toLocaleLowerCase('ar'))
     return matchesText && (statusFilter==='all'||w.status===statusFilter)
   }),[workflows,tests,query,statusFilter])
-  const filteredTests = useMemo(()=>tests.filter((test:any)=>{
-    const title=String(test.title||'')+' '+String(test.variant_group||'')
-    const matchesText=!bankQuery.trim() || title.toLocaleLowerCase('ar').includes(bankQuery.trim().toLocaleLowerCase('ar'))
-    const matchesStatus=bankStatus==='all' || (bankStatus==='active'?test.is_active===true:test.is_active!==true)
-    return matchesText && matchesStatus
-  }),[tests,bankQuery,bankStatus])
+  const filteredTests = useMemo(()=>{
+    const needle=normalizeArabicSearch(bankQuery)
+    return tests.filter((test:any)=>{
+      const title=normalizeArabicSearch(String(test.title||'')+' '+String(test.variant_group||''))
+      const matchesText=!needle || title.includes(needle)
+      const matchesStatus=bankStatus==='all' || (bankStatus==='active'?test.is_active===true:test.is_active!==true)
+      return matchesText && matchesStatus
+    })
+  },[tests,bankQuery,bankStatus])
+  const submitBankSearch = () => setBankQuery(bankDraftQuery.trim())
+  const clearBankSearch = () => { setBankDraftQuery(''); setBankQuery(''); setBankStatus('all') }
   const selectedTest = tests.find((test:any)=>test.test_id===testId)
   const formatValue = (value:any):string => {
     if (value===null || value===undefined || value==='') return 'غير محدد'
@@ -250,10 +257,18 @@ export default function BuildCenter() {
       <div className="build-center-card-title"><h3><BookOpen size={19}/> مكتبة نماذج الاختبارات والمراجعة النهائية</h3><span>{tests.length} نموذجاً · {tests.filter((t:any)=>t.is_active).length} مفعّل</span></div>
       <p className="build-center-library-intro">استعرض جميع النماذج حسب التخصص، وافتح الأسئلة والخيارات والإجابات النموذجية والدرجات والأزمنة قبل اتخاذ قرار الاعتماد البشري.</p>
       <div className="build-center-filters">
-        <label><Search size={16}/><input value={bankQuery} onChange={e=>setBankQuery(e.target.value)} placeholder="ابحث باسم النموذج أو التخصص"/></label>
-        <select value={bankStatus} onChange={e=>setBankStatus(e.target.value)}><option value="all">كل النماذج</option><option value="active">النماذج المفعّلة</option><option value="inactive">النماذج غير المفعّلة</option></select>
+        <div className="build-center-search-row">
+          <label className="build-center-search-field"><Search size={19}/><input value={bankDraftQuery} onChange={e=>setBankDraftQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();submitBankSearch()}}} placeholder="اكتب اسم التخصص أو النموذج مثل: محاسبة" aria-label="البحث في نماذج الاختبارات"/></label>
+          <button type="button" className="build-center-search-button" onClick={submitBankSearch} disabled={loading}><Search size={16}/> بحث</button>
+          <button type="button" className="build-center-search-clear" onClick={clearBankSearch} disabled={!bankDraftQuery&&!bankQuery&&bankStatus==='all'}><X size={15}/> مسح</button>
+        </div>
+        <div className="build-center-filter-row">
+          <label htmlFor="build-center-bank-status"><Filter size={16}/> تصفية النماذج</label>
+          <select id="build-center-bank-status" value={bankStatus} onChange={e=>setBankStatus(e.target.value)}><option value="all">كل النماذج</option><option value="active">النماذج المفعّلة</option><option value="inactive">النماذج غير المفعّلة</option></select>
+        </div>
       </div>
-      {loading?<p className="build-center-empty">جارٍ تحميل مكتبة النماذج...</p>:!filteredTests.length?<p className="build-center-empty">لا توجد نماذج تطابق البحث أو الفلتر.</p>:
+      <p className="build-center-search-results" role="status" aria-live="polite">{loading?'جارٍ تحديث النتائج...':'نتيجة البحث: '+filteredTests.length+' من أصل '+tests.length+' نموذجاً'}{bankQuery?' · البحث عن: '+bankQuery:''}</p>
+      {loading?<p className="build-center-empty">جارٍ تحميل مكتبة النماذج...</p>:!filteredTests.length?<div className="build-center-no-results"><Search size={24}/><b>لم نعثر على نموذج مطابق</b><span>جرّب كتابة جزء من اسم التخصص، أو اضغط «مسح» لعرض جميع النماذج.</span><button type="button" onClick={clearBankSearch}>عرض جميع النماذج</button></div>:
         <div className="build-center-test-library">{filteredTests.map((test:any)=><article key={test.test_id} className={test.test_id===testId?'selected':''}>
           <div className="build-center-test-info"><b>{test.title||'نموذج دون عنوان'}</b><small>{test.variant_group||'دون تصنيف تخصصي'}</small><span className={'build-center-status '+(test.is_active?'done':'pending')}>{test.is_active?'مفعّل':'غير مفعّل'}</span>
             {modelApprovals[test.test_id]&&<span className={'build-center-status '+(modelApprovals[test.test_id].decision==='approved'?'done':'danger')}>{modelApprovals[test.test_id].decision==='approved'?'اعتماد بشري مسجل':'أعيد للمراجعة'}</span>}
