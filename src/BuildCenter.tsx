@@ -1,0 +1,189 @@
+import { useEffect, useMemo, useState } from 'react'
+import { Activity, AlertCircle, CheckCircle2, Clock3, FileText, Filter, RefreshCw, Search, Send, ShieldCheck, Sparkles, Upload, X } from 'lucide-react'
+import { supabase } from './lib/supabase'
+import './BuildCenter.css'
+
+type Workflow = {
+  id: string; test_id: string; question_id: string | null; review_scope: string; rating: number | null
+  note: string; suggested_change: string | null; status: string; created_at: string
+  ai_model?: string | null; ai_analysis?: any; error_message?: string | null
+  execution_approved_at?: string | null; publish_approved_at?: string | null; published_at?: string | null
+}
+type Attachment = { id: string; workflow_id: string; file_name: string; file_path: string; mime_type: string | null; size_bytes: number | null; created_at: string }
+
+const statusLabels: Record<string,string> = {
+  awaiting_execution_approval:'بانتظار اعتماد بدء المعالجة', ai_processing:'قيد المعالجة بالذكاء الاصطناعي',
+  awaiting_publish_approval:'بانتظار اعتماد النشر', published:'بانتظار الاعتماد البشري النهائي',
+  human_approved:'معتمد بشرياً', rejected:'مرفوض', failed:'تعذرت المعالجة'
+}
+const statusClass: Record<string,string> = {
+  awaiting_execution_approval:'pending', ai_processing:'processing', awaiting_publish_approval:'pending',
+  published:'review', human_approved:'done', rejected:'danger', failed:'danger'
+}
+const fileLimit = 25 * 1024 * 1024
+
+export default function BuildCenter() {
+  const [workflows,setWorkflows] = useState<Workflow[]>([])
+  const [tests,setTests] = useState<any[]>([])
+  const [attachments,setAttachments] = useState<Record<string,Attachment[]>>({})
+  const [signedUrls,setSignedUrls] = useState<Record<string,string>>({})
+  const [loading,setLoading] = useState(true)
+  const [busy,setBusy] = useState(false)
+  const [notice,setNotice] = useState('')
+  const [error,setError] = useState('')
+  const [query,setQuery] = useState('')
+  const [statusFilter,setStatusFilter] = useState('all')
+  const [scope,setScope] = useState('model')
+  const [testId,setTestId] = useState('')
+  const [questionId,setQuestionId] = useState('')
+  const [rating,setRating] = useState('')
+  const [note,setNote] = useState('')
+  const [suggestion,setSuggestion] = useState('')
+  const [files,setFiles] = useState<File[]>([])
+
+  const load = async () => {
+    if (!supabase) { setError('اتصال قاعدة البيانات غير متاح.'); setLoading(false); return }
+    setLoading(true); setError('')
+    const [w,t] = await Promise.all([
+      supabase.rpc('get_admin_exam_ai_review_workflows'),
+      supabase.from('tests').select('test_id,title,variant_group').order('title')
+    ])
+    if (w.error) setError('تعذر تحميل سجل المعالجة: '+w.error.message)
+    else setWorkflows((w.data||[]) as Workflow[])
+    if (t.error) setError(old=>old || 'تعذر تحميل نماذج الاختبارات: '+t.error.message)
+    else { setTests(t.data||[]); if (!testId && t.data?.length) setTestId(t.data[0].test_id) }
+    if (!w.error && w.data?.length) {
+      const ids=(w.data as Workflow[]).map(x=>x.id)
+      const a=await supabase.from('admin_exam_ai_review_attachments').select('*').in('workflow_id',ids).order('created_at',{ascending:false})
+      if (!a.error) {
+        const grouped:Record<string,Attachment[]>={}
+        for (const item of (a.data||[]) as Attachment[]) (grouped[item.workflow_id] ||= []).push(item)
+        setAttachments(grouped)
+      }
+    }
+    setLoading(false)
+  }
+  useEffect(()=>{ void load() },[])
+
+  const filtered = useMemo(()=>workflows.filter(w=>{
+    const title=tests.find(t=>t.test_id===w.test_id)?.title||''
+    const matchesText=!query.trim() || (w.note+' '+(w.suggested_change||'')+' '+title).toLocaleLowerCase('ar').includes(query.trim().toLocaleLowerCase('ar'))
+    return matchesText && (statusFilter==='all'||w.status===statusFilter)
+  }),[workflows,tests,query,statusFilter])
+  const counts = useMemo(()=>({
+    total:workflows.length, waiting:workflows.filter(w=>['awaiting_execution_approval','awaiting_publish_approval'].includes(w.status)).length,
+    processing:workflows.filter(w=>w.status==='ai_processing').length,
+    human:workflows.filter(w=>w.status==='published').length,
+    done:workflows.filter(w=>w.status==='human_approved').length
+  }),[workflows])
+
+  const submit = async () => {
+    if (!supabase || busy) return
+    if (!testId) { setError('اختر نموذج الاختبار أولاً.'); return }
+    if (note.trim().length<5) { setError('اكتب ملاحظة واضحة لا تقل عن خمسة أحرف.'); return }
+    if (scope==='question' && !questionId) { setError('اختر السؤال الذي تريد مراجعته.'); return }
+    if (files.some(f=>f.size>fileLimit)) { setError('حجم كل ملف يجب ألا يتجاوز 25 ميجابايت.'); return }
+    setBusy(true); setError(''); setNotice('')
+    const {data,error:rpcError}=await supabase.rpc('submit_admin_exam_ai_review',{
+      p_test_id:testId,p_review_scope:scope,p_question_id:scope==='question'?questionId:null,
+      p_rating:rating?Number(rating):null,p_note:note.trim(),p_suggested_change:suggestion.trim()||null
+    })
+    if (rpcError || !data?.workflow_id) { setError('تعذر رفع طلب المراجعة: '+(rpcError?.message||'لم يرجع النظام رقم الطلب.')); setBusy(false); return }
+    const {data:userData}=await supabase.auth.getUser()
+    const workflowId=String(data.workflow_id)
+    const uploadErrors:string[]=[]
+    for (const file of files) {
+      const safeName=file.name.replace(/[^\p{L}\p{N}._-]/gu,'_')
+      const path=userData.user!.id+'/'+workflowId+'/'+crypto.randomUUID()+'-'+safeName
+      const uploaded=await supabase.storage.from('admin-ai-review-files').upload(path,file,{upsert:false,contentType:file.type||'application/octet-stream'})
+      if (uploaded.error) { uploadErrors.push(file.name+': '+uploaded.error.message); continue }
+      const saved=await supabase.from('admin_exam_ai_review_attachments').insert({
+        workflow_id:workflowId,uploaded_by:userData.user!.id,file_name:file.name,file_path:path,mime_type:file.type||null,size_bytes:file.size
+      })
+      if (saved.error) uploadErrors.push(file.name+': تعذر حفظ سجل الملف.')
+    }
+    setNote(''); setSuggestion(''); setRating(''); setFiles([]); setQuestionId('')
+    setNotice(uploadErrors.length?'تم إنشاء طلب المراجعة، لكن تعذر إرفاق بعض الملفات: '+uploadErrors.join('، '):'تم رفع الملاحظة والتوصية وإنشاء طلب مراجعة جديد بنجاح.')
+    await load(); setBusy(false)
+  }
+
+  const approve = async (id:string, action:'publish'|'human') => {
+    if (!supabase || busy) return
+    const promptText=action==='publish'
+      ? 'سيتم تطبيق المقترحات المحللة على الأسئلة مع إبقائها غير مفعّلة حتى الاعتماد البشري. هل تريد المتابعة؟'
+      : 'هذا اعتماد بشري نهائي للأسئلة المعدلة. هل راجعت المحتوى والتغييرات؟'
+    if (!window.confirm(promptText)) return
+    setBusy(true); setError(''); setNotice('')
+    const fn=action==='publish'?'approve_admin_exam_ai_review_publish':'approve_admin_exam_ai_review_human'
+    const {data,error:rpcError}=await supabase.rpc(fn,{p_workflow_id:id})
+    if (rpcError || data?.success===false) setError('تعذر تنفيذ الاعتماد: '+(rpcError?.message||data?.error||'تحقق من حالة الطلب.'))
+    else setNotice(action==='publish'?'تم تطبيق المقترحات. ما زال الاعتماد البشري النهائي مطلوباً قبل تفعيل الأسئلة.':'تم تسجيل الاعتماد البشري النهائي بنجاح.')
+    await load(); setBusy(false)
+  }
+
+  const openAttachment = async (file:Attachment) => {
+    if (!supabase) return
+    const {data,error:linkError}=await supabase.storage.from('admin-ai-review-files').createSignedUrl(file.file_path,300)
+    if (linkError || !data?.signedUrl) { setError('تعذر فتح الملف: '+(linkError?.message||'')); return }
+    setSignedUrls(old=>({...old,[file.id]:data.signedUrl}))
+    window.open(data.signedUrl,'_blank','noopener,noreferrer')
+  }
+
+  return <section className="build-center" dir="rtl">
+    <header className="build-center-hero">
+      <div className="build-center-hero-icon"><Sparkles size={30}/></div>
+      <div><span>مركز المراجعة والإدارة الذكية</span><h2>مركز المعالجة بالذكاء الاصطناعي</h2><p>متابعة طلبات مراجعة نماذج الاختبارات، الملاحظات، التوصيات، واعتمادات النشر والاعتماد البشري.</p></div>
+      <button type="button" onClick={()=>void load()} disabled={loading}><RefreshCw size={17}/> تحديث السجل</button>
+    </header>
+
+    <div className="build-center-stats">
+      <article><span>إجمالي الطلبات</span><b>{counts.total}</b></article>
+      <article><span>بانتظار الإجراء</span><b>{counts.waiting}</b></article>
+      <article><span>قيد المعالجة</span><b>{counts.processing}</b></article>
+      <article><span>بانتظار الاعتماد البشري</span><b>{counts.human}</b></article>
+      <article><span>اعتماد بشري مكتمل</span><b>{counts.done}</b></article>
+    </div>
+
+    {(error||notice)&&<div className={error?'build-center-alert error':'build-center-alert success'} role="status">{error?<AlertCircle size={18}/>:<CheckCircle2 size={18}/>}<span>{error||notice}</span><button type="button" onClick={()=>{setError('');setNotice('')}} aria-label="إغلاق"><X size={16}/></button></div>}
+
+    <div className="build-center-grid">
+      <section className="build-center-card">
+        <div className="build-center-card-title"><h3><Send size={18}/> رفع ملاحظة أو توصية جديدة</h3><span>تُسجل باسم المدير</span></div>
+        <label>نموذج الاختبار<select value={testId} onChange={e=>{setTestId(e.target.value);setQuestionId('')}}><option value="">اختر النموذج</option>{tests.map(t=><option key={t.test_id} value={t.test_id}>{t.variant_group?t.variant_group+' — ':''}{t.title}</option>)}</select></label>
+        <label>نطاق المراجعة<select value={scope} onChange={e=>setScope(e.target.value)}><option value="model">النموذج كاملاً</option><option value="question">سؤال محدد</option></select></label>
+        {scope==='question'&&<label>السؤال<select value={questionId} onChange={e=>setQuestionId(e.target.value)}><option value="">اختر السؤال</option>{/* question list is fetched on demand below */}</select><small>اختر «النموذج كاملاً» أو انتقل لمعاينة الاختبار لتحديد السؤال.</small></label>}
+        <label>تقييم الجودة<select value={rating} onChange={e=>setRating(e.target.value)}><option value="">بدون تقييم رقمي</option><option value="1">1 — ضعيف جداً</option><option value="2">2 — ضعيف</option><option value="3">3 — متوسط</option><option value="4">4 — جيد</option><option value="5">5 — ممتاز</option></select></label>
+        <label>الملاحظة الإدارية<textarea rows={4} maxLength={5000} value={note} onChange={e=>setNote(e.target.value)} placeholder="اكتب الخلل أو الملاحظة أو سبب طلب المعالجة..." /></label>
+        <label>التوصية أو التعديل المطلوب<textarea rows={3} maxLength={5000} value={suggestion} onChange={e=>setSuggestion(e.target.value)} placeholder="اكتب التوصية أو التعديل المقترح بوضوح..." /></label>
+        <label className="build-center-file-picker"><span><Upload size={18}/> إرفاق تقارير أو صور أو مستندات</span><input type="file" multiple accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp" onChange={e=>setFiles(Array.from(e.target.files||[]))}/></label>
+        {files.length>0&&<ul className="build-center-file-list">{files.map(f=><li key={f.name}>{f.name} <small>{(f.size/1024/1024).toFixed(2)} MB</small></li>)}</ul>}
+        <button className="build-center-primary" type="button" disabled={busy||loading} onClick={()=>void submit()}>{busy?'جارٍ الرفع والحفظ...':'رفع الملاحظة والتوصية'}</button>
+      </section>
+
+      <section className="build-center-card build-center-list-card">
+        <div className="build-center-card-title"><h3><Filter size={18}/> فلاتر وسجل المعالجة</h3><span>{filtered.length} طلب</span></div>
+        <div className="build-center-filters">
+          <label><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="ابحث في الملاحظات والنماذج"/></label>
+          <select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="all">كل الحالات</option>{Object.entries(statusLabels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>
+        </div>
+        {loading?<p className="build-center-empty">جارٍ تحميل الطلبات...</p>:!filtered.length?<p className="build-center-empty">لا توجد طلبات تطابق الفلاتر الحالية.</p>:<div className="build-center-workflow-list">{filtered.map(w=>{
+          const test=tests.find(t=>t.test_id===w.test_id)
+          return <article key={w.id} className="build-center-workflow">
+            <header><div><b>{test?.title||'نموذج اختبار'}</b><small>{new Date(w.created_at).toLocaleString('ar')} · {w.review_scope==='question'?'مراجعة سؤال':'مراجعة النموذج'}</small></div><span className={'build-center-status '+(statusClass[w.status]||'pending')}>{statusLabels[w.status]||w.status}</span></header>
+            <p>{w.note}</p>{w.suggested_change&&<p><b>التوصية:</b> {w.suggested_change}</p>}
+            {w.error_message&&<p className="build-center-error-text">سبب التعذر: {w.error_message}</p>}
+            {(attachments[w.id]||[]).length>0&&<div className="build-center-attachments"><b><FileText size={15}/> المرفقات</b>{attachments[w.id].map(file=><button key={file.id} type="button" onClick={()=>void openAttachment(file)}>{file.file_name} ↗</button>)}</div>}
+            {w.ai_analysis&&<details className="build-center-analysis"><summary>عرض نتيجة تحليل الذكاء الاصطناعي</summary><pre>{JSON.stringify(w.ai_analysis,null,2)}</pre></details>}
+            <footer>
+              {w.status==='awaiting_execution_approval'&&<span className="build-center-engine-warning"><AlertCircle size={15}/> محرك المعالجة الآلية غير مربوط حالياً؛ لم نفعّل بدءاً وهمياً.</span>}
+              {w.status==='awaiting_publish_approval'&&<button type="button" disabled={busy} onClick={()=>void approve(w.id,'publish')}>اعتماد تطبيق المقترحات</button>}
+              {w.status==='published'&&<button type="button" disabled={busy} onClick={()=>void approve(w.id,'human')}><ShieldCheck size={16}/> الاعتماد البشري النهائي</button>}
+              {w.status==='human_approved'&&<span className="build-center-approved"><CheckCircle2 size={16}/> اكتمل الاعتماد البشري</span>}
+            </footer>
+          </article>
+        })}</div>}
+      </section>
+    </div>
+    <div className="build-center-security"><ShieldCheck size={19}/><span>ضابط أمان: لا تُفعّل الأسئلة المعدلة ولا تُعتمد نتائج المتقدمين تلقائياً. الاعتماد البشري النهائي محصور بحساب مدير المنصة الرسمي، وكل اعتماد يُسجل في سجل التدقيق.</span></div>
+  </section>
+}
