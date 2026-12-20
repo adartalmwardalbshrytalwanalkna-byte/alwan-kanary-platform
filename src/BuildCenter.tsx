@@ -14,7 +14,7 @@ type Attachment = { id: string; workflow_id: string; file_name: string; file_pat
 const statusLabels: Record<string,string> = {
   awaiting_execution_approval:'بانتظار اعتماد بدء المعالجة', ai_processing:'قيد المعالجة بالذكاء الاصطناعي',
   awaiting_publish_approval:'بانتظار اعتماد النشر', published:'بانتظار الاعتماد البشري النهائي',
-  human_approved:'معتمد بشرياً', rejected:'مرفوض', failed:'تعذرت المعالجة'
+  human_approved:'معتمد بشرياً', ai_reviewed_no_changes:'اكتملت المراجعة دون تعديلات', rejected:'مرفوض', failed:'تعذرت المعالجة'
 }
 const statusClass: Record<string,string> = {
   awaiting_execution_approval:'pending', ai_processing:'processing', awaiting_publish_approval:'pending',
@@ -114,6 +114,25 @@ export default function BuildCenter() {
     await load(); setBusy(false)
   }
 
+  const startProcessing = async (id:string) => {
+    if (!supabase || busy) return
+    if (!window.confirm('سيبدأ الآن تحليل الأسئلة باستخدام الذكاء الاصطناعي. ستبقى أي تعديلات مقترحة غير منشورة حتى اعتمادك البشري. هل تريد المتابعة؟')) return
+    setBusy(true); setError(''); setNotice('')
+    try {
+      const {data:sessionData,error:sessionError}=await supabase.auth.getSession()
+      const token=sessionData.session?.access_token
+      if (sessionError || !token) throw new Error('انتهت جلسة المدير. أعد تسجيل الدخول.')
+      const response=await fetch('/api/admin-ai-review',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({workflowId:id})})
+      const result=await response.json().catch(()=>({}))
+      if (!response.ok || !result.success) throw new Error(result.error||'تعذرت المعالجة.')
+      setNotice(result.proposed_changes>0
+        ? 'اكتمل التحليل: '+result.findings+' ملاحظة و'+result.proposed_changes+' تعديلات مقترحة. تنتظر مراجعتك واعتمادك.'
+        : 'اكتمل التحليل دون تعديلات مقترحة. لم يتم تغيير أي سؤال.')
+      await load()
+    } catch(e:any) { setError(e?.message||'تعذرت المعالجة بالذكاء الاصطناعي.') }
+    setBusy(false)
+  }
+
   const approve = async (id:string, action:'publish'|'human') => {
     if (!supabase || busy) return
     const promptText=action==='publish'
@@ -179,12 +198,12 @@ export default function BuildCenter() {
             <p>{w.note}</p>{w.suggested_change&&<p><b>التوصية:</b> {w.suggested_change}</p>}
             {w.error_message&&<p className="build-center-error-text">سبب التعذر: {w.error_message}</p>}
             {(attachments[w.id]||[]).length>0&&<div className="build-center-attachments"><b><FileText size={15}/> المرفقات</b>{attachments[w.id].map(file=><button key={file.id} type="button" onClick={()=>void openAttachment(file)}>{file.file_name} ↗</button>)}</div>}
-            {w.ai_analysis&&<details className="build-center-analysis"><summary>عرض نتيجة تحليل الذكاء الاصطناعي</summary><pre>{JSON.stringify(w.ai_analysis,null,2)}</pre></details>}
+            {w.ai_analysis&&<details className="build-center-analysis"><summary>عرض نتيجة تحليل الذكاء الاصطناعي</summary><p>{w.ai_analysis.summary}</p>{Array.isArray(w.ai_analysis.findings)&&w.ai_analysis.findings.map((finding:any,i:number)=><p key={i}><b>{finding.severity||'ملاحظة'}:</b> {finding.issue} — {finding.recommendation}</p>)}<pre>{JSON.stringify(w.ai_analysis,null,2)}</pre></details>}
             <footer>
-              {w.status==='awaiting_execution_approval'&&<span className="build-center-engine-warning"><AlertCircle size={15}/> محرك المعالجة الآلية غير مربوط حالياً؛ لم نفعّل بدءاً وهمياً.</span>}
+              {w.status==='awaiting_execution_approval'&&<button type="button" disabled={busy} onClick={()=>void startProcessing(w.id)}><Sparkles size={16}/> بدء المعالجة بالذكاء الاصطناعي</button>}
               {w.status==='awaiting_publish_approval'&&<button type="button" disabled={busy} onClick={()=>void approve(w.id,'publish')}>اعتماد تطبيق المقترحات</button>}
               {w.status==='published'&&<button type="button" disabled={busy} onClick={()=>void approve(w.id,'human')}><ShieldCheck size={16}/> الاعتماد البشري النهائي</button>}
-              {w.status==='human_approved'&&<span className="build-center-approved"><CheckCircle2 size={16}/> اكتمل الاعتماد البشري</span>}
+              {w.status==='human_approved'&&<span className="build-center-approved"><CheckCircle2 size={16}/> اكتمل الاعتماد البشري</span>}{w.status==='ai_reviewed_no_changes'&&<span className="build-center-approved"><CheckCircle2 size={16}/> اكتملت المراجعة دون تغيير الأسئلة</span>}
             </footer>
           </article>
         })}</div>}
