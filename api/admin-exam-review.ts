@@ -1,4 +1,4 @@
-const MODEL = 'openai/gpt-4.1-mini'
+const MODEL = 'gemini-3.8-flash'
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://orcfuwzzxynflncydnig.supabase.co'
 const ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || ''
 const json = (res: any, status: number, body: unknown) => res.status(status).setHeader('Cache-Control','no-store').json(body)
@@ -22,8 +22,8 @@ export default async function handler(req: any, res: any) {
   const token=auth.startsWith('Bearer ')?auth.slice(7):''
   if (!token) return json(res,401,{error:'جلسة مدير المنصة مطلوبة.'})
   if (!ANON_KEY) return json(res,503,{error:'إعداد مفتاح Supabase العام غير مكتمل في Vercel.'})
-  const gatewayToken=process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN
-  if (!gatewayToken) return json(res,503,{error:'مصادقة AI Gateway غير مهيأة لفرع المعاينة.'})
+  const geminiApiKey=process.env.GEMINI_API_KEY
+  if (!geminiApiKey) return json(res,503,{error:'مفتاح Gemini غير مهيأ في بيئة Production على Vercel.'})
   try {
     const userResponse=await fetch(`${SUPABASE_URL}/auth/v1/user`,{headers:{apikey:ANON_KEY,Authorization:`Bearer ${token}`}})
     if (!userResponse.ok) return json(res,401,{error:'تعذر التحقق من جلسة المدير.'})
@@ -40,14 +40,16 @@ export default async function handler(req: any, res: any) {
       questions:questions.map((q:any)=>({question_id:q.id,text:q.question_text,type:q.question_type,options:q.options,correct_answer:q.correct_answer,points:q.points,time_limit_seconds:q.time_limit_seconds,difficulty:q.difficulty_level,manual_grading:q.requires_manual_grading,rubric:q.grading_rubric})),
       output_contract:{summary:'ملخص عربي',risk_level:'low|medium|high|critical',findings:['نتائج المراجعة'],question_patches:[{question_id:'UUID من الأسئلة المرسلة فقط',question_text:'نص عربي لا يقل عن 20 حرفاً',options:['أربعة بدائل فقط'],correct_answer:'القيمة الصحيحة المطابقة لصيغة الجدول',points:1,time_limit_seconds:60,quality_notes:'سبب التعديل'}]}
     }
-    const ai=await fetch('https://ai-gateway.vercel.sh/v1/chat/completions',{method:'POST',headers:{Authorization:`Bearer ${gatewayToken}`,'Content-Type':'application/json'},body:JSON.stringify({model:MODEL,temperature:0.15,max_tokens:12000,response_format:{type:'json_object'},messages:[
-      {role:'system',content:'أنت خبير مراجعة اختبارات. اعتمد فقط على البيانات المقدمة. لا تخترع معلومات. لا تقترح تغييراً بلا سبب. لا تغير الإجابة الصحيحة إلا إذا أمكن تبريرها. لا تطبق أي تعديل. أعد JSON فقط.'},
-      {role:'user',content:JSON.stringify(prompt)}
-    ]})})
+    const ai=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,{method:'POST',headers:{'x-goog-api-key':geminiApiKey,'Content-Type':'application/json'},body:JSON.stringify({
+      systemInstruction:{parts:[{text:'أنت خبير مراجعة اختبارات توظيف مهني باللغة العربية. اعتمد فقط على البيانات المقدمة. لا تخترع معلومات. لا تقترح تغييراً بلا سبب واضح. لا تغير الإجابة الصحيحة إلا إذا أمكن تبريرها من السؤال والخيارات. لا تطبق أي تعديل بنفسك. أعد JSON صالحاً فقط.'}]},
+      contents:[{role:'user',parts:[{text:JSON.stringify(prompt)}]}],
+      generationConfig:{temperature:0.15,maxOutputTokens:12000,responseMimeType:'application/json'}
+    })})
     const raw=await ai.text()
-    if (!ai.ok) throw new Error(`AI Gateway ${ai.status}: ${raw.slice(0,400)}`)
-    const payload=JSON.parse(raw), content=payload?.choices?.[0]?.message?.content
-    const analysis=typeof content==='string'?JSON.parse(content):null
+    if (!ai.ok) throw new Error(`Gemini API ${ai.status}: ${raw.slice(0,400)}`)
+    const payload=JSON.parse(raw)
+    const content=payload?.candidates?.[0]?.content?.parts?.map((part:any)=>part.text||'').join('').trim()
+    const analysis=typeof content==='string'&&content?JSON.parse(content):null
     if (!analysis || !Array.isArray(analysis.question_patches) || typeof analysis.summary!=='string') throw new Error('نتيجة الذكاء الاصطناعي لا تطابق المخطط المطلوب.')
     const allowed=new Set(questions.map((q:any)=>q.id))
     for (const p of analysis.question_patches) {
