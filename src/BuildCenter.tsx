@@ -24,7 +24,7 @@ const statusClass: Record<string,string> = {
 const fileLimit = 25 * 1024 * 1024
 
 const specialtyLabels:Record<string,string> = {
-  accounting:'المحاسبة',business_admin:'إدارة الأعمال',data_entry:'إدخال البيانات',drivers:'القيادة',
+  administrative_correspondence:'المراسلات الإدارية والترجمة التجارية',accounting:'المحاسبة',business_admin:'إدارة الأعمال',data_entry:'إدخال البيانات',drivers:'القيادة',
   electrical_maintenance:'الصيانة الكهربائية',financial_audit:'التدقيق المالي',food_technology:'الجودة والكيمياء والهندسة الغذائية',
   forklift:'تشغيل الرافعات الشوكية',human_resources:'الموارد البشرية',hvac_refrigeration:'التكييف والتبريد',
   industrial_control:'التحكم الصناعي',industrial_security:'الأمن الصناعي',industrial_security_v2:'الأمن الصناعي',
