@@ -26,7 +26,6 @@ export default function BuildCenter() {
   const [workflows,setWorkflows] = useState<Workflow[]>([])
   const [tests,setTests] = useState<any[]>([])
   const [attachments,setAttachments] = useState<Record<string,Attachment[]>>({})
-  const [signedUrls,setSignedUrls] = useState<Record<string,string>>({})
   const [loading,setLoading] = useState(true)
   const [busy,setBusy] = useState(false)
   const [notice,setNotice] = useState('')
@@ -40,6 +39,7 @@ export default function BuildCenter() {
   const [note,setNote] = useState('')
   const [suggestion,setSuggestion] = useState('')
   const [files,setFiles] = useState<File[]>([])
+  const [questions,setQuestions] = useState<any[]>([])
 
   const load = async () => {
     if (!supabase) { setError('اتصال قاعدة البيانات غير متاح.'); setLoading(false); return }
@@ -64,6 +64,7 @@ export default function BuildCenter() {
     setLoading(false)
   }
   useEffect(()=>{ void load() },[])
+  useEffect(()=>{\n    if (!supabase || !testId) { setQuestions([]); return }\n    let active=true\n    supabase.from('test_questions').select('id,question_text').eq('test_id',testId).order('sort_order').then(({data,error})=>{ if(active) setQuestions(error?[]:data||[]) })\n    return ()=>{active=false}\n  },[testId])
 
   const filtered = useMemo(()=>workflows.filter(w=>{
     const title=tests.find(t=>t.test_id===w.test_id)?.title||''
@@ -125,7 +126,6 @@ export default function BuildCenter() {
     if (!supabase) return
     const {data,error:linkError}=await supabase.storage.from('admin-ai-review-files').createSignedUrl(file.file_path,300)
     if (linkError || !data?.signedUrl) { setError('تعذر فتح الملف: '+(linkError?.message||'')); return }
-    setSignedUrls(old=>({...old,[file.id]:data.signedUrl}))
     window.open(data.signedUrl,'_blank','noopener,noreferrer')
   }
 
@@ -151,7 +151,7 @@ export default function BuildCenter() {
         <div className="build-center-card-title"><h3><Send size={18}/> رفع ملاحظة أو توصية جديدة</h3><span>تُسجل باسم المدير</span></div>
         <label>نموذج الاختبار<select value={testId} onChange={e=>{setTestId(e.target.value);setQuestionId('')}}><option value="">اختر النموذج</option>{tests.map(t=><option key={t.test_id} value={t.test_id}>{t.variant_group?t.variant_group+' — ':''}{t.title}</option>)}</select></label>
         <label>نطاق المراجعة<select value={scope} onChange={e=>setScope(e.target.value)}><option value="model">النموذج كاملاً</option><option value="question">سؤال محدد</option></select></label>
-        {scope==='question'&&<label>السؤال<select value={questionId} onChange={e=>setQuestionId(e.target.value)}><option value="">اختر السؤال</option>{/* question list is fetched on demand below */}</select><small>اختر «النموذج كاملاً» أو انتقل لمعاينة الاختبار لتحديد السؤال.</small></label>}
+        {scope==='question'&&<label>السؤال<select value={questionId} onChange={e=>setQuestionId(e.target.value)}><option value="">اختر السؤال</option>{questions.map((q:any,i:number)=><option key={q.id} value={q.id}>السؤال {i+1}: {String(q.question_text||'').slice(0,100)}</option>)}</select><small>اختر «النموذج كاملاً» أو انتقل لمعاينة الاختبار لتحديد السؤال.</small></label>}
         <label>تقييم الجودة<select value={rating} onChange={e=>setRating(e.target.value)}><option value="">بدون تقييم رقمي</option><option value="1">1 — ضعيف جداً</option><option value="2">2 — ضعيف</option><option value="3">3 — متوسط</option><option value="4">4 — جيد</option><option value="5">5 — ممتاز</option></select></label>
         <label>الملاحظة الإدارية<textarea rows={4} maxLength={5000} value={note} onChange={e=>setNote(e.target.value)} placeholder="اكتب الخلل أو الملاحظة أو سبب طلب المعالجة..." /></label>
         <label>التوصية أو التعديل المطلوب<textarea rows={3} maxLength={5000} value={suggestion} onChange={e=>setSuggestion(e.target.value)} placeholder="اكتب التوصية أو التعديل المقترح بوضوح..." /></label>
