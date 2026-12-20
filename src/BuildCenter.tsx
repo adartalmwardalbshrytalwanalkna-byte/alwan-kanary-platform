@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Activity, AlertCircle, CheckCircle2, Clock3, FileText, Filter, RefreshCw, Search, Send, ShieldCheck, Sparkles, Upload, X } from 'lucide-react'
+import { AlertCircle, CheckCircle2, FileText, Filter, RefreshCw, Search, Send, ShieldCheck, Sparkles, Upload, X } from 'lucide-react'
 import { supabase } from './lib/supabase'
 import './BuildCenter.css'
 
@@ -64,7 +64,12 @@ export default function BuildCenter() {
     setLoading(false)
   }
   useEffect(()=>{ void load() },[])
-  useEffect(()=>{\n    if (!supabase || !testId) { setQuestions([]); return }\n    let active=true\n    supabase.from('test_questions').select('id,question_text').eq('test_id',testId).order('sort_order').then(({data,error})=>{ if(active) setQuestions(error?[]:data||[]) })\n    return ()=>{active=false}\n  },[testId])
+  useEffect(()=>{
+    if (!supabase || !testId) { setQuestions([]); return }
+    let active=true
+    supabase.from('test_questions').select('id,question_text').eq('test_id',testId).order('sort_order').then(({data,error})=>{ if(active) setQuestions(error?[]:data||[]) })
+    return ()=>{active=false}
+  },[testId])
 
   const filtered = useMemo(()=>workflows.filter(w=>{
     const title=tests.find(t=>t.test_id===w.test_id)?.title||''
