@@ -49,6 +49,7 @@ export default function BuildCenter() {
   const [bankDraftQuery,setBankDraftQuery] = useState('')
   const [bankStatus,setBankStatus] = useState('all')
   const [previewOpen,setPreviewOpen] = useState(false)
+  const [previewLoading,setPreviewLoading] = useState(false)
   const [previewError,setPreviewError] = useState('')
 
   const load = async () => {
@@ -101,12 +102,32 @@ export default function BuildCenter() {
     setLoading(false)
   }
   useEffect(()=>{ void load() },[])
+  const fetchTestQuestions = async (id:string) => {
+    if (!supabase || !id) { setQuestions([]); setPreviewLoading(false); return }
+    setPreviewLoading(true); setPreviewError(''); setQuestions([])
+    try {
+      const {data,error:queryError}=await supabase.from('test_questions')
+        .select('id,question_text,question_type,options,correct_answer,points,time_limit_seconds,difficulty_level,ai_review_status,ai_review_notes,is_active,requires_manual_grading,grading_rubric')
+        .eq('test_id',id).order('sort_order')
+      if (queryError) {
+        setQuestions([])
+        setPreviewError('تعذر تحميل أسئلة النموذج. تحقق من صلاحية حساب المدير: '+queryError.message)
+      } else {
+        setQuestions(data||[])
+        if (!data?.length) setPreviewError('لا توجد أسئلة مسجلة لهذا النموذج حتى الآن.')
+      }
+    } catch (queryError:any) {
+      setQuestions([])
+      setPreviewError('حدث خطأ أثناء فتح الأسئلة: '+(queryError?.message||'خطأ غير معروف'))
+    } finally {
+      setPreviewLoading(false)
+    }
+  }
   useEffect(()=>{
-    if (!supabase || !testId) { setQuestions([]); return }
-    let active=true
-    supabase.from('test_questions').select('id,question_text,question_type,options,correct_answer,points,time_limit_seconds,difficulty_level,ai_review_status,ai_review_notes,is_active,requires_manual_grading,grading_rubric').eq('test_id',testId).order('sort_order').then(({data,error})=>{ if(active) { setQuestions(error?[]:data||[]); setPreviewError(error?'تعذر تحميل أسئلة النموذج: '+error.message:'') } })
-    return ()=>{active=false}
+    if (testId) void fetchTestQuestions(testId)
+    else { setQuestions([]); setPreviewError(''); setPreviewLoading(false) }
   },[testId])
+
 
   const filtered = useMemo(()=>workflows.filter(w=>{
     const title=tests.find(t=>t.test_id===w.test_id)?.title||''
@@ -131,7 +152,7 @@ export default function BuildCenter() {
     if (Array.isArray(value)) return value.map((item:any)=>typeof item==='string'?item:JSON.stringify(item)).join('، ')
     try { return JSON.stringify(value) } catch { return String(value) }
   }
-  const openTestPreview = (id:string) => { setTestId(id); setPreviewOpen(true); setPreviewError('') }
+  const openTestPreview = (id:string) => { setPreviewOpen(true); setPreviewError(''); if (id===testId) void fetchTestQuestions(id); else setTestId(id) }
   const counts = useMemo(()=>({
     total:workflows.length, waiting:workflows.filter(w=>['awaiting_execution_approval','awaiting_publish_approval'].includes(w.status)).length,
     processing:workflows.filter(w=>w.status==='ai_processing').length,
@@ -281,7 +302,7 @@ export default function BuildCenter() {
         </article>)}</div>}
       {previewOpen&&<section className="build-center-question-preview">
         <header><div><h4><ListChecks size={18}/> معاينة النموذج</h4><b>{selectedTest?.title||'نموذج الاختبار'}</b><small>{selectedTest?.variant_group||''}</small></div><button type="button" className="build-center-preview-close" onClick={()=>setPreviewOpen(false)}><X size={16}/> إغلاق المعاينة</button></header>
-        {previewError?<p className="build-center-error-text">{previewError}</p>:!questions.length?<p className="build-center-empty">جارٍ تحميل الأسئلة أو لا توجد أسئلة مسجلة لهذا النموذج.</p>:
+        {previewLoading?<p className="build-center-empty"><RefreshCw size={16} className="build-center-spin"/> جارٍ تحميل أسئلة النموذج...</p>:previewError?<p className="build-center-error-text">{previewError}</p>:!questions.length?<p className="build-center-empty">لا توجد أسئلة متاحة للمعاينة في هذا النموذج.</p>:
           <><div className="build-center-preview-summary"><span>{questions.length} سؤالاً</span><span>{questions.filter(q=>q.is_active).length} مفعّل</span><span>{questions.reduce((sum,q)=>sum+Number(q.points||0),0)} درجة</span></div>
           <div className="build-center-question-list">{questions.map((question:any,index:number)=><article key={question.id}>
             <header><b>السؤال {index+1}</b><span>{question.difficulty_level||'مستوى غير محدد'}</span><span>{question.is_active?'مفعّل':'غير مفعّل'}</span></header>
