@@ -2,7 +2,7 @@ import { useCallback,useEffect,useRef,useState } from 'react'
 type Props={supabase:any}
 const labels:Record<string,string>={awaiting_execution_approval:'بانتظار موافقة بدء التحليل',ai_processing:'جارٍ التحليل',awaiting_publish_approval:'بانتظار اعتماد مدير المنصة',published:'طُبقت المقترحات وتنتظر اعتماد مدير المنصة النهائي',human_approved:'اعتماد بشري نهائي من مدير المنصة',failed:'تعذر التحليل',rejected:'مرفوض'}
 export default function AdminExamReviewCenter({supabase}:Props){
- const [tests,setTests]=useState<any[]>([]),[rows,setRows]=useState<any[]>([]),[questions,setQuestions]=useState<any[]>([])
+ const [tests,setTests]=useState<any[]>([]),[rows,setRows]=useState<any[]>([]),[questions,setQuestions]=useState<any[]>([]),[questionsLoading,setQuestionsLoading]=useState(false),[questionCount,setQuestionCount]=useState<number|null>(null)
  const [testId,setTestId]=useState(''),[questionId,setQuestionId]=useState(''),[scope,setScope]=useState<'model'|'question'>('model')
  const [rating,setRating]=useState('4'),[note,setNote]=useState(''),[suggestion,setSuggestion]=useState('')
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[error,setError]=useState(''),[expanded,setExpanded]=useState('')
@@ -44,11 +44,14 @@ export default function AdminExamReviewCenter({supabase}:Props){
   return()=>{void supabase.removeChannel(channel)}
  },[supabase,refresh])
  useEffect(()=>{
-  if(!testId||!supabase){setQuestions([]);return}
+  if(!testId||!supabase){setQuestions([]);setQuestionCount(null);setQuestionsLoading(false);return}
   let active=true
-  supabase.from('test_questions').select('id,question_text,question_type,options,correct_answer,points,time_limit_seconds,difficulty_level,is_active,ai_review_status,ai_review_notes').eq('test_id',testId).order('sort_order').then(({data,error}:any)=>{
+  setQuestions([]);setQuestionCount(null);setQuestionsLoading(true);setError('')
+  supabase.from('test_questions').select('id,question_text,question_type,options,correct_answer,points,time_limit_seconds,difficulty_level,is_active,ai_review_status,ai_review_notes',{count:'exact'}).eq('test_id',testId).order('sort_order').then(({data,error,count}:any)=>{
    if(!active)return
-   if(error)setError('تعذر تحميل الأسئلة: '+error.message);else setQuestions(data||[])
+   if(error){setError('تعذر تحميل أسئلة النموذج: '+error.message);setQuestions([]);setQuestionCount(null)}
+   else{setQuestions(data||[]);setQuestionCount(typeof count==='number'?count:(data||[]).length)}
+   setQuestionsLoading(false)
   })
   return()=>{active=false}
  },[testId,supabase])
@@ -100,9 +103,9 @@ export default function AdminExamReviewCenter({supabase}:Props){
   </form></div>
   {testId&&<div className="platform-settings-card" style={{marginTop:16}}>
    <h3>معاينة النموذج قبل التقييم</h3>
-   <p><b>{tests.find(t=>t.test_id===testId)?.title}</b> — {tests.find(t=>t.test_id===testId)?.is_active?'مفعّل للمتقدمين':'غير مفعّل للمتقدمين'} · عدد الأسئلة: {questions.length}</p>
+   <p><b>{tests.find(t=>t.test_id===testId)?.title}</b> — {tests.find(t=>t.test_id===testId)?.is_active?'مفعّل للمتقدمين':'غير مفعّل للمتقدمين'} · عدد الأسئلة: {questionsLoading?'جارٍ التحميل…':(questionCount??questions.length)}</p>
    <p>{tests.find(t=>t.test_id===testId)?.description}</p>
-   {!questions.length?<p>لا توجد أسئلة في هذا النموذج.</p>:questions.map((q:any,i:number)=><article key={q.id} style={{borderTop:'1px solid #ddd',padding:'12px 0'}}>
+   {questionsLoading?<p>جارٍ تحميل أسئلة النموذج والتحقق من عددها…</p>:!questions.length?<p>لا توجد أسئلة في هذا النموذج بعد اكتمال التحميل.</p>:questions.map((q:any,i:number)=><article key={q.id} style={{borderTop:'1px solid #ddd',padding:'12px 0'}}>
     <b>{i+1}. {q.question_text}</b>
     <p>النوع: {q.question_type||'—'} · الصعوبة: {q.difficulty_level||'—'} · الدرجة: {q.points??'—'} · الزمن: {q.time_limit_seconds??'—'} ثانية · الحالة: {q.is_active?'مفعّل':'غير مفعّل'}</p>
     {Array.isArray(q.options)&&<ol>{q.options.map((o:any,j:number)=><li key={j}>{typeof o==='string'?o:(o?.text||o?.label||JSON.stringify(o))}</li>)}</ol>}
