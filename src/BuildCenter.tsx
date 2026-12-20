@@ -261,6 +261,8 @@ export default function BuildCenter() {
     }
     if(created.length){
       setNote('');setSuggestion('');setRating('');setFiles([]);setQuestionId('')
+      setTestId(targetTests[0].test_id)
+      setPreviewOpen(true)
       if(scope==='specialty'){setPreviewResultScope('specialty');setReviewSpecialty(reviewSpecialty)}
       else {setPreviewResultScope(scope==='question'?'question':'model');if(scope==='question')setPreviewResultQuestionId(questionId)}
       setNotice((scope==='specialty'?'تم إنشاء طلب معالجة لكل نموذج في التخصص. عدد الطلبات: '+created.length+'. ':'تم إنشاء طلب المراجعة بنجاح. ')+(uploadErrors.length?'ملاحظات الرفع: '+uploadErrors.join(' | '):'ستظهر نتيجة كل طلب في نافذة المعاينة بعد بدء المعالجة واعتماد مراحلها.'))
@@ -361,6 +363,7 @@ export default function BuildCenter() {
     setQuestionNotes(old=>({...old,[question.id]:''}))
     setQuestionRecommendations(old=>({...old,[question.id]:''}))
     setQuestionFiles(old=>({...old,[question.id]:[]}))
+    setPreviewResultScope('question');setPreviewResultQuestionId(question.id)
     setNotice('تم إرسال ملاحظة السؤال رقم '+(questions.findIndex((q:any)=>q.id===question.id)+1)+' إلى مركز المعالجة وربطها بالنموذج. '+(uploadErrors.length?'تعذر رفع بعض المرفقات: '+uploadErrors.join(' | '):''))
     await load()
     setQuestionReviewBusy('')
