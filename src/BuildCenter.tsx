@@ -10,6 +10,7 @@ type Workflow = {
   execution_approved_at?: string | null; publish_approved_at?: string | null; published_at?: string | null
 }
 type Attachment = { id: string; workflow_id: string; file_name: string; file_path: string; mime_type: string | null; size_bytes: number | null; created_at: string }
+type AuditSnapshot = { id:string; workflow_id:string; question_id:string; before_snapshot:any; after_snapshot:any; approved_by:string|null; created_at:string }
 
 const statusLabels: Record<string,string> = {
   awaiting_execution_approval:'بانتظار اعتماد بدء المعالجة', ai_processing:'قيد المعالجة بالذكاء الاصطناعي',
@@ -26,6 +27,7 @@ export default function BuildCenter() {
   const [workflows,setWorkflows] = useState<Workflow[]>([])
   const [tests,setTests] = useState<any[]>([])
   const [attachments,setAttachments] = useState<Record<string,Attachment[]>>({})
+  const [auditSnapshots,setAuditSnapshots] = useState<Record<string,AuditSnapshot[]>>({})
   const [loading,setLoading] = useState(true)
   const [busy,setBusy] = useState(false)
   const [notice,setNotice] = useState('')
@@ -63,6 +65,14 @@ export default function BuildCenter() {
         const grouped:Record<string,Attachment[]>={}
         for (const item of (a.data||[]) as Attachment[]) (grouped[item.workflow_id] ||= []).push(item)
         setAttachments(grouped)
+      }
+      const audit=await supabase.from('admin_exam_ai_review_audit')
+        .select('id,workflow_id,question_id,before_snapshot,after_snapshot,approved_by,created_at')
+        .in('workflow_id',ids).order('created_at',{ascending:false})
+      if (!audit.error) {
+        const auditGrouped:Record<string,AuditSnapshot[]>={}
+        for (const item of (audit.data||[]) as AuditSnapshot[]) (auditGrouped[item.workflow_id] ||= []).push(item)
+        setAuditSnapshots(auditGrouped)
       }
     }
     setLoading(false)
