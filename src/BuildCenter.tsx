@@ -189,6 +189,32 @@ export default function BuildCenter() {
 
     {(error||notice)&&<div className={error?'build-center-alert error':'build-center-alert success'} role="status">{error?<AlertCircle size={18}/>:<CheckCircle2 size={18}/>}<span>{error||notice}</span><button type="button" onClick={()=>{setError('');setNotice('')}} aria-label="إغلاق"><X size={16}/></button></div>}
 
+    <section className="build-center-card build-center-library">
+      <div className="build-center-card-title"><h3><BookOpen size={19}/> مكتبة نماذج الاختبارات والمراجعة النهائية</h3><span>{tests.length} نموذجاً · {tests.filter((t:any)=>t.is_active).length} مفعّل</span></div>
+      <p className="build-center-library-intro">استعرض جميع النماذج حسب التخصص، وافتح الأسئلة والخيارات والإجابات النموذجية والدرجات والأزمنة قبل اتخاذ قرار الاعتماد البشري.</p>
+      <div className="build-center-filters">
+        <label><Search size={16}/><input value={bankQuery} onChange={e=>setBankQuery(e.target.value)} placeholder="ابحث باسم النموذج أو التخصص"/></label>
+        <select value={bankStatus} onChange={e=>setBankStatus(e.target.value)}><option value="all">كل النماذج</option><option value="active">النماذج المفعّلة</option><option value="inactive">النماذج غير المفعّلة</option></select>
+      </div>
+      {loading?<p className="build-center-empty">جارٍ تحميل مكتبة النماذج...</p>:!filteredTests.length?<p className="build-center-empty">لا توجد نماذج تطابق البحث أو الفلتر.</p>:
+        <div className="build-center-test-library">{filteredTests.map((test:any)=><article key={test.test_id} className={test.test_id===testId?'selected':''}>
+          <div className="build-center-test-info"><b>{test.title||'نموذج دون عنوان'}</b><small>{test.variant_group||'دون تصنيف تخصصي'}</small><span className={'build-center-status '+(test.is_active?'done':'pending')}>{test.is_active?'مفعّل':'غير مفعّل'}</span></div>
+          <button type="button" onClick={()=>openTestPreview(test.test_id)}><Eye size={16}/> معاينة الأسئلة</button>
+        </article>)}</div>}
+      {previewOpen&&<section className="build-center-question-preview">
+        <header><div><h4><ListChecks size={18}/> معاينة النموذج</h4><b>{selectedTest?.title||'نموذج الاختبار'}</b><small>{selectedTest?.variant_group||''}</small></div><button type="button" className="build-center-preview-close" onClick={()=>setPreviewOpen(false)}><X size={16}/> إغلاق المعاينة</button></header>
+        {previewError?<p className="build-center-error-text">{previewError}</p>:!questions.length?<p className="build-center-empty">جارٍ تحميل الأسئلة أو لا توجد أسئلة مسجلة لهذا النموذج.</p>:
+          <><div className="build-center-preview-summary"><span>{questions.length} سؤالاً</span><span>{questions.filter(q=>q.is_active).length} مفعّل</span><span>{questions.reduce((sum,q)=>sum+Number(q.points||0),0)} درجة</span></div>
+          <div className="build-center-question-list">{questions.map((question:any,index:number)=><article key={question.id}>
+            <header><b>السؤال {index+1}</b><span>{question.difficulty_level||'مستوى غير محدد'}</span><span>{question.is_active?'مفعّل':'غير مفعّل'}</span></header>
+            <p className="build-center-question-text">{question.question_text||'نص السؤال غير متوفر'}</p>
+            {Array.isArray(question.options)&&question.options.length>0?<ol className="build-center-options">{question.options.map((option:any,i:number)=><li key={i}>{formatValue(option)}</li>)}</ol>:<p className="build-center-no-options">سؤال مقالي أو لا يحتوي على خيارات متعددة.</p>}
+            <div className="build-center-question-meta"><span>الإجابة النموذجية: <b>{formatValue(question.correct_answer)}</b></span><span>الدرجة: {Number(question.points||0)}</span><span><Clock3 size={13}/> {question.time_limit_seconds?Math.floor(question.time_limit_seconds/60)+' د '+question.time_limit_seconds%60+' ث':'دون زمن محدد'}</span>{question.requires_manual_grading&&<span>يحتاج تصحيحاً يدوياً</span>}</div>
+            {(question.ai_review_status||question.ai_review_notes)&&<div className="build-center-question-ai"><b>مراجعة الذكاء الاصطناعي:</b> {question.ai_review_status||'ملاحظة'} {question.ai_review_notes||''}</div>}
+            {question.grading_rubric&&<details><summary>معيار التصحيح</summary><p>{question.grading_rubric}</p></details>}
+          </article>)}</div></>}
+      </section>}
+    </section>
     <div className="build-center-grid">
       <section className="build-center-card">
         <div className="build-center-card-title"><h3><Send size={18}/> رفع ملاحظة أو توصية جديدة</h3><span>تُسجل باسم المدير</span></div>
