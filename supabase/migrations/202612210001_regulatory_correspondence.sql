@@ -37,7 +37,7 @@ create policy platform_audit_threads_admin_all on public.platform_audit_threads 
 drop policy if exists platform_audit_threads_auditor_read on public.platform_audit_threads;
 create policy platform_audit_threads_auditor_read on public.platform_audit_threads for select to authenticated using ((auth.jwt()->'app_metadata'->>'role')='platform_auditor' and exists(select 1 from public.platform_auditor_access a where a.user_id=auth.uid() and a.status='active')  );
 drop policy if exists platform_audit_threads_auditor_insert on public.platform_audit_threads;
-create policy platform_audit_threads_auditor_insert on public.platform_audit_threads for insert to authenticated with check ((auth.jwt()->'app_metadata'->>'role')='platform_auditor' and exists(select 1 from public.platform_auditor_access a where a.user_id=auth.uid() and a.status='active') and status='new');
+create policy platform_audit_threads_auditor_insert on public.platform_audit_threads for insert to authenticated with check ((auth.jwt()->'app_metadata'->>'role')='platform_auditor' and exists(select 1 from public.platform_auditor_access a where a.user_id=auth.uid() and a.status='active') and created_by=auth.uid() and status='new');
 drop policy if exists platform_audit_messages_admin_read on public.platform_audit_messages;
 create policy platform_audit_messages_admin_read on public.platform_audit_messages for select to authenticated using ((auth.jwt()->'app_metadata'->>'role')='admin');
 drop policy if exists platform_audit_messages_admin_insert on public.platform_audit_messages;
