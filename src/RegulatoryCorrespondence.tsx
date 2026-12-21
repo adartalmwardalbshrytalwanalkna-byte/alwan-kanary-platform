@@ -5,14 +5,14 @@ import { supabase } from './lib/supabase'
 type Thread = { id:string; subject:string; priority:string; status:string; created_at:string; created_by:string; resolution_note?:string|null }
 type Message = { id:string; thread_id:string; body:string; created_at:string; author_id:string }
 type Attachment = { id:string; file_name:string; file_path:string; mime_type:string|null; created_at:string; url?:string }
-type AuditorAccount = { user_id:string; email:string; display_name:string; status:string; created_at:string }
+type AuditorAccount = { user_id:string; username:string; display_name:string; status:string; created_at:string }
 const statuses: Record<string,string> = { new:'جديد', under_review:'قيد المراجعة', approved_for_execution:'معتمد للتنفيذ', in_progress:'قيد التنفيذ', completed:'مكتمل', not_approved:'غير معتمد' }
 const priorities: Record<string,string> = { normal:'عادي', important:'مهم', urgent:'عاجل', critical:'عاجل جداً' }
 
 export default function RegulatoryCorrespondence() {
   const [session,setSession]=useState<any>(null)
   const [role,setRole]=useState<'admin'|'platform_auditor'|null>(null)
-  const [loginEmail,setLoginEmail]=useState('')
+  const [loginIdentifier,setLoginIdentifier]=useState('')
   const [loginPassword,setLoginPassword]=useState('')
   const [loginError,setLoginError]=useState('')
   const [threads,setThreads]=useState<Thread[]>([])
@@ -30,7 +30,8 @@ export default function RegulatoryCorrespondence() {
   const [busy,setBusy]=useState(false)
   const [loading,setLoading]=useState(false)
   const [auditorAccounts,setAuditorAccounts]=useState<AuditorAccount[]>([])
-  const [auditorEmail,setAuditorEmail]=useState('')
+  const [auditorUsername,setAuditorUsername]=useState('Mohammed Sadiq')
+  const [createdCredentials,setCreatedCredentials]=useState<{username:string;password:string}|null>(null)
   const [auditorName,setAuditorName]=useState('محمد صادق الوهيب')
   const [inviteBusy,setInviteBusy]=useState(false)
   const [inviteNotice,setInviteNotice]=useState('')
@@ -57,16 +58,16 @@ export default function RegulatoryCorrespondence() {
 
   const loadAuditorAccounts=useCallback(async()=>{
     if(!supabase)return
-    const {data,error}=await supabase.from('platform_auditor_access').select('user_id,email,display_name,status,created_at').order('created_at',{ascending:false})
+    const {data,error}=await supabase.from('platform_auditor_access').select('user_id,username,display_name,status,created_at').order('created_at',{ascending:false})
     if(error)setInviteNotice('تعذر تحميل حساب الجهة الرقابية: '+error.message)
     else setAuditorAccounts((data||[]) as AuditorAccount[])
   },[])
   const inviteAuditor=async(e:React.FormEvent)=>{
-    e.preventDefault();if(!supabase||!auditorEmail.trim())return
-    setInviteBusy(true);setInviteNotice('')
-    const {data,error}=await supabase.functions.invoke('invite-platform-auditor',{body:{email:auditorEmail.trim(),display_name:auditorName.trim()||'الجهة الرقابية العليا'}})
-    if(error||data?.error)setInviteNotice('تعذر إرسال الدعوة: '+(data?.error||error?.message||'خطأ غير معروف'))
-    else{setInviteNotice('تم إرسال دعوة الدخول إلى '+auditorEmail.trim()+'، والحساب بانتظار اعتمادك.');setAuditorEmail('');await loadAuditorAccounts()}
+    e.preventDefault();if(!supabase||!auditorUsername.trim())return
+    setInviteBusy(true);setInviteNotice('');setCreatedCredentials(null)
+    const {data,error}=await supabase.functions.invoke('invite-platform-auditor',{body:{username:auditorUsername.trim(),display_name:auditorName.trim()||'محمد صادق الوهيب'}})
+    if(error||data?.error)setInviteNotice('تعذر إنشاء الحساب: '+(data?.error||error?.message||'خطأ غير معروف'))
+    else{setCreatedCredentials({username:data.username,password:data.temporary_password});setInviteNotice('تم إنشاء الحساب المؤقت. اعتمد الحساب ثم أرسل بيانات الدخول لمحمد عبر واتساب.');await loadAuditorAccounts()}
     setInviteBusy(false)
   }
   const setAuditorStatus=async(account:AuditorAccount,nextStatus:string)=>{
@@ -106,7 +107,9 @@ export default function RegulatoryCorrespondence() {
   const signIn=async(e:React.FormEvent)=>{
     e.preventDefault();if(!supabase)return
     setBusy(true);setLoginError('')
-    const {data,error}=await supabase.auth.signInWithPassword({email:loginEmail.trim(),password:loginPassword})
+    const loginValue=loginIdentifier.trim()
+    const authEmail=loginValue.includes('@')?loginValue:`${loginValue.toLowerCase().replace(/\\s+/g,'.')}@alwan-kanary.invalid`
+    const {data,error}=await supabase.auth.signInWithPassword({email:authEmail,password:loginPassword})
     if(error){setLoginError('تعذر تسجيل الدخول. تحقق من بيانات الحساب.');setBusy(false);return}
     const user=data.user
     if(user.app_metadata?.role==='admin'){setRole('admin');setSession(data.session);void loadThreads();void loadAuditorAccounts()}
@@ -158,11 +161,11 @@ export default function RegulatoryCorrespondence() {
     setBusy(false)
   }
   const logout=async()=>{await supabase?.auth.signOut({scope:'local'});setSession(null);setRole(null);setSelected(null);setThreads([])}
-  if(!session||!role)return <section className="regulatory-shell" dir="rtl"><div className="regulatory-login"><div className="regulatory-brand"><ShieldCheck size={30}/><span>شركة ألوان الكناري</span></div><h2>المراسلات الرقابية</h2><p>بوابة خاصة وآمنة للجهة الرقابية العليا ومدير المنصة فقط.</p><form onSubmit={signIn}><label>البريد الإلكتروني<input type="email" autoComplete="username" required value={loginEmail} onChange={e=>setLoginEmail(e.target.value)}/></label><label>كلمة المرور<input type="password" autoComplete="current-password" required value={loginPassword} onChange={e=>setLoginPassword(e.target.value)}/></label>{loginError&&<p className="regulatory-error">{loginError}</p>}<button className="primary-btn" disabled={busy}><LogIn size={17}/> {busy?'جارٍ التحقق...':'دخول آمن'}</button></form></div></section>
+  if(!session||!role)return <section className="regulatory-shell" dir="rtl"><div className="regulatory-login"><div className="regulatory-brand"><ShieldCheck size={30}/><span>شركة ألوان الكناري</span></div><h2>المراسلات الرقابية</h2><p>بوابة خاصة وآمنة للجهة الرقابية العليا ومدير المنصة فقط.</p><form onSubmit={signIn}><label>اسم المستخدم أو البريد الإلكتروني<input autoComplete="username" required value={loginIdentifier} onChange={e=>setLoginIdentifier(e.target.value)} placeholder="Mohammed Sadiq"/></label><label>كلمة المرور<input type="password" autoComplete="current-password" required value={loginPassword} onChange={e=>setLoginPassword(e.target.value)}/></label>{loginError&&<p className="regulatory-error">{loginError}</p>}<button className="primary-btn" disabled={busy}><LogIn size={17}/> {busy?'جارٍ التحقق...':'دخول آمن'}</button></form></div></section>
   return <section className="regulatory-shell" dir="rtl">
     <header className="regulatory-header"><div><span className="regulatory-kicker">قناة اتصال داخلية محمية</span><h2><MessageSquareText size={24}/> المراسلات الرقابية</h2><p>{role==='admin'?'مدير المنصة — صاحب الاعتماد والتنفيذ النهائي':'الجهة الرقابية العليا — إرسال التوجيهات ومتابعة التنفيذ'}</p></div><div className="regulatory-header-actions"><button className="secondary-btn" onClick={()=>void loadThreads()}><RefreshCw size={16}/> تحديث</button><button className="secondary-btn" onClick={logout}><LogOut size={16}/> خروج</button></div></header>
     {note&&<div className="regulatory-note" role="status">{note}</div>}
-    {role==='admin'&&<section className="regulatory-access"><div><span className="regulatory-kicker">إدارة حساب الجهة الرقابية</span><h3>دعوة محمد صادق الوهيب واعتماد دخوله</h3><p>ترسل الدعوة إلى بريده الإلكتروني، ويظل الحساب معلقاً حتى تعتمد تفعيله من هنا.</p></div><form onSubmit={inviteAuditor}><label>الاسم<input value={auditorName} onChange={e=>setAuditorName(e.target.value)} required/></label><label>البريد الإلكتروني<input type="email" value={auditorEmail} onChange={e=>setAuditorEmail(e.target.value)} required placeholder="أدخل البريد المستخدم للدخول"/></label><button className="primary-btn" disabled={inviteBusy}><Send size={16}/> إرسال دعوة آمنة</button></form>{inviteNotice&&<p className="regulatory-note" role="status">{inviteNotice}</p>}<div className="regulatory-account-list">{auditorAccounts.map(account=><article key={account.user_id}><div><strong>{account.display_name}</strong><small>{account.email} · {account.status==='active'?'مفعّل':account.status==='suspended'?'موقوف':'بانتظار الاعتماد'}</small></div><div>{account.status!=='active'?<button className="secondary-btn" disabled={inviteBusy} onClick={()=>void setAuditorStatus(account,'active')}>اعتماد الحساب</button>:<button className="secondary-btn" disabled={inviteBusy} onClick={()=>void setAuditorStatus(account,'suspended')}>تعليق الحساب</button>}</div></article>)}</div></section>}
+    {role==='admin'&&<section className="regulatory-access"><div><span className="regulatory-kicker">إدارة حساب الجهة الرقابية</span><h3>دعوة محمد صادق الوهيب واعتماد دخوله</h3><p>أنشئ حساباً مؤقتاً دون بريد إلكتروني. ستظهر كلمة المرور مرة واحدة لنسخها وإرسالها عبر واتساب، ويبقى الحساب معلقاً حتى تعتمد تفعيله.</p></div><form onSubmit={inviteAuditor}><label>الاسم الكامل<input value={auditorName} onChange={e=>setAuditorName(e.target.value)} required/></label><label>اسم المستخدم<input value={auditorUsername} onChange={e=>setAuditorUsername(e.target.value)} required placeholder="Mohammed Sadiq"/></label><button className="primary-btn" disabled={inviteBusy}><Send size={16}/> إنشاء حساب مؤقت</button></form>{inviteNotice&&<p className="regulatory-note" role="status">{inviteNotice}</p>}{createdCredentials&&<div className="regulatory-note"><strong>بيانات الدخول — تُعرض الآن للنسخ والإرسال عبر واتساب</strong><p>اسم المستخدم: <b>{createdCredentials.username}</b></p><p>كلمة المرور المؤقتة: <b dir="ltr">{createdCredentials.password}</b></p><button className="secondary-btn" type="button" onClick={()=>{void navigator.clipboard?.writeText(`اسم المستخدم: ${createdCredentials.username}\\nكلمة المرور المؤقتة: ${createdCredentials.password}`);setInviteNotice('تم نسخ بيانات الدخول. أرسلها لمحمد عبر واتساب.') }}>نسخ بيانات الدخول</button></div>}<div className="regulatory-account-list">{auditorAccounts.map(account=><article key={account.user_id}><div><strong>{account.display_name}</strong><small>{account.username} · {account.status==='active'?'مفعّل':account.status==='suspended'?'موقوف':'بانتظار الاعتماد'}</small></div><div>{account.status!=='active'?<button className="secondary-btn" disabled={inviteBusy} onClick={()=>void setAuditorStatus(account,'active')}>اعتماد الحساب</button>:<button className="secondary-btn" disabled={inviteBusy} onClick={()=>void setAuditorStatus(account,'suspended')}>تعليق الحساب</button>}</div></article>)}</div></section>}
     <div className="regulatory-grid">
       <aside className="regulatory-list"><div className="regulatory-list-title"><h3>سجل المراسلات</h3><span>{threads.length}</span></div>{loading?<p>جارٍ تحميل المراسلات...</p>:threads.length===0?<p className="regulatory-muted">لا توجد مراسلات حتى الآن.</p>:threads.map(t=><button key={t.id} className={'regulatory-thread '+(selected?.id===t.id?'active':'')} onClick={()=>void loadMessages(t)}><strong>{t.subject}</strong><span>{statuses[t.status]||t.status} · {priorities[t.priority]||t.priority}</span><small>{new Date(t.created_at).toLocaleString('ar')}</small></button>)}</aside>
       <div className="regulatory-content">
