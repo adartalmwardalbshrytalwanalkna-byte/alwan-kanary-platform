@@ -115,11 +115,11 @@ export default function PlatformAuditorPortal() {
 
   if(!authorized)return <main dir="rtl" style={{minHeight:'100vh',display:'grid',placeItems:'center',padding:20,background:'#f5f7f5',fontFamily:'Tahoma,Arial,sans-serif'}}>
     <form onSubmit={signIn} style={{width:'min(440px,100%)',background:'#fff',padding:26,borderRadius:18,border:'1px solid #e5e7e5',boxShadow:'0 12px 36px #163d2b12'}}>
-      <div style={{textAlign:'center',color:'#174b39'}}><ShieldCheck size={42}/><h1 style={{fontSize:24}}>بوابة المراقب العام</h1><p>دخول مخصص للموظفين الذين اعتمد مدير المنصة صلاحية وصولهم.</p></div>
+      <div style={{textAlign:'center',color:'#174b39'}}><ShieldCheck size={42}/><h1 style={{fontSize:24}}>بوابة الإدارة المفوضة</h1><p>دخول مخصص للموظفين الذين اعتمد مدير المنصة صلاحية وصولهم.</p></div>
       <label style={{display:'block',margin:'18px 0'}}>الرقم الوظيفي<input inputMode="numeric" value={code} onChange={e=>setCode(e.target.value.replace(/\\D/g,'').slice(0,8))} required style={{display:'block',width:'100%',padding:13,marginTop:7,border:'1px solid #d7ded9',borderRadius:9}}/></label>
       <label style={{display:'block',margin:'18px 0'}}>كلمة مرور حساب الموظف<input type="password" value={password} onChange={e=>setPassword(e.target.value)} required style={{display:'block',width:'100%',padding:13,marginTop:7,border:'1px solid #d7ded9',borderRadius:9}}/></label>
       {error&&<p role="alert" style={{color:'#a51227'}}>{error}</p>}
-      <button disabled={busy} style={{width:'100%',padding:14,border:0,borderRadius:9,background:'#174b39',color:'#fff',fontWeight:700}}>{busy?'جارٍ التحقق...':'دخول المراقب العام'}</button>
+      <button disabled={busy} style={{width:'100%',padding:14,border:0,borderRadius:9,background:'#174b39',color:'#fff',fontWeight:700}}>{busy?'جارٍ التحقق...':'دخول الموظف الإداري'}</button>
     </form>
   </main>
 
@@ -132,7 +132,7 @@ export default function PlatformAuditorPortal() {
   return <main dir="rtl" style={{minHeight:'100vh',padding:18,background:'#f5f7f5',fontFamily:'Tahoma,Arial,sans-serif',color:'#25332b'}}>
     <button onClick={()=>setSelectedModule('')} style={{marginBottom:12,padding:10,border:'1px solid #d7ded9',borderRadius:8,background:'#fff'}}>← العودة إلى أيقونات بوابة الإدارة</button>
     <header style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap',background:'#174b39',color:'#fff',padding:16,borderRadius:14}}>
-      <div><small>شركة ألوان الكناري للصناعات الغذائية</small><h1 style={{margin:'6px 0',fontSize:22}}>المراسلات الرقابية الخاصة</h1><span>{name} · مراقب عام</span></div>
+      <div><small>شركة ألوان الكناري للصناعات الغذائية</small><h1 style={{margin:'6px 0',fontSize:22}}>المراسلات الرقابية الخاصة</h1><span>{name} · موظف إداري مفوض</span></div>
       <button onClick={()=>void logout()} style={{display:'flex',gap:7,alignItems:'center',padding:10,borderRadius:8,border:0}}><LogOut size={16}/> خروج</button>
     </header>
     {notice&&<p role="status" style={{color:'#174b39'}}>{notice}</p>}{error&&<p role="alert" style={{color:'#a51227'}}>{error}</p>}
