@@ -43,23 +43,24 @@ export default function RegulatoryCorrespondence() {
   },[])
 
   useEffect(()=>{
-    if(!supabase)return
+    const client=supabase
+    if(!client)return
     let alive=true
-    supabase.auth.getSession().then(async({data})=>{
+    client.auth.getSession().then(async({data})=>{
       if(!alive)return
       const user=data.session?.user
       if(!user){setSession(null);return}
       const appRole=user.app_metadata?.role
       if(appRole==='admin'){setRole('admin');setSession(data.session);void loadThreads();return}
       if(appRole==='platform_auditor'){
-        const {data:access}=await supabase.from('platform_auditor_access').select('status').eq('user_id',user.id).maybeSingle()
+        const {data:access}=await client.from('platform_auditor_access').select('status').eq('user_id',user.id).maybeSingle()
         if(!alive)return
         if(access?.status==='active'){setRole('platform_auditor');setSession(data.session);void loadThreads();return}
       }
-      await supabase.auth.signOut({scope:'local'})
+      await client.auth.signOut({scope:'local'})
       setLoginError('هذا الحساب غير مخوّل للوصول إلى المراسلات الرقابية أو لم يتم تفعيله بعد.')
     })
-    const {data:listener}=supabase.auth.onAuthStateChange((_event,next)=>{
+    const {data:listener}=client.auth.onAuthStateChange((_event,next)=>{
       if(!alive)return
       if(!next){setSession(null);setRole(null)}
     })
