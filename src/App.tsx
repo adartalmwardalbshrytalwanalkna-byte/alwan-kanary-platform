@@ -1544,7 +1544,7 @@ function App() {
     )
   }
 
-  if (screen === 'regulatoryPortal') return <RegulatoryCorrespondence mode="portal" />
+  if (screen === 'regulatoryPortal') return <RegulatoryCorrespondence />
 
   if (screen === 'dashboard' && adminAuthorized) {
     return (
@@ -1769,7 +1769,7 @@ function App() {
               </article>)}</div>}
             </section>}
           {adminView==='buildCenter' && <BuildCenter />}
-          {adminView==='correspondence' && <RegulatoryCorrespondence mode="admin" />}
+          {adminView==='correspondence' && <RegulatoryCorrespondence />}
           {adminView==='settings' && <section className="ranking-workspace employee-workspace platform-settings-workspace">
             <div className="platform-settings-topbar">
               <div><span className="eyebrow">مركز التحكم الرئيسي</span><h2>إعدادات المنصة والتطبيق</h2><p>تحكم مبسط ومنظم. عدّل ما تحتاجه فقط، واترك الثوابت التقنية المحمية كما هي.</p></div>
