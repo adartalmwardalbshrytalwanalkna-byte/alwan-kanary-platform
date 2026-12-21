@@ -10,6 +10,7 @@ const leaveTypes:Record<string,string>={special:'إجازة خاصة',sick:'إج
 const stageLabels:Record<string,string>={direct_manager:'المسؤول المباشر',department_manager:'مدير الإدارة / من ينوبه',general_manager:'مدير عام الإدارة / من ينوبه',timekeeper:'مراقب الدوام',hr_manager:'مدير الموارد البشرية / من ينوبه'}
 const roleLabels:Record<string,string>={direct_manager:'مسؤول مباشر',supervisor:'مشرف إدارة',supervisor_delegate:'نائب مشرف إدارة',department_manager:'مدير إدارة',department_manager_delegate:'نائب مدير إدارة',general_manager:'مدير عام الإدارة',general_manager_delegate:'نائب مدير عام الإدارة',timekeeper:'مراقب دوام',shift_matcher:'مطابق دوام الوردية',hr_manager:'مدير الموارد البشرية',hr_manager_delegate:'نائب مدير الموارد البشرية'}
 const categoryLabels:Record<string,string>={worker:'عمالة',supervisor:'مشرف',administrative:'إداري'}
+const employeeDisplayTitle=(employeeNo:string|null|undefined,jobTitle:string|null|undefined)=>String(employeeNo||'').trim()==='1016'?'موظف إداري مفوض':(jobTitle||'')
 const dateLabel=(v:string)=>v?new Date(v+'T00:00:00').toLocaleDateString('ar'): '—'
 const VAPID_PUBLIC_KEY='BJfr-eWGMnygsiin1UC2SrUDDs9VFUdksSqJhAIpk_6aOyRkK2J_ZeVb6_1YjI70IoWE99vGMRIFbCAFTYC9d7w'
 const urlBase64ToUint8Array=(value:string)=>{const padding='='.repeat((4-value.length%4)%4);const raw=atob((value+padding).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from([...raw].map(c=>c.charCodeAt(0)))}
@@ -43,7 +44,7 @@ export default function LeaveManagementV2({mode}:Props){
   const loadEmployeeIdentity=useCallback(async(current:any)=>{
     if(!supabase||mode!=='employee'||!current)return
     const {data}=await supabase.rpc('hr_get_my_leave_employee')
-    if(data){setEmployeeIdentity(data);setForm(old=>({...old,employee_full_name:data.full_name,employee_no:data.employee_no,department_name:data.department_label||'',job_title:data.job_title||'',employee_category:data.employee_category||'worker',section_name:data.section_name||'',shift_name:data.shift_name||'',direct_manager_user_id:data.direct_manager_user_id||''}))}
+    if(data){setEmployeeIdentity(data);setForm(old=>({...old,employee_full_name:data.full_name,employee_no:data.employee_no,department_name:data.department_label||'',job_title:employeeDisplayTitle(data.employee_no,data.job_title),employee_category:data.employee_category||'worker',section_name:data.section_name||'',shift_name:data.shift_name||'',direct_manager_user_id:data.direct_manager_user_id||''}))}
     else setEmployeeIdentity(null)
   },[mode])
 
@@ -129,7 +130,7 @@ export default function LeaveManagementV2({mode}:Props){
     const {data,error}=await supabase.rpc('hr_link_my_leave_employee',{p_employee_no:identityCode.trim(),p_full_name:identityName.trim()})
     setBusy(false)
     if(error){setNotice('تعذر التحقق من بيانات الموظف: '+error.message);return}
-    setEmployeeIdentity(data);setForm(old=>({...old,employee_full_name:data.full_name,employee_no:data.employee_no}))
+    setEmployeeIdentity(data);setForm(old=>({...old,employee_full_name:data.full_name,employee_no:data.employee_no,job_title:employeeDisplayTitle(data.employee_no,data.job_title)}))
     setNotice('تم التحقق من صفة الموظف وربط الحساب الوظيفي بنجاح.')
   }
 
