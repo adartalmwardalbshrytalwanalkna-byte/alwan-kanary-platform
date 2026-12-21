@@ -1,106 +1,64 @@
-import { useCallback, useEffect, useState } from 'react'
-import { CheckCircle2, RefreshCw, ShieldCheck, UserPlus, UserX } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Activity, Bell, BookOpen, BriefcaseBusiness, Building2, CalendarDays, Check, CheckCircle2, ClipboardCheck, ClipboardList, FileSignature, Filter, KeyRound, MessageSquareText, RefreshCw, Search, Settings2, ShieldAlert, ShieldCheck, UserPlus, UserRoundPen, UserX, Users, X } from 'lucide-react'
 import { supabase } from './lib/supabase'
 
-type AuditorAccess = {
-  user_id: string
-  employee_code: string | null
-  username: string
-  display_name: string
-  status: string
-  permission_scopes: string[]
-  approved_at: string | null
-  created_at: string
-}
-
-export default function PlatformAccess() {
-  const [rows, setRows] = useState<AuditorAccess[]>([])
-  const [employeeCode, setEmployeeCode] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [loading, setLoading] = useState(true)
-  const [notice, setNotice] = useState('')
-  const [error, setError] = useState('')
-
-  const load = useCallback(async () => {
-    if (!supabase) { setError('تعذر الاتصال بقاعدة البيانات.'); setLoading(false); return }
-    setLoading(true)
-    const { data, error: queryError } = await supabase
-      .from('platform_auditor_access')
-      .select('user_id,employee_code,username,display_name,status,permission_scopes,approved_at,created_at')
-      .order('created_at', { ascending: false })
-    if (queryError) setError('تعذر تحميل سجل الصلاحيات: ' + queryError.message)
-    else { setRows((data || []) as AuditorAccess[]); setError('') }
-    setLoading(false)
-  }, [])
-
-  useEffect(() => { void load() }, [load])
-
-  const setAccess = async (grant: boolean, code: string) => {
-    if (!supabase || busy) return
-    const normalized = code.trim()
-    if (!normalized) { setError('أدخل الرقم الوظيفي أولاً.'); return }
-    const message = grant
-      ? 'سيتم منح الموظف صلاحية المراسلات الرقابية المحدودة فقط. هل تريد اعتماد ذلك؟'
-      : 'سيتم تعليق صلاحية المراقبة لهذا الموظف. هل تريد المتابعة؟'
-    if (!window.confirm(message)) return
-    setBusy(true); setError(''); setNotice('')
-    const { error: rpcError } = await supabase.rpc('admin_set_platform_auditor_access', {
-      p_employee_code: normalized,
-      p_grant: grant,
-      p_permission_scopes: grant ? ['audit_correspondence'] : [],
-    })
-    if (rpcError) setError('تعذر تنفيذ الاعتماد: ' + rpcError.message)
-    else {
-      setNotice(grant
-        ? 'تم اعتماد صلاحية الوصول المحدودة وتسجيل العملية في سجل التدقيق.'
-        : 'تم تعليق صلاحية الوصول وتسجيل العملية في سجل التدقيق.')
-      setEmployeeCode('')
-      await load()
-    }
-    setBusy(false)
-  }
-
-  return <section className="ranking-workspace employee-workspace" dir="rtl">
-    <div className="ranking-heading">
-      <div><span className="eyebrow">اعتماد حصري لمدير المنصة</span><h2>إدارة صلاحيات الوصول</h2>
-        <p>امنح الموظف المسجل صلاحية إضافية محدودة دون تغيير دوره الوظيفي أو صلاحيات حسابه الأساسية.</p>
-      </div>
-      <button type="button" className="secondary-btn" onClick={() => void load()} disabled={loading || busy}><RefreshCw size={16}/> تحديث السجل</button>
-    </div>
-
-    <div className="platform-control-card">
-      <div className="platform-settings-card-heading"><span><ShieldCheck size={20}/></span><div><h3>منح صلاحية لموظف</h3>
-        <p>يجب أن يكون للموظف حساب معتمد مرتبط برقمه الوظيفي. لا يؤدي هذا الإجراء إلى إنشاء حساب أو تغيير كلمة مروره.</p>
-      </div></div>
-      <div className="employee-form-grid">
-        <label>الرقم الوظيفي للموظف
-          <input inputMode="numeric" value={employeeCode} onChange={event => setEmployeeCode(event.target.value.replace(/\\D/g, '').slice(0, 12))} placeholder="أدخل الكود الوظيفي" />
-        </label>
-        <label>نطاق الوصول المعتمد
-          <input value="المراسلات الرقابية الخاصة فقط" readOnly aria-readonly="true" />
-        </label>
-      </div>
-      <div className="dashboard-header-actions">
-        <button type="button" className="primary-btn" disabled={busy || !employeeCode.trim()} onClick={() => void setAccess(true, employeeCode)}><UserPlus size={17}/> اعتماد الصلاحية المحدودة</button>
-      </div>
-      <p className="ranking-disclaimer">لا تتاح حالياً صلاحيات حذف أو تعديل بيانات المتقدمين أو إدارة بنك الاختبارات أو اعتماد قرارات مدير المنصة. أي نطاق إضافي يحتاج تعريفاً واختبارات أمنية واعتماداً مستقلاً.</p>
-    </div>
-
-    {(notice || error) && <p role="status" className="setup-note">{error || notice}</p>}
-    <div className="ranking-heading"><div><h3>سجل صلاحيات المراقبة</h3><p>يظهر هنا الموظفون الذين سبق منحهم صلاحية أو تعليقها.</p></div></div>
-    {loading ? <p>جارٍ تحميل السجل...</p> : rows.length === 0 ? <p className="empty-answer">لا توجد صلاحيات مراقبة مسجلة.</p> :
-      <div className="candidate-feedback-admin-list">{rows.map(row => <article key={row.user_id}>
-        <header><b>{row.display_name} — {row.employee_code || 'دون كود وظيفي'}</b>
-          <small>{row.status === 'active' ? 'نشطة' : row.status === 'pending' ? 'بانتظار الاعتماد' : 'معلقة'}</small>
-        </header>
-        <p><b>اسم المستخدم:</b> {row.username}</p>
-        <p><b>الصلاحية:</b> {row.permission_scopes?.includes('audit_correspondence') ? 'المراسلات الرقابية الخاصة' : 'لا توجد صلاحيات نشطة'}</p>
-        <p><b>آخر اعتماد:</b> {row.approved_at ? new Date(row.approved_at).toLocaleString('ar') : '—'}</p>
-        <div className="dashboard-header-actions">
-          {row.status === 'active'
-            ? <button type="button" className="secondary-btn" disabled={busy} onClick={() => void setAccess(false, row.employee_code || '')}><UserX size={16}/> تعليق الصلاحية</button>
-            : <button type="button" className="primary-btn" disabled={busy || !row.employee_code} onClick={() => void setAccess(true, row.employee_code || '')}><CheckCircle2 size={16}/> إعادة التفعيل</button>}
-        </div>
-      </article>)}</div>}
-  </section>
+type AuditorAccess={user_id:string;employee_code:string|null;username:string;display_name:string;status:string;permission_scopes:string[];approved_at:string|null;created_at:string}
+type Permission={id:string;label:string;detail:string}
+type Module={id:string;title:string;description:string;group:string;icon:typeof Users;permissions:Permission[]}
+const modules:Module[]=[
+{id:'applicants',title:'ملفات المتقدمين',description:'الملفات الشخصية والمرفقات وبيانات التسجيل',group:'التوظيف',icon:Users,permissions:[{id:'applicants_view',label:'عرض الملفات',detail:'الاطلاع على بيانات المتقدمين ومرفقاتهم'},{id:'applicants_edit',label:'تعديل البيانات',detail:'تصحيح بيانات الملف وملاحظات الموارد البشرية'}]},
+{id:'ranking',title:'ترتيب المتقدمين',description:'المقارنة والفرز والترتيب الوظيفي',group:'التوظيف',icon:ClipboardList,permissions:[{id:'ranking_view',label:'عرض الترتيب',detail:'مشاهدة قوائم الترتيب والمقارنة'}]},
+{id:'reports',title:'التقارير والتحليلات',description:'التقارير الفردية والإحصائية والتصدير',group:'التوظيف',icon:Activity,permissions:[{id:'reports_view',label:'عرض التقارير',detail:'فتح التقارير وقراءة المؤشرات'}]},
+{id:'employees',title:'إدارة الموظفين',description:'ملفات الموظفين والأسماء والبيانات الوظيفية',group:'الموارد البشرية',icon:BriefcaseBusiness,permissions:[{id:'employees_view',label:'عرض ملفات الموظفين',detail:'الاطلاع على بيانات الموظفين'},{id:'employees_edit',label:'تصحيح بيانات الموظفين',detail:'تصحيح الاسم والبيانات الوظيفية وفق سجل تدقيق'}]},
+{id:'attendance',title:'الحضور والورديات',description:'الحضور والانصراف والتكليفات والورديات',group:'الموارد البشرية',icon:ClipboardCheck,permissions:[{id:'attendance_view',label:'عرض الحضور',detail:'مشاهدة سجلات الحضور والورديات'},{id:'attendance_manage',label:'إدارة الحضور',detail:'إضافة وتصحيح سجلات الحضور والتكليف'}]},
+{id:'leaves',title:'الإجازات والبدلاء',description:'طلبات الإجازة وسير الاعتماد والبدلاء',group:'الموارد البشرية',icon:CalendarDays,permissions:[{id:'leaves_view',label:'عرض الإجازات',detail:'مشاهدة الطلبات وحالاتها'},{id:'leaves_manage',label:'إدارة الطلبات',detail:'إدارة إجراءات الإجازة ضمن التسلسل المعتمد'}]},
+{id:'contracts',title:'العقود',description:'عقود الموظفين وحالاتها',group:'الموارد البشرية',icon:FileSignature,permissions:[{id:'contracts_view',label:'عرض العقود',detail:'الاطلاع على العقود'},{id:'contracts_manage',label:'إدارة العقود',detail:'تعديل بيانات العقود وإجراءاتها'}]},
+{id:'cases',title:'الشكاوى والتحقيقات',description:'القضايا والملاحظات ومحاضر التحقيق',group:'الموارد البشرية',icon:ShieldAlert,permissions:[{id:'cases_view',label:'عرض القضايا',detail:'الاطلاع على ملفات الشكاوى والتحقيقات'},{id:'cases_manage',label:'إدارة القضايا',detail:'تحديث الإجراءات والملاحظات'}]},
+{id:'departments',title:'الإدارات والأقسام',description:'الهيكل الإداري ومسميات الإدارات والأقسام',group:'الإدارة',icon:Building2,permissions:[{id:'departments_view',label:'عرض الهيكل',detail:'الاطلاع على الإدارات والأقسام'},{id:'departments_manage',label:'تعديل الهيكل',detail:'تعديل أسماء الإدارات والأقسام وبياناتها'}]},
+{id:'approvals',title:'الاعتمادات والطلبات',description:'طلبات التسجيل والاستثناءات وإعادة الاختبار',group:'الإدارة',icon:CheckCircle2,permissions:[{id:'approvals_view',label:'عرض الطلبات',detail:'مشاهدة طلبات الاعتماد'},{id:'approvals_manage',label:'معالجة الطلبات',detail:'اتخاذ إجراءات الاعتماد المسموح بها'}]},
+{id:'audit',title:'سجل التدقيق والأمن',description:'سجل العمليات والتغييرات الأمنية',group:'الإدارة',icon:ShieldCheck,permissions:[{id:'audit_view',label:'عرض سجل التدقيق',detail:'قراءة سجل العمليات دون حذف أو تعديل'}]},
+{id:'question_bank',title:'بنك الأسئلة والاختبارات',description:'التخصصات والنماذج والأسئلة والإجابات النموذجية',group:'الاختبارات',icon:BookOpen,permissions:[{id:'question_bank_view',label:'عرض بنك الأسئلة',detail:'قراءة النماذج والأسئلة ومراجعتها'},{id:'question_bank_edit',label:'تعديل الأسئلة',detail:'تحرير السؤال والخيارات والإجابة والدرجة'},{id:'question_bank_publish',label:'اعتماد ونشر النماذج',detail:'نشر التعديلات بعد المراجعة'}]},
+{id:'exam_results',title:'نتائج الاختبارات',description:'المحاولات والإجابات والتصحيح والتقييم',group:'الاختبارات',icon:ClipboardList,permissions:[{id:'exam_results_view',label:'عرض النتائج',detail:'قراءة النتائج وإجابات المتقدمين'},{id:'exam_results_review',label:'مراجعة التصحيح',detail:'مراجعة الإجابات والتقييمات'}]},
+{id:'platform_settings',title:'إعدادات المنصة الرسمية',description:'اسم المنصة والشعار والهوية والواجهات العامة',group:'النظام والتنبيهات',icon:Settings2,permissions:[{id:'platform_settings_view',label:'عرض الإعدادات',detail:'مشاهدة إعدادات المنصة'},{id:'platform_settings_edit',label:'تعديل الإعدادات',detail:'تعديل الاسم والعناوين والهوية الرسمية'}]},
+{id:'notifications',title:'إدارة التنبيهات',description:'تنبيهات الإدارة والاشتراكات وإعدادات الإشعار',group:'النظام والتنبيهات',icon:Bell,permissions:[{id:'notifications_view',label:'عرض التنبيهات',detail:'قراءة سجل التنبيهات وحالتها'},{id:'notifications_manage',label:'إدارة التنبيهات',detail:'تصحيح إعدادات التنبيه وإدارة الاشتراكات'}]},
+{id:'audit_correspondence',title:'المراسلات الرقابية',description:'الملاحظات والتوجيهات الخاصة بين المراقب ومدير المنصة',group:'النظام والتنبيهات',icon:MessageSquareText,permissions:[{id:'audit_correspondence',label:'المراسلات الرقابية الخاصة',detail:'إرسال الملاحظات والردود ومتابعة حالتها'}]}
+]
+const groups=['الكل','التوظيف','الموارد البشرية','الإدارة','الاختبارات','النظام والتنبيهات']
+const allScopeIds=modules.flatMap(m=>m.permissions.map(p=>p.id))
+export default function PlatformAccess(){
+const [rows,setRows]=useState<AuditorAccess[]>([]),[employeeCode,setEmployeeCode]=useState(''),[selectedScopes,setSelectedScopes]=useState<string[]>(['audit_correspondence']),[selectedEmployee,setSelectedEmployee]=useState<AuditorAccess|null>(null),[search,setSearch]=useState(''),[group,setGroup]=useState('الكل'),[scopeFilter,setScopeFilter]=useState<'all'|'selected'|'empty'>('all'),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[notice,setNotice]=useState(''),[error,setError]=useState('')
+const load=useCallback(async()=>{if(!supabase){setError('تعذر الاتصال بقاعدة البيانات.');setLoading(false);return}setLoading(true);const {data,error:e}=await supabase.from('platform_auditor_access').select('user_id,employee_code,username,display_name,status,permission_scopes,approved_at,created_at').order('created_at',{ascending:false});if(e)setError('تعذر تحميل سجل الصلاحيات: '+e.message);else{setRows((data||[]) as AuditorAccess[]);setError('')}setLoading(false)},[])
+useEffect(()=>{void load()},[load])
+const visibleModules=useMemo(()=>modules.filter(m=>(group==='الكل'||m.group===group)&&(!search.trim()||[m.title,m.description,m.group,...m.permissions.map(p=>p.label)].join(' ').toLowerCase().includes(search.trim().toLowerCase()))&&(scopeFilter==='all'||(scopeFilter==='selected'?m.permissions.some(p=>selectedScopes.includes(p.id)):m.permissions.every(p=>!selectedScopes.includes(p.id))))),[group,search,scopeFilter,selectedScopes])
+const toggleScope=(id:string)=>setSelectedScopes(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id])
+const toggleModule=(m:Module,enable:boolean)=>setSelectedScopes(old=>enable?[...new Set([...old,...m.permissions.map(p=>p.id)])]:old.filter(x=>!m.permissions.some(p=>p.id===x)))
+const grant=async(code:string,scopes:string[])=>{if(!supabase||busy)return;const normalized=code.trim();if(!/^[0-9]{3,12}$/.test(normalized)){setError('أدخل رقماً وظيفياً صحيحاً.');return}if(!scopes.length){setError('حدد صلاحية واحدة على الأقل قبل الاعتماد.');return}if(!window.confirm('سيتم حفظ الصلاحيات المحددة فقط لهذا الموظف. ستظل صلاحيات مدير المنصة والقرارات السيادية محمية. هل تعتمد؟'))return;setBusy(true);setError('');setNotice('');const {error:e}=await supabase.rpc('admin_set_platform_auditor_access',{p_employee_code:normalized,p_grant:true,p_permission_scopes:scopes});if(e)setError('تعذر حفظ الصلاحيات: '+e.message);else{setNotice('تم حفظ الصلاحيات المحددة وتسجيل عملية الاعتماد.');setEmployeeCode('');setSelectedEmployee(null);await load()}setBusy(false)}
+const suspend=async(row:AuditorAccess)=>{if(!supabase||busy)return;if(!window.confirm('سيتم تعليق جميع صلاحيات هذا الموظف فوراً. هل تريد المتابعة؟'))return;setBusy(true);setError('');setNotice('');const {error:e}=await supabase.rpc('admin_set_platform_auditor_access',{p_employee_code:row.employee_code||'',p_grant:false,p_permission_scopes:[]});if(e)setError('تعذر تعليق الصلاحية: '+e.message);else{setNotice('تم تعليق جميع صلاحيات الموظف.');await load()}setBusy(false)}
+return <section className="ranking-workspace employee-workspace" dir="rtl" style={{display:'grid',gap:18}}>
+<header style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:14,flexWrap:'wrap'}}><div><span className="eyebrow">مركز التحكم والصلاحيات</span><h2 style={{margin:'5px 0'}}>إدارة صلاحيات الوصول المتقدمة</h2><p style={{margin:0}}>تحكم تفصيلي في واجهات المنصة ومحتوياتها والإجراءات المتاحة لكل موظف.</p></div><button type="button" className="secondary-btn" onClick={()=>void load()} disabled={loading||busy}><RefreshCw size={16}/> تحديث السجل</button></header>
+<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(145px,1fr))',gap:10}}>{[{label:'الموظفون المعتمدون',value:rows.length,icon:Users},{label:'صلاحيات نشطة',value:rows.filter(r=>r.status==='active').length,icon:ShieldCheck},{label:'صلاحيات معلقة',value:rows.filter(r=>r.status!=='active').length,icon:UserX},{label:'نطاقات متاحة',value:allScopeIds.length,icon:KeyRound}].map(x=><article key={x.label} className="platform-control-card" style={{padding:14,display:'flex',alignItems:'center',gap:10}}><x.icon size={23}/><div><b style={{fontSize:21}}>{x.value}</b><small style={{display:'block'}}>{x.label}</small></div></article>)}</div>
+<div className="platform-control-card" style={{padding:18}}>
+<div style={{display:'flex',alignItems:'center',gap:10,marginBottom:14}}><UserPlus size={22}/><div><h3 style={{margin:0}}>اعتماد موظف وتحديد نطاق الوصول</h3><small>أدخل الرقم الوظيفي أو اختر موظفاً من السجل لتعديل نطاقه.</small></div></div>
+<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))',gap:12}}>
+<label>الرقم الوظيفي<input inputMode="numeric" value={employeeCode} onChange={e=>setEmployeeCode(e.target.value.replace(/\D/g,'').slice(0,12))} placeholder="مثال: 1016" style={{display:'block',width:'100%',marginTop:6,padding:12,border:'1px solid #d8ded9',borderRadius:10}}/></label>
+<label>الموظف المحدد<select value={selectedEmployee?.user_id||''} onChange={e=>{const row=rows.find(r=>r.user_id===e.target.value)||null;setSelectedEmployee(row);if(row){setEmployeeCode(row.employee_code||'');setSelectedScopes(row.permission_scopes||[])}}} style={{display:'block',width:'100%',marginTop:6,padding:12,border:'1px solid #d8ded9',borderRadius:10}}><option value="">موظف جديد / غير محدد</option>{rows.map(r=><option key={r.user_id} value={r.user_id}>{r.display_name} — {r.employee_code}</option>)}</select></label></div>
+<div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,flexWrap:'wrap',marginTop:18}}><b>مصفوفة الصلاحيات التفصيلية</b><span style={{fontSize:13,color:'#66736b'}}>{selectedScopes.length} صلاحية محددة من {allScopeIds.length}</span></div>
+<div style={{display:'flex',gap:8,flexWrap:'wrap',margin:'12px 0'}}>{groups.map(g=><button key={g} type="button" onClick={()=>setGroup(g)} className={group===g?'primary-btn':'secondary-btn'} style={{padding:'8px 12px'}}>{g}</button>)}</div>
+<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(230px,1fr))',gap:9,marginBottom:12}}>
+<label style={{display:'flex',gap:8,alignItems:'center',padding:10,border:'1px solid #e1e5e2',borderRadius:9}}><Search size={16}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="بحث عن واجهة أو إجراء..." style={{border:0,outline:0,width:'100%',background:'transparent'}}/></label>
+<label style={{display:'flex',gap:8,alignItems:'center',padding:10,border:'1px solid #e1e5e2',borderRadius:9}}><Filter size={16}/><select value={scopeFilter} onChange={e=>setScopeFilter(e.target.value as typeof scopeFilter)} style={{border:0,outline:0,width:'100%',background:'transparent'}}><option value="all">كل الواجهات</option><option value="selected">واجهات بها صلاحيات محددة</option><option value="empty">واجهات بلا صلاحيات محددة</option></select></label></div>
+<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,290px),1fr))',gap:12}}>{visibleModules.map(m=>{const Icon=m.icon;const count=m.permissions.filter(p=>selectedScopes.includes(p.id)).length;return <article key={m.id} style={{border:'1px solid #dfe5e0',borderRadius:12,padding:13,background:'#fff'}}>
+<header style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8}}><div style={{display:'flex',alignItems:'center',gap:9}}><span style={{width:38,height:38,borderRadius:10,display:'grid',placeItems:'center',background:'#edf4ef',color:'#174b39'}}><Icon size={20}/></span><div><b>{m.title}</b><small style={{display:'block',color:'#718078'}}>{m.group}</small></div></div><span style={{fontSize:12,color:count?'#176b48':'#778078'}}>{count}/{m.permissions.length}</span></header>
+<p style={{fontSize:13,color:'#69756e',margin:'10px 0'}}>{m.description}</p><div style={{display:'flex',justifyContent:'space-between',gap:8,marginBottom:8}}><small>صلاحيات الواجهة</small><button type="button" onClick={()=>toggleModule(m,count!==m.permissions.length)} style={{border:0,background:'transparent',color:'#176b48',fontWeight:700}}>{count===m.permissions.length?'إلغاء الكل':'تحديد الكل'}</button></div>
+{m.permissions.map(p=><label key={p.id} style={{display:'flex',gap:9,alignItems:'flex-start',padding:'8px 0',borderTop:'1px solid #f0f2f0',cursor:'pointer'}}><input type="checkbox" checked={selectedScopes.includes(p.id)} onChange={()=>toggleScope(p.id)} style={{marginTop:4,accentColor:'#176b48'}}/><span><b style={{fontSize:13}}>{p.label}</b><small style={{display:'block',fontSize:11,color:'#748078'}}>{p.detail}</small></span></label>)}</article>})}</div>
+{visibleModules.length===0&&<p className="empty-answer">لا توجد واجهات مطابقة لخيارات البحث والتصفية.</p>}
+<div style={{display:'flex',gap:9,flexWrap:'wrap',marginTop:16}}><button type="button" className="primary-btn" disabled={busy||!employeeCode.trim()||selectedScopes.length===0} onClick={()=>void grant(employeeCode,selectedScopes)}><Check size={17}/> حفظ واعتماد الصلاحيات المحددة</button><button type="button" className="secondary-btn" disabled={busy} onClick={()=>setSelectedScopes([])}><X size={16}/> إلغاء كل التحديدات</button></div>
+<p className="ranking-disclaimer" style={{marginTop:12}}>لا تمنح هذه الصلاحيات دور مدير المنصة ولا تسمح بإدارة حسابات المديرين أو تغيير قراراته النهائية. جميع الصلاحيات الإضافية تسجل باسم المعتمد في سجل التدقيق.</p></div>
+{(notice||error)&&<p role={error?'alert':'status'} className="setup-note">{error||notice}</p>}
+<div className="platform-control-card" style={{padding:18}}><div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,flexWrap:'wrap'}}><div><h3 style={{margin:'0 0 5px'}}>سجل صلاحيات الموظفين</h3><p style={{margin:0}}>يمكن مراجعة الصلاحيات الحالية أو تعليقها فوراً.</p></div><span>{rows.length} سجل</span></div>
+{loading?<p>جارٍ تحميل السجل...</p>:rows.length===0?<p className="empty-answer">لا توجد صلاحيات إضافية مسجلة.</p>:<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,280px),1fr))',gap:10,marginTop:12}}>{rows.map(row=><article key={row.user_id} style={{border:'1px solid #e0e5e1',borderRadius:11,padding:13,background:'#fff'}}>
+<header style={{display:'flex',justifyContent:'space-between',gap:8}}><b>{row.display_name} — {row.employee_code||'دون كود'}</b><span style={{color:row.status==='active'?'#176b48':'#a51227'}}>{row.status==='active'?'نشطة':'معلقة'}</span></header><small style={{display:'block',marginTop:6,color:'#65736b'}}>{row.username}</small>
+<p style={{fontSize:13}}>الصلاحيات: {(row.permission_scopes||[]).length} — {(row.permission_scopes||[]).map(s=>modules.flatMap(m=>m.permissions).find(p=>p.id===s)?.label||s).slice(0,4).join('، ')}{(row.permission_scopes||[]).length>4?'…':''}</p><small style={{color:'#778078'}}>آخر اعتماد: {row.approved_at?new Date(row.approved_at).toLocaleString('ar'):'—'}</small>
+<div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:10}}><button type="button" className="secondary-btn" disabled={busy} onClick={()=>{setSelectedEmployee(row);setEmployeeCode(row.employee_code||'');setSelectedScopes(row.permission_scopes||[]);window.scrollTo({top:0,behavior:'smooth'})}}><UserRoundPen size={15}/> تعديل الصلاحيات</button>{row.status==='active'&&<button type="button" className="secondary-btn" disabled={busy} onClick={()=>void suspend(row)}><UserX size={15}/> تعليق</button>}</div>
+</article>)}</div>}</div></section>
 }
