@@ -9,3 +9,8 @@ export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey)
 export const supabase = isSupabaseConfigured
   ? createClient(supabaseUrl, supabaseAnonKey)
   : null
+
+// Keep delegated employee authentication separate from the platform administrator session.
+export const delegatedSupabase = isSupabaseConfigured
+  ? createClient(supabaseUrl, supabaseAnonKey, { auth: { storageKey: 'alwan-delegated-employee-auth' } })
+  : null
