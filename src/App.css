@@ -1807,3 +1807,9 @@ button:disabled { opacity: .62; cursor: not-allowed; }
 .register-shell>.screen-navigation{position:static;left:auto;right:auto;bottom:auto;transform:none;width:min(460px,calc(100% - 28px));max-width:none;margin:26px auto calc(24px + env(safe-area-inset-bottom));}
 .register-shell>.screen-navigation button{min-height:48px}
 @media(max-width:480px){.register-shell>.screen-navigation{margin-top:22px;margin-bottom:calc(22px + env(safe-area-inset-bottom));}}
+
+
+/* Fast applicant navigation */
+.admin-applicant-pagination { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:12px; padding:14px 8px 4px; }
+.admin-applicant-pagination span { color:var(--muted); font-size:12px; text-align:center; }
+.admin-applicant-pagination button:disabled { opacity:.45; cursor:not-allowed; }
