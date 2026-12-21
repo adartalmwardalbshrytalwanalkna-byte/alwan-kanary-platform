@@ -1,6 +1,7 @@
 import { lazy, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, CheckCircle2, Clock3, FileText, LayoutDashboard, LogOut, Settings2, ShieldCheck, UserRound, UserPlus, IdCard, Database, Activity, Users, Download, RefreshCw, BarChart3, Filter, Printer, FileSpreadsheet, ClipboardList, BriefcaseBusiness, CalendarDays, FileSignature, MessageSquareWarning, Building2, ShieldAlert, MessageSquareText, SlidersHorizontal, ClipboardCheck, Layers3, Siren, Bell, BellRing, X, Send, Search } from 'lucide-react'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
+import PlatformAccess from './PlatformAccess'
 import { COMPANY_LOGO_DATA_URI } from './companyLogo'
 import './App.css'
 const LeaveManagement = lazy(() => import('./LeaveManagementV2'))
@@ -246,7 +247,7 @@ function App() {
   const [adminSearch, setAdminSearch] = useState('')
   const [showApplicantSearch, setShowApplicantSearch] = useState(false)
   const [adminStatusFilter, setAdminStatusFilter] = useState('all')
-  const [adminView, setAdminView] = useState<'home'|'overview'|'ranking'|'employees'|'operations'|'contracts'|'cases'|'departments'|'feedback'|'audit'|'settings'|'control'|'reports'|'retakes'|'leaves'|'exceptions'|'employeeAccounts'|'approvals'|'examPreview'|'buildCenter'>('home')
+  const [adminView, setAdminView] = useState<'home'|'overview'|'ranking'|'employees'|'operations'|'contracts'|'cases'|'departments'|'feedback'|'audit'|'settings'|'control'|'reports'|'retakes'|'leaves'|'exceptions'|'employeeAccounts'|'approvals'|'examPreview'|'buildCenter'|'platformAccess'>('home')
   const [approvalTab, setApprovalTab] = useState<'employeeAccounts'|'retakes'|'exceptions'>('employeeAccounts')
   const [adminViewHistory, setAdminViewHistory] = useState<typeof adminView[]>([])
   const navigateAdminView = (view: typeof adminView) => { if (view !== adminView) setAdminViewHistory(history => [...history, adminView]); setAdminView(view); window.scrollTo({ top: 0, behavior: 'smooth' }) }
@@ -825,7 +826,7 @@ function App() {
       setAdminAuthorized(isAdmin)
       const wantsAdmin = window.location.pathname === '/admin' || window.location.pathname.startsWith('/admin/')
       if (reviewToken) { setTestToken(reviewToken); setScreen('candidateReview') }
-      else if (wantsAdmin && isAdmin) { const requestedView = params.get('view') as typeof adminView; const allowedViews: typeof adminView[] = ['home','approvals','overview','ranking','employees','operations','contracts','cases','departments','feedback','audit','settings','control','reports','retakes','leaves','exceptions','employeeAccounts']; const requestedTab = params.get('tab'); setAdminView(allowedViews.includes(requestedView) ? requestedView : 'home'); if (requestedView === 'approvals') setApprovalTab(requestedTab === 'retakes' || requestedTab === 'exceptions' ? requestedTab : 'employeeAccounts'); setScreen('dashboard') }
+      else if (wantsAdmin && isAdmin) { const requestedView = params.get('view') as typeof adminView; const allowedViews: typeof adminView[] = ['home','approvals','overview','ranking','employees','operations','contracts','cases','departments','feedback','audit','settings','control','reports','retakes','leaves','exceptions','employeeAccounts','platformAccess']; const requestedTab = params.get('tab'); setAdminView(allowedViews.includes(requestedView) ? requestedView : 'home'); if (requestedView === 'approvals') setApprovalTab(requestedTab === 'retakes' || requestedTab === 'exceptions' ? requestedTab : 'employeeAccounts'); setScreen('dashboard') }
       else if (wantsAdmin) setScreen('login')
       else if (window.location.pathname === '/portal') setScreen('portal')
       else if (window.location.pathname === '/apply') setScreen('register')
@@ -944,7 +945,7 @@ function App() {
       setAdminAuthorized(true)
       setAdminPassword('')
       setAdminError('')
-      const requestedView = new URLSearchParams(window.location.search).get('view') as typeof adminView; const allowedViews: typeof adminView[] = ['home','overview','ranking','employees','operations','contracts','cases','departments','feedback','audit','settings','control','reports','retakes','exceptions','employeeAccounts','examPreview','buildCenter']; setAdminView(allowedViews.includes(requestedView) ? requestedView : 'home')
+      const requestedView = new URLSearchParams(window.location.search).get('view') as typeof adminView; const allowedViews: typeof adminView[] = ['home','overview','ranking','employees','operations','contracts','cases','departments','feedback','audit','settings','control','reports','retakes','exceptions','employeeAccounts','examPreview','buildCenter','platformAccess']; setAdminView(allowedViews.includes(requestedView) ? requestedView : 'home')
       setScreen('dashboard')
     } catch {
       setAdminError('تعذر الاتصال بالخادم. تحقق من الإنترنت ثم أعد المحاولة.')
@@ -1560,6 +1561,7 @@ function App() {
             <button title="الإدارات والأقسام" aria-label="الإدارات والأقسام" className={adminView==='departments'?'nav-item active':'nav-item'} onClick={()=>navigateAdminView('departments')}><span className="nav-icon nav-icon--departments"><Building2 size={20}/></span><span>الإدارات والأقسام</span></button>
             <button title="سجل التدقيق والأمن" aria-label="سجل التدقيق والأمن" className={adminView==='audit'?'nav-item active':'nav-item'} onClick={()=>navigateAdminView('audit')}><span className="nav-icon nav-icon--audit"><ShieldAlert size={20}/></span><span>سجل التدقيق والأمن</span></button>
             <button title="منح الصلاحيات والاعتماد" aria-label="منح الصلاحيات والاعتماد" className={adminView==='approvals'?'nav-item active':'nav-item'} onClick={()=>{setApprovalTab('employeeAccounts');navigateAdminView('approvals');void loadEmployeeAccountRequests();void loadExamExceptions();setRetakeLoading(true);void supabase!.rpc('get_admin_exam_retake_requests').then(({data,error})=>{if(error)setDashboardError('تعذر تحميل طلبات إعادة الاختبار: '+error.message);else setRetakeRows(data||[]);setRetakeLoading(false)})}}><span className="nav-icon nav-icon--security"><ShieldCheck size={20}/></span><span>منح الصلاحيات والاعتماد</span></button>
+            <button title="إدارة صلاحيات الوصول" aria-label="إدارة صلاحيات الوصول" className={adminView==='platformAccess'?'nav-item active':'nav-item'} onClick={()=>navigateAdminView('platformAccess')}><span className="nav-icon nav-icon--security"><ShieldCheck size={20}/></span><span>إدارة صلاحيات الوصول</span></button>
             <button title="آراء ومقترحات المتقدمين" aria-label="آراء ومقترحات المتقدمين" className={adminView==='feedback'?'nav-item active':'nav-item'} onClick={async()=>{navigateAdminView('feedback');setFeedbackLoading(true);const {data,error}=await supabase!.from('candidate_platform_feedback').select('id,created_at,feedback_type,experience_rating,difficulties,obstacles,useful_features,suggestions,additional_notes').order('created_at',{ascending:false}).limit(500);if(error)setDashboardError('تعذر تحميل آراء المتقدمين: '+error.message);else{setFeedbackRows(data||[]);setDashboardError('')}setFeedbackLoading(false)}}><span className="nav-icon nav-icon--feedback"><MessageSquareText size={20}/></span><span>آراء المتقدمين</span></button>
             <button title="مركز المعالجة بالذكاء الاصطناعي" aria-label="مركز المعالجة بالذكاء الاصطناعي" className={adminView==='buildCenter'?'nav-item active':'nav-item'} onClick={()=>{navigateAdminView('buildCenter');window.scrollTo({top:0,behavior:'smooth'})}}><span className="nav-icon nav-icon--security"><Activity size={20}/></span><span>مركز المعالجة بالذكاء الاصطناعي</span></button>
             <button title="إعدادات المنصة والتطبيق" aria-label="إعدادات المنصة والتطبيق" className={adminView==='settings'?'nav-item active':'nav-item'} onClick={()=>{navigateAdminView('settings');window.scrollTo({top:0,behavior:'smooth'})}}><span className="nav-icon nav-icon--settings"><SlidersHorizontal size={20}/></span><span>إعدادات المنصة</span></button>
@@ -1589,7 +1591,7 @@ function App() {
             <button type="button" className="admin-step-back" onClick={goBackAdminView} disabled={adminView==='home' && adminViewHistory.length===0}>
               <ArrowRight size={18}/><span>رجوع خطوة</span>
             </button>
-            <div className="admin-step-current"><span className="admin-step-dot"></span><span>{({home:'الرئيسية',buildCenter:'مركز المعالجة بالذكاء الاصطناعي',approvals:'منح الصلاحيات والاعتماد',examPreview:'معاينة اختبارات مدير المنصة',overview:'ملفات المتقدمين والاختبارات',ranking:'ترتيب المتقدمين',employees:'إدارة الموظفين',operations:'الحضور والإجازات',contracts:'العقود',cases:'الشكاوى والتحقيقات',departments:'الإدارات والأقسام',feedback:'آراء المتقدمين',audit:'سجل التدقيق والأمن',settings:'إعدادات المنصة',control:'مركز الإدارة والحماية',reports:'التقارير والتحليلات',retakes:'طلبات إعادة الاختبار',leaves:'الإجازات والبدلاء',exceptions:'الاستثناءات الطارئة'} as Record<typeof adminView,string>)[adminView]}</span></div>
+            <div className="admin-step-current"><span className="admin-step-dot"></span><span>{({home:'الرئيسية',buildCenter:'مركز المعالجة بالذكاء الاصطناعي',approvals:'منح الصلاحيات والاعتماد',examPreview:'معاينة اختبارات مدير المنصة',overview:'ملفات المتقدمين والاختبارات',ranking:'ترتيب المتقدمين',employees:'إدارة الموظفين',operations:'الحضور والإجازات',contracts:'العقود',cases:'الشكاوى والتحقيقات',departments:'الإدارات والأقسام',feedback:'آراء المتقدمين',audit:'سجل التدقيق والأمن',platformAccess:'إدارة صلاحيات الوصول',settings:'إعدادات المنصة',control:'مركز الإدارة والحماية',reports:'التقارير والتحليلات',retakes:'طلبات إعادة الاختبار',leaves:'الإجازات والبدلاء',exceptions:'الاستثناءات الطارئة'} as Record<typeof adminView,string>)[adminView]}</span></div>
             <button type="button" className="admin-step-home" onClick={goHomeAdminView}><LayoutDashboard size={17}/><span>الرئيسية</span></button>
           </div>
           {adminView==='home' && <section className="admin-icon-launcher" aria-label="أقسام الإدارة">
@@ -1764,6 +1766,7 @@ function App() {
               </article>)}</div>}
             </section>}
           {adminView==='buildCenter' && <BuildCenter />}
+          {adminView==='platformAccess' && <PlatformAccess />}
           {adminView==='settings' && <section className="ranking-workspace employee-workspace platform-settings-workspace">
             <div className="platform-settings-topbar">
               <div><span className="eyebrow">مركز التحكم الرئيسي</span><h2>إعدادات المنصة والتطبيق</h2><p>تحكم مبسط ومنظم. عدّل ما تحتاجه فقط، واترك الثوابت التقنية المحمية كما هي.</p></div>
