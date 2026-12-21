@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Activity, Bell, BookOpen, BriefcaseBusiness, Building2, CalendarDays, CheckCircle2, ClipboardCheck, ClipboardList, FileSignature, LogOut, MessageSquareText, RefreshCw, Send, ShieldCheck, Users } from 'lucide-react'
-import { supabase } from './lib/supabase'
+import { delegatedSupabase as supabase } from './lib/supabase'
 
 type Thread = { id:string; subject:string; priority:string; status:string; created_at:string; created_by:string }
 type Message = { id:string; thread_id:string; author_id:string; body:string; created_at:string }
@@ -63,7 +63,6 @@ export default function PlatformAuditorPortal() {
     const {data:access,error:accessError}=await supabase.from('platform_auditor_access')
       .select('display_name,permission_scopes,status,employee_code').eq('user_id',user.id).eq('status','active').maybeSingle()
     if(accessError||!access||!Array.isArray(access.permission_scopes)||access.permission_scopes.length===0){
-      await supabase.auth.signOut()
       setAuthorized(false)
       setError('هذا الحساب لا يملك صلاحيات إدارية مفوضة نشطة. راجع مدير المنصة.')
       return
