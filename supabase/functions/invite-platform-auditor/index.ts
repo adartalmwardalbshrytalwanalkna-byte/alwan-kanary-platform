@@ -52,7 +52,10 @@ Deno.serve(async (req: Request) => {
     display_name: displayName,
     status: "pending",
   });
-  if (rowError) return respond({ error: "Account created but access record failed. Contact platform support." }, 500);
+  if (rowError) {
+    await admin.auth.admin.deleteUser(created.user.id);
+    return respond({ error: "Account creation was rolled back because its approval record could not be saved." }, 500);
+  }
 
   return respond({ ok: true, status: "pending", username, temporary_password: temporaryPassword });
 });
