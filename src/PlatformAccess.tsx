@@ -44,7 +44,7 @@ export default function PlatformAccess() {
       : 'سيتم تعليق صلاحية المراقبة لهذا الموظف. هل تريد المتابعة؟'
     if (!window.confirm(message)) return
     setBusy(true); setError(''); setNotice('')
-    const { data, error: rpcError } = await supabase.rpc('admin_set_platform_auditor_access', {
+    const { error: rpcError } = await supabase.rpc('admin_set_platform_auditor_access', {
       p_employee_code: normalized,
       p_grant: grant,
       p_permission_scopes: grant ? ['audit_correspondence'] : [],
