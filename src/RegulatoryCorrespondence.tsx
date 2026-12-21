@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { AlertCircle, ArrowRight, CheckCircle2, Clock3, FileText, LogIn, LogOut, MessageSquareText, RefreshCw, Send, ShieldCheck } from 'lucide-react'
+import { AlertCircle, CheckCircle2, FileText, LogIn, LogOut, MessageSquareText, RefreshCw, Send, ShieldCheck } from 'lucide-react'
 import { supabase } from './lib/supabase'
 
 type Thread = { id:string; subject:string; body?:string; priority:string; status:string; created_at:string; created_by:string }
@@ -7,7 +7,7 @@ type Message = { id:string; thread_id:string; body:string; created_at:string; au
 const statuses: Record<string,string> = { new:'جديد', under_review:'قيد المراجعة', approved_for_execution:'معتمد للتنفيذ', in_progress:'قيد التنفيذ', completed:'مكتمل', not_approved:'غير معتمد' }
 const priorities: Record<string,string> = { normal:'عادي', important:'مهم', urgent:'عاجل', critical:'عاجل جداً' }
 
-export default function RegulatoryCorrespondence({ mode='portal' }: { mode?:'portal'|'admin' }) {
+export default function RegulatoryCorrespondence() {
   const [session,setSession]=useState<any>(null)
   const [role,setRole]=useState<'admin'|'platform_auditor'|null>(null)
   const [loginEmail,setLoginEmail]=useState('')
