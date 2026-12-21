@@ -18,5 +18,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      # The repository manifest includes Capacitor packages that were not yet recorded in the lockfile.
+      - run: npm install --package-lock-only --ignore-scripts
       - run: npm ci
       - run: npm run build

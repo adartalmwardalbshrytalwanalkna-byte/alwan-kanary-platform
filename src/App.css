@@ -1807,3 +1807,38 @@ button:disabled { opacity: .62; cursor: not-allowed; }
 .register-shell>.screen-navigation{position:static;left:auto;right:auto;bottom:auto;transform:none;width:min(460px,calc(100% - 28px));max-width:none;margin:26px auto calc(24px + env(safe-area-inset-bottom));}
 .register-shell>.screen-navigation button{min-height:48px}
 @media(max-width:480px){.register-shell>.screen-navigation{margin-top:22px;margin-bottom:calc(22px + env(safe-area-inset-bottom));}}
+
+
+.regulatory-shell{padding:22px;max-width:1180px;margin:0 auto;color:#263b30}
+.regulatory-login{max-width:460px;margin:8vh auto;background:#fff;border:1px solid #e1e8e2;border-radius:18px;padding:28px;box-shadow:0 14px 38px rgba(20,55,35,.08)}
+.regulatory-brand{display:flex;align-items:center;gap:10px;color:#8b6b2d;font-weight:900}.regulatory-login h2{font-size:25px;margin:20px 0 5px}.regulatory-login>p,.regulatory-header p{color:#718078;line-height:1.8}
+.regulatory-login form,.regulatory-new{display:grid;gap:13px}.regulatory-login label,.regulatory-new label,.regulatory-status-editor label{display:grid;gap:7px;font-size:13px;font-weight:800}
+.regulatory-login input,.regulatory-new input,.regulatory-new textarea,.regulatory-new select,.regulatory-status-editor select,.regulatory-reply textarea{width:100%;box-sizing:border-box;border:1px solid #dce5de;border-radius:10px;padding:12px;font:inherit;background:#fff;color:#263b30}
+.regulatory-login .primary-btn,.regulatory-new .primary-btn,.regulatory-reply .primary-btn{display:flex;align-items:center;justify-content:center;gap:8px}
+.regulatory-error{color:#a51227;font-size:13px}.regulatory-header{display:flex;align-items:center;justify-content:space-between;gap:15px;border-bottom:1px solid #e4ebe5;padding-bottom:18px;margin-bottom:18px}
+.regulatory-header h2{display:flex;align-items:center;gap:10px;margin:6px 0;color:#1d4934}.regulatory-header-actions{display:flex;gap:8px;flex-wrap:wrap}.regulatory-kicker{font-size:11px;font-weight:900;color:#92712e}
+.regulatory-note{margin:12px 0;padding:12px;border-radius:10px;background:#f5f8f5;border:1px solid #e0e9e1;font-size:13px}
+.regulatory-grid{display:grid;grid-template-columns:minmax(230px,300px) minmax(0,1fr);gap:16px;align-items:start}
+.regulatory-list,.regulatory-content{background:#fff;border:1px solid #e2e9e3;border-radius:15px;padding:16px;min-width:0}
+.regulatory-list-title{display:flex;justify-content:space-between;align-items:center}.regulatory-list-title h3{margin:0 0 12px}.regulatory-list-title span,.regulatory-status{background:#edf4ee;color:#24583d;border-radius:30px;padding:5px 10px;font-size:11px;font-weight:900}
+.regulatory-thread{width:100%;text-align:right;border:1px solid #e6ece7;background:#fbfcfb;border-radius:10px;padding:12px;margin:5px 0;display:grid;gap:5px;color:#263b30;cursor:pointer}.regulatory-thread.active{border-color:#8b6b2d;background:#fbf8ef}.regulatory-thread span,.regulatory-thread small,.regulatory-muted{font-size:11px;color:#77847b}
+.regulatory-empty{min-height:210px;display:grid;align-content:center;justify-items:center;text-align:center;color:#738078}.regulatory-empty h3{color:#263b30;margin-bottom:0}
+.regulatory-subject{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.regulatory-subject h3{margin:5px 0}.regulatory-subject p{font-size:12px;color:#738078}
+.regulatory-messages{display:grid;gap:10px;margin:16px 0;max-height:440px;overflow:auto}.regulatory-message{max-width:88%;justify-self:start;background:#f2f6f2;border:1px solid #e3ebe4;border-radius:12px;padding:12px}.regulatory-message.mine{justify-self:end;background:#fdf9ef;border-color:#eee3c9}.regulatory-message p{white-space:pre-wrap;line-height:1.9;margin:0}.regulatory-message small{display:block;margin-top:7px;color:#87928a;font-size:10px}
+.regulatory-status-editor{display:flex;align-items:end;gap:10px;padding:12px 0;border-top:1px solid #edf0ed}.regulatory-status-editor label{min-width:190px}.regulatory-reply{display:flex;gap:10px;align-items:stretch}.regulatory-reply textarea{flex:1}.regulatory-new{margin-top:18px;padding-top:16px;border-top:1px solid #e8eee9}.regulatory-new h3{display:flex;align-items:center;gap:8px;margin:0}.regulatory-footnote{display:flex;align-items:flex-start;gap:8px;color:#7a857d;font-size:11px;line-height:1.8;margin-top:16px}.regulatory-footnote svg{flex:0 0 auto;margin-top:3px}
+@media(max-width:720px){.regulatory-shell{padding:13px}.regulatory-header{align-items:flex-start;flex-direction:column}.regulatory-grid{grid-template-columns:1fr}.regulatory-list{max-height:240px;overflow:auto}.regulatory-reply{flex-direction:column}.regulatory-status-editor{align-items:stretch;flex-direction:column}.regulatory-message{max-width:96%}}
+
+
+.regulatory-attachments{display:grid;gap:7px;padding:10px 0;border-top:1px solid #edf0ed}.regulatory-attachments a{color:#24583d;text-decoration:underline;font-size:12px;overflow-wrap:anywhere}
+.regulatory-new input[type=file],.regulatory-reply input[type=file]{font-size:12px;background:#f8faf8;border:1px dashed #cbd9ce;border-radius:9px;padding:9px}
+
+
+.regulatory-access{background:#fff;border:1px solid #e2e9e3;border-radius:15px;padding:16px;margin:0 0 16px}
+.regulatory-access h3{margin:5px 0}.regulatory-access p{font-size:12px;color:#738078;line-height:1.8}
+.regulatory-access form{display:grid;grid-template-columns:1fr 1.4fr auto;gap:10px;align-items:end;margin-top:12px}
+.regulatory-access label{display:grid;gap:6px;font-size:12px;font-weight:800}
+.regulatory-access input{width:100%;box-sizing:border-box;border:1px solid #dce5de;border-radius:9px;padding:11px;font:inherit}
+.regulatory-account-list{display:grid;gap:8px;margin-top:12px}
+.regulatory-account-list article{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px;border:1px solid #e7ede8;border-radius:10px}
+.regulatory-account-list article>div:first-child{display:grid;gap:4px}.regulatory-account-list small{font-size:11px;color:#77847b}
+@media(max-width:720px){.regulatory-access form{grid-template-columns:1fr}.regulatory-account-list article{align-items:flex-start;flex-direction:column}}
