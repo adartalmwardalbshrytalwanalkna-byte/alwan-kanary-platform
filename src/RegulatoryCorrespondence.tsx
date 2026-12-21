@@ -4,6 +4,7 @@ import { supabase } from './lib/supabase'
 
 type Thread = { id:string; subject:string; priority:string; status:string; created_at:string; created_by:string; resolution_note?:string|null }
 type Message = { id:string; thread_id:string; body:string; created_at:string; author_id:string }
+type Attachment = { id:string; file_name:string; file_path:string; mime_type:string|null; created_at:string; url?:string }
 const statuses: Record<string,string> = { new:'جديد', under_review:'قيد المراجعة', approved_for_execution:'معتمد للتنفيذ', in_progress:'قيد التنفيذ', completed:'مكتمل', not_approved:'غير معتمد' }
 const priorities: Record<string,string> = { normal:'عادي', important:'مهم', urgent:'عاجل', critical:'عاجل جداً' }
 
@@ -16,6 +17,8 @@ export default function RegulatoryCorrespondence() {
   const [threads,setThreads]=useState<Thread[]>([])
   const [selected,setSelected]=useState<Thread|null>(null)
   const [messages,setMessages]=useState<Message[]>([])
+  const [attachments,setAttachments]=useState<Attachment[]>([])
+  const [selectedFile,setSelectedFile]=useState<File|null>(null)
   const [subject,setSubject]=useState('')
   const [body,setBody]=useState('')
   const [reply,setReply]=useState('')
@@ -40,6 +43,9 @@ export default function RegulatoryCorrespondence() {
     const {data,error}=await supabase.from('platform_audit_messages').select('id,thread_id,body,created_at,author_id').eq('thread_id',thread.id).order('created_at',{ascending:true})
     if(error)setNote('تعذر تحميل تفاصيل المراسلة: '+error.message)
     else setMessages((data||[]) as Message[])
+    const {data:files}=await supabase.from('platform_audit_attachments').select('id,file_name,file_path,mime_type,created_at').eq('thread_id',thread.id).order('created_at',{ascending:true})
+    const linked=await Promise.all((files||[]).map(async(file:any)=>{const {data:urlData}=await supabase.storage.from('platform-regulatory-attachments').createSignedUrl(file.file_path,3600);return {...file,url:urlData?.signedUrl}}))
+    setAttachments(linked)
   },[])
 
   useEffect(()=>{
@@ -81,6 +87,22 @@ export default function RegulatoryCorrespondence() {
     }else{await supabase.auth.signOut({scope:'local'});setLoginError('لا يملك هذا الحساب صفة الجهة الرقابية أو إدارة المنصة.')}
     setBusy(false)
   }
+  const uploadAttachment=async(threadId:string)=>{
+    if(!supabase||!session?.user||!selectedFile)return null
+    const file=selectedFile
+    if(file.size>10485760){setNote('حجم المرفق يتجاوز 10 ميجابايت.');return false}
+    const allowed=['application/pdf','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document','image/jpeg','image/png']
+    if(!allowed.includes(file.type)){setNote('نوع الملف غير مسموح. ارفع PDF أو Word أو صورة JPG/PNG.');return false}
+    const safeName=file.name.replace(/[^\\p{L}\\p{N}._-]/gu,'_').slice(0,180)
+    const path=threadId+'/'+Date.now()+'-'+safeName
+    const {error:uploadError}=await supabase.storage.from('platform-regulatory-attachments').upload(path,file,{contentType:file.type,upsert:false})
+    if(uploadError){setNote('تعذر رفع المرفق: '+uploadError.message);return false}
+    const {error:metaError}=await supabase.from('platform_audit_attachments').insert({thread_id:threadId,uploaded_by:session.user.id,file_name:file.name,file_path:path,mime_type:file.type,size_bytes:file.size})
+    if(metaError){setNote('تم رفع الملف لكن تعذر تسجيل بياناته. أبلغ مدير النظام.');return false}
+    setSelectedFile(null)
+    return true
+  }
+
   const createThread=async(e:React.FormEvent)=>{
     e.preventDefault();if(!supabase||!session?.user||!subject.trim()||!body.trim())return
     setBusy(true);setNote('')
@@ -88,14 +110,14 @@ export default function RegulatoryCorrespondence() {
     if(error){setNote('تعذر إرسال التوجيه: '+error.message);setBusy(false);return}
     const {error:messageError}=await supabase.from('platform_audit_messages').insert({thread_id:data.id,author_id:session.user.id,body:body.trim()})
     if(messageError)setNote('تم إنشاء المراسلة لكن تعذر حفظ نص الرسالة. تواصل مع الدعم.')
-    else{setSubject('');setBody('');setPriority('normal');setNote('تم إرسال المراسلة وتسجيلها في سجل المتابعة.');await loadThreads();await loadMessages(data as Thread)}
+    else{const attachmentResult=await uploadAttachment(data.id);setSubject('');setBody('');setPriority('normal');setNote(attachmentResult===false?'تم إرسال المراسلة، لكن لم يكتمل إرفاق الملف.':'تم إرسال المراسلة وتسجيلها في سجل المتابعة.');await loadThreads();await loadMessages(data as Thread)}
     setBusy(false)
   }
   const sendReply=async(e:React.FormEvent)=>{
     e.preventDefault();if(!supabase||!session?.user||!selected||!reply.trim())return
     setBusy(true);const {error}=await supabase.from('platform_audit_messages').insert({thread_id:selected.id,author_id:session.user.id,body:reply.trim()})
     if(error)setNote('تعذر إرسال الرد: '+error.message)
-    else{setReply('');setNote('تم إرسال الرد.');await loadMessages(selected)}
+    else{const attachmentResult=await uploadAttachment(selected.id);setReply('');setNote(attachmentResult===false?'تم إرسال الرد، لكن لم يكتمل إرفاق الملف.':'تم إرسال الرد.');await loadMessages(selected)}
     setBusy(false)
   }
   const updateStatus=async()=>{
@@ -113,9 +135,9 @@ export default function RegulatoryCorrespondence() {
     <div className="regulatory-grid">
       <aside className="regulatory-list"><div className="regulatory-list-title"><h3>سجل المراسلات</h3><span>{threads.length}</span></div>{loading?<p>جارٍ تحميل المراسلات...</p>:threads.length===0?<p className="regulatory-muted">لا توجد مراسلات حتى الآن.</p>:threads.map(t=><button key={t.id} className={'regulatory-thread '+(selected?.id===t.id?'active':'')} onClick={()=>void loadMessages(t)}><strong>{t.subject}</strong><span>{statuses[t.status]||t.status} · {priorities[t.priority]||t.priority}</span><small>{new Date(t.created_at).toLocaleString('ar')}</small></button>)}</aside>
       <div className="regulatory-content">
-        {!selected?<div className="regulatory-empty"><MessageSquareText size={34}/><h3>قناة المراسلات الخاصة</h3><p>اختر مراسلة من القائمة أو ابدأ توجيهاً جديداً. جميع الرسائل مؤرخة ومحفوظة في قاعدة البيانات.</p></div>:<><div className="regulatory-subject"><div><span className="regulatory-kicker">موضوع المراسلة</span><h3>{selected.subject}</h3><p>الأهمية: {priorities[selected.priority]||selected.priority} · الحالة: {statuses[selected.status]||selected.status}</p></div><span className="regulatory-status">{statuses[selected.status]||selected.status}</span></div><div className="regulatory-messages">{messages.map(m=><article key={m.id} className={'regulatory-message '+(m.author_id===session.user.id?'mine':'')}><p>{m.body}</p><small>{new Date(m.created_at).toLocaleString('ar')}</small></article>)}</div>{role==='admin'&&<div className="regulatory-status-editor"><label>حالة المتابعة<select value={status} onChange={e=>setStatus(e.target.value)}>{Object.entries(statuses).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label><label>سبب عدم الاعتماد / ملاحظة الإجراء<textarea rows={2} value={resolutionNote} onChange={e=>setResolutionNote(e.target.value)} placeholder="يُطلب توضيح السبب عند عدم الاعتماد..."/></label><button className="secondary-btn" disabled={busy||(status===selected.status&&resolutionNote===(selected.resolution_note||''))} onClick={()=>void updateStatus()}><CheckCircle2 size={16}/> حفظ الحالة</button></div>}<form className="regulatory-reply" onSubmit={sendReply}><textarea required rows={3} value={reply} onChange={e=>setReply(e.target.value)} placeholder="اكتب ردك أو تحديث التنفيذ هنا..."/><button className="primary-btn" disabled={busy||!reply.trim()}><Send size={17}/> إرسال الرد</button></form></>}
-        {role==='platform_auditor'&&<form className="regulatory-new" onSubmit={createThread}><h3><FileText size={18}/> إرسال توجيه أو ملاحظة جديدة</h3><label>موضوع التوجيه<input required maxLength={180} value={subject} onChange={e=>setSubject(e.target.value)} placeholder="عنوان واضح ومختصر"/></label><label>درجة الأهمية<select value={priority} onChange={e=>setPriority(e.target.value)}>{Object.entries(priorities).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label><label>نص التوجيه أو التوصية<textarea required rows={4} maxLength={10000} value={body} onChange={e=>setBody(e.target.value)} placeholder="اكتب الملاحظة والتوصية المطلوبة..."/></label><button className="primary-btn" disabled={busy}><Send size={17}/> إرسال للمدير</button></form>}
-        {role==='admin'&&!selected&&<form className="regulatory-new" onSubmit={createThread}><h3><FileText size={18}/> بدء مراسلة للجهة الرقابية</h3><label>موضوع المراسلة<input required maxLength={180} value={subject} onChange={e=>setSubject(e.target.value)}/></label><label>درجة الأهمية<select value={priority} onChange={e=>setPriority(e.target.value)}>{Object.entries(priorities).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label><label>نص الرسالة<textarea required rows={4} maxLength={10000} value={body} onChange={e=>setBody(e.target.value)}/></label><button className="primary-btn" disabled={busy}><Send size={17}/> إرسال للجهة الرقابية</button></form>}
+        {!selected?<div className="regulatory-empty"><MessageSquareText size={34}/><h3>قناة المراسلات الخاصة</h3><p>اختر مراسلة من القائمة أو ابدأ توجيهاً جديداً. جميع الرسائل مؤرخة ومحفوظة في قاعدة البيانات.</p></div>:<><div className="regulatory-subject"><div><span className="regulatory-kicker">موضوع المراسلة</span><h3>{selected.subject}</h3><p>الأهمية: {priorities[selected.priority]||selected.priority} · الحالة: {statuses[selected.status]||selected.status}</p></div><span className="regulatory-status">{statuses[selected.status]||selected.status}</span></div><div className="regulatory-messages">{messages.map(m=><article key={m.id} className={'regulatory-message '+(m.author_id===session.user.id?'mine':'')}><p>{m.body}</p><small>{new Date(m.created_at).toLocaleString('ar')}</small></article>)}</div>{attachments.length>0&&<div className="regulatory-attachments"><strong>المرفقات</strong>{attachments.map(file=><a key={file.id} href={file.url||'#'} target="_blank" rel="noreferrer">{file.file_name}</a>)}</div>}{role==='admin'&&<div className="regulatory-status-editor"><label>حالة المتابعة<select value={status} onChange={e=>setStatus(e.target.value)}>{Object.entries(statuses).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label><label>سبب عدم الاعتماد / ملاحظة الإجراء<textarea rows={2} value={resolutionNote} onChange={e=>setResolutionNote(e.target.value)} placeholder="يُطلب توضيح السبب عند عدم الاعتماد..."/></label><button className="secondary-btn" disabled={busy||(status===selected.status&&resolutionNote===(selected.resolution_note||''))} onClick={()=>void updateStatus()}><CheckCircle2 size={16}/> حفظ الحالة</button></div>}<form className="regulatory-reply" onSubmit={sendReply}><label>مرفق اختياري (PDF / Word / صورة)<input type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" onChange={e=>setSelectedFile(e.target.files?.[0]||null)}/></label><textarea required rows={3} value={reply} onChange={e=>setReply(e.target.value)} placeholder="اكتب ردك أو تحديث التنفيذ هنا..."/><button className="primary-btn" disabled={busy||!reply.trim()}><Send size={17}/> إرسال الرد</button></form></>}
+        {role==='platform_auditor'&&<form className="regulatory-new" onSubmit={createThread}><h3><FileText size={18}/> إرسال توجيه أو ملاحظة جديدة</h3><label>موضوع التوجيه<input required maxLength={180} value={subject} onChange={e=>setSubject(e.target.value)} placeholder="عنوان واضح ومختصر"/></label><label>درجة الأهمية<select value={priority} onChange={e=>setPriority(e.target.value)}>{Object.entries(priorities).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label><label>مرفق اختياري (PDF / Word / صورة)<input type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" onChange={e=>setSelectedFile(e.target.files?.[0]||null)}/></label><label>نص التوجيه أو التوصية<textarea required rows={4} maxLength={10000} value={body} onChange={e=>setBody(e.target.value)} placeholder="اكتب الملاحظة والتوصية المطلوبة..."/></label><button className="primary-btn" disabled={busy}><Send size={17}/> إرسال للمدير</button></form>}
+        {role==='admin'&&!selected&&<form className="regulatory-new" onSubmit={createThread}><h3><FileText size={18}/> بدء مراسلة للجهة الرقابية</h3><label>موضوع المراسلة<input required maxLength={180} value={subject} onChange={e=>setSubject(e.target.value)}/></label><label>درجة الأهمية<select value={priority} onChange={e=>setPriority(e.target.value)}>{Object.entries(priorities).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label><label>مرفق اختياري (PDF / Word / صورة)<input type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" onChange={e=>setSelectedFile(e.target.files?.[0]||null)}/></label><label>نص الرسالة<textarea required rows={4} maxLength={10000} value={body} onChange={e=>setBody(e.target.value)}/></label><button className="primary-btn" disabled={busy}><Send size={17}/> إرسال للجهة الرقابية</button></form>}
       </div>
     </div>
     <p className="regulatory-footnote"><AlertCircle size={15}/> لا تملك الجهة الرقابية صلاحية تعديل المنصة أو اعتماد القرارات؛ دورها التوجيه والمتابعة فقط، ويبقى التنفيذ والاعتماد النهائي لمدير المنصة.</p>
