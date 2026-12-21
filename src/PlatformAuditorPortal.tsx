@@ -27,6 +27,9 @@ const statusLabels:Record<string,string>={new:'جديدة',under_review:'قيد 
 export default function PlatformAuditorPortal() {
   const [code,setCode]=useState('')
   const [password,setPassword]=useState('')
+  const [newPassword,setNewPassword]=useState('')
+  const [confirmPassword,setConfirmPassword]=useState('')
+  const [requiresPasswordChange,setRequiresPasswordChange]=useState(false)
   const [busy,setBusy]=useState(false)
   const [authorized,setAuthorized]=useState(false)
   const [userId,setUserId]=useState('')
@@ -61,14 +64,15 @@ export default function PlatformAuditorPortal() {
     const user=data.session?.user
     if(!user){setAuthorized(false);return}
     const {data:access,error:accessError}=await supabase.from('platform_auditor_access')
-      .select('display_name,permission_scopes,status,employee_code').eq('user_id',user.id).eq('status','active').maybeSingle()
+      .select('display_name,permission_scopes,status,employee_code,password_changed_at').eq('user_id',user.id).eq('status','active').maybeSingle()
     if(accessError||!access||!Array.isArray(access.permission_scopes)||access.permission_scopes.length===0){
       setAuthorized(false)
       setError('هذا الحساب لا يملك صلاحيات إدارية مفوضة نشطة. راجع مدير المنصة.')
       return
     }
     setUserId(user.id);setName(access.display_name||user.user_metadata?.employee_full_name||'الموظف المفوض');setScopes(access.permission_scopes||[])
-    setAuthorized(true);setError('')
+    if(access.employee_code==='1016'&&!access.password_changed_at){setRequiresPasswordChange(true);setAuthorized(false);setError('');return}
+    setRequiresPasswordChange(false);setAuthorized(true);setError('')
   },[])
 
   useEffect(()=>{void verify()},[verify])
@@ -83,6 +87,22 @@ export default function PlatformAuditorPortal() {
     setBusy(false)
     if(loginError||!data.user){setError('الكود الوظيفي أو كلمة المرور غير صحيحة.');return}
     setPassword('')
+    await verify()
+  }
+
+  const changeInitialPassword=async(event:React.FormEvent)=>{
+    event.preventDefault()
+    if(!supabase||busy)return
+    if(newPassword.length<10){setError('يجب أن تتكون كلمة المرور الجديدة من 10 أحرف على الأقل.');return}
+    if(newPassword!==confirmPassword){setError('تأكيد كلمة المرور غير مطابق.');return}
+    setBusy(true);setError('');setNotice('')
+    const {error:changeError}=await supabase.auth.updateUser({password:newPassword})
+    if(changeError){setBusy(false);setError('تعذر تغيير كلمة المرور: '+changeError.message);return}
+    const {data:confirmation,error:confirmationError}=await supabase.functions.invoke('confirm-delegated-password-change')
+    setBusy(false)
+    if(confirmationError||!confirmation?.success){setError('تم تغيير كلمة المرور، لكن تعذر تسجيل الاعتماد النهائي. يرجى إعادة المحاولة أو التواصل مع مدير المنصة.');return}
+    setNewPassword('');setConfirmPassword('');setRequiresPasswordChange(false)
+    setNotice(confirmation.notification_sent?'تم تغيير كلمة المرور وإرسال إشعار اعتمادك إلى مدير المنصة.':'تم تغيير كلمة المرور وتسجيلها. تعذر تأكيد وصول الإشعار الفوري إلى جهاز المدير.')
     await verify()
   }
 
@@ -110,7 +130,20 @@ export default function PlatformAuditorPortal() {
     setBusy(false)
   }
 
-  const logout=async()=>{await supabase?.auth.signOut({scope:'local'});setAuthorized(false);setThreads([]);setMessages([]);setUserId('');setScopes([]);setSelectedModule('')}
+  const logout=async()=>{await supabase?.auth.signOut({scope:'local'});setAuthorized(false);setRequiresPasswordChange(false);setThreads([]);setMessages([]);setUserId('');setScopes([]);setSelectedModule('')}
+
+  if(requiresPasswordChange)return <main dir="rtl" style={{minHeight:'100vh',display:'grid',placeItems:'center',padding:20,background:'#f5f7f5',fontFamily:'Tahoma,Arial,sans-serif'}}>
+    <form onSubmit={changeInitialPassword} style={{width:'min(460px,100%)',background:'#fff',padding:26,borderRadius:18,border:'1px solid #e5e7e5',boxShadow:'0 12px 36px #163d2b12'}}>
+      <div style={{textAlign:'center',color:'#174b39'}}><ShieldCheck size={42}/><h1 style={{fontSize:24}}>تنبيه أمني مهم</h1></div>
+      <div role="alert" style={{padding:14,background:'#fff6e8',border:'1px solid #f0d8aa',borderRadius:10,color:'#79521b',lineHeight:1.8}}>
+        يجب تغيير كلمة المرور الحالية قبل تفعيل بوابة الإدارة المفوضة. اختر كلمة مرور جديدة وفريدة لا تستخدمها في أي حساب آخر. لن تظهر الواجهات المفوضة قبل إتمام هذه الخطوة.
+      </div>
+      <label style={{display:'block',margin:'18px 0'}}>كلمة المرور الجديدة<input type="password" autoComplete="new-password" minLength={10} value={newPassword} onChange={e=>setNewPassword(e.target.value)} required style={{display:'block',width:'100%',padding:13,marginTop:7,border:'1px solid #d7ded9',borderRadius:9}}/></label>
+      <label style={{display:'block',margin:'18px 0'}}>تأكيد كلمة المرور الجديدة<input type="password" autoComplete="new-password" minLength={10} value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} required style={{display:'block',width:'100%',padding:13,marginTop:7,border:'1px solid #d7ded9',borderRadius:9}}/></label>
+      {error&&<p role="alert" style={{color:'#a51227'}}>{error}</p>}{notice&&<p role="status" style={{color:'#174b39'}}>{notice}</p>}
+      <button disabled={busy} style={{width:'100%',padding:14,border:0,borderRadius:9,background:'#174b39',color:'#fff',fontWeight:700}}>{busy?'جارٍ حفظ التغيير وإرسال الإشعار...':'تغيير كلمة المرور وتأكيد الاعتماد'}</button>
+    </form>
+  </main>
 
   if(!authorized)return <main dir="rtl" style={{minHeight:'100vh',display:'grid',placeItems:'center',padding:20,background:'#f5f7f5',fontFamily:'Tahoma,Arial,sans-serif'}}>
     <form onSubmit={signIn} style={{width:'min(440px,100%)',background:'#fff',padding:26,borderRadius:18,border:'1px solid #e5e7e5',boxShadow:'0 12px 36px #163d2b12'}}>
