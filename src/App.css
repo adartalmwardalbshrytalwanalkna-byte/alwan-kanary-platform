@@ -1831,3 +1831,14 @@ button:disabled { opacity: .62; cursor: not-allowed; }
 
 .regulatory-attachments{display:grid;gap:7px;padding:10px 0;border-top:1px solid #edf0ed}.regulatory-attachments a{color:#24583d;text-decoration:underline;font-size:12px;overflow-wrap:anywhere}
 .regulatory-new input[type=file],.regulatory-reply input[type=file]{font-size:12px;background:#f8faf8;border:1px dashed #cbd9ce;border-radius:9px;padding:9px}
+
+
+.regulatory-access{background:#fff;border:1px solid #e2e9e3;border-radius:15px;padding:16px;margin:0 0 16px}
+.regulatory-access h3{margin:5px 0}.regulatory-access p{font-size:12px;color:#738078;line-height:1.8}
+.regulatory-access form{display:grid;grid-template-columns:1fr 1.4fr auto;gap:10px;align-items:end;margin-top:12px}
+.regulatory-access label{display:grid;gap:6px;font-size:12px;font-weight:800}
+.regulatory-access input{width:100%;box-sizing:border-box;border:1px solid #dce5de;border-radius:9px;padding:11px;font:inherit}
+.regulatory-account-list{display:grid;gap:8px;margin-top:12px}
+.regulatory-account-list article{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px;border:1px solid #e7ede8;border-radius:10px}
+.regulatory-account-list article>div:first-child{display:grid;gap:4px}.regulatory-account-list small{font-size:11px;color:#77847b}
+@media(max-width:720px){.regulatory-access form{grid-template-columns:1fr}.regulatory-account-list article{align-items:flex-start;flex-direction:column}}
