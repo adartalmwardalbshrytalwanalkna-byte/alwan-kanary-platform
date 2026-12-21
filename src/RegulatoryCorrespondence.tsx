@@ -108,7 +108,7 @@ export default function RegulatoryCorrespondence() {
     e.preventDefault();if(!supabase)return
     setBusy(true);setLoginError('')
     const loginValue=loginIdentifier.trim()
-    const authEmail=loginValue.includes('@')?loginValue:`${loginValue.toLowerCase().replace(/\\s+/g,'.')}@alwan-kanary.invalid`
+    const authEmail=loginValue.includes('@')?loginValue:`${loginValue.toLowerCase().replace(/\s+/g,'.')}@alwan-kanary.invalid`
     const {data,error}=await supabase.auth.signInWithPassword({email:authEmail,password:loginPassword})
     if(error){setLoginError('تعذر تسجيل الدخول. تحقق من بيانات الحساب.');setBusy(false);return}
     const user=data.user
