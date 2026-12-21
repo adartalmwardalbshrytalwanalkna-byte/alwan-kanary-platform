@@ -13,7 +13,8 @@ create table if not exists public.platform_audit_threads (
   status text not null default 'new' check (status in ('new','under_review','approved_for_execution','in_progress','completed','not_approved')),
   created_by uuid not null references auth.users(id),
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  resolution_note text
 );
 create table if not exists public.platform_audit_messages (
   id uuid primary key default gen_random_uuid(),
@@ -49,3 +50,41 @@ revoke all on public.platform_auditor_access, public.platform_audit_threads, pub
 grant select, insert, update, delete on public.platform_auditor_access to authenticated;
 grant select, insert, update, delete on public.platform_audit_threads to authenticated;
 grant select, insert on public.platform_audit_messages to authenticated;
+
+create table if not exists public.platform_audit_events (
+  id uuid primary key default gen_random_uuid(),
+  thread_id uuid not null references public.platform_audit_threads(id) on delete cascade,
+  actor_id uuid not null references auth.users(id),
+  event_type text not null check (event_type in ('thread_created','status_changed')),
+  old_status text,
+  new_status text,
+  note text,
+  created_at timestamptz not null default now()
+);
+create index if not exists platform_audit_events_thread_created_idx on public.platform_audit_events(thread_id, created_at);
+alter table public.platform_audit_events enable row level security;
+drop policy if exists platform_audit_events_admin_all on public.platform_audit_events;
+create policy platform_audit_events_admin_all on public.platform_audit_events for all to authenticated using ((auth.jwt()->'app_metadata'->>'role')='admin') with check ((auth.jwt()->'app_metadata'->>'role')='admin');
+drop policy if exists platform_audit_events_auditor_read on public.platform_audit_events;
+create policy platform_audit_events_auditor_read on public.platform_audit_events for select to authenticated using ((auth.jwt()->'app_metadata'->>'role')='platform_auditor' and exists(select 1 from public.platform_auditor_access a where a.user_id=auth.uid() and a.status='active'));
+drop policy if exists platform_audit_events_auditor_insert on public.platform_audit_events;
+create policy platform_audit_events_auditor_insert on public.platform_audit_events for insert to authenticated with check ((auth.jwt()->'app_metadata'->>'role')='platform_auditor' and actor_id=auth.uid() and exists(select 1 from public.platform_auditor_access a where a.user_id=auth.uid() and a.status='active') and exists(select 1 from public.platform_audit_threads t where t.id=thread_id and t.created_by=auth.uid()));
+create or replace function public.log_platform_audit_thread_event()
+returns trigger language plpgsql security invoker set search_path = public, auth
+as $$
+begin
+  if tg_op = 'INSERT' then
+    insert into public.platform_audit_events(thread_id,actor_id,event_type,new_status,note)
+    values(new.id,auth.uid(),'thread_created',new.status,new.subject);
+    return new;
+  end if;
+  if old.status is distinct from new.status or old.resolution_note is distinct from new.resolution_note then
+    insert into public.platform_audit_events(thread_id,actor_id,event_type,old_status,new_status,note)
+    values(new.id,auth.uid(),'status_changed',old.status,new.status,new.resolution_note);
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists platform_audit_thread_event_log on public.platform_audit_threads;
+create trigger platform_audit_thread_event_log after insert or update on public.platform_audit_threads for each row execute function public.log_platform_audit_thread_event();
+grant select, insert on public.platform_audit_events to authenticated;
