@@ -1,16 +1,8 @@
 {
   "rewrites": [
-    {
-      "source": "/admin",
-      "destination": "/"
-    },
-    {
-      "source": "/portal",
-      "destination": "/"
-    },
-    {
-      "source": "/apply",
-      "destination": "/"
-    }
+    { "source": "/admin", "destination": "/" },
+    { "source": "/portal", "destination": "/" },
+    { "source": "/apply", "destination": "/" },
+    { "source": "/auditor", "destination": "/" }
   ]
 }
