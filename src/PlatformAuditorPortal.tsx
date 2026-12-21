@@ -1,9 +1,26 @@
 import { useCallback, useEffect, useState } from 'react'
-import { LogOut, RefreshCw, Send, ShieldCheck } from 'lucide-react'
+import { Activity, Bell, BookOpen, BriefcaseBusiness, Building2, CalendarDays, CheckCircle2, ClipboardCheck, ClipboardList, FileSignature, LogOut, MessageSquareText, RefreshCw, Send, ShieldCheck, Users } from 'lucide-react'
 import { supabase } from './lib/supabase'
 
 type Thread = { id:string; subject:string; priority:string; status:string; created_at:string; created_by:string }
 type Message = { id:string; thread_id:string; author_id:string; body:string; created_at:string }
+const scopeModules = [
+{id:'applicants',title:'ملفات المتقدمين',group:'التوظيف',icon:Users,scopes:['applicants_view','applicants_edit']},
+{id:'ranking',title:'ترتيب المتقدمين',group:'التوظيف',icon:ClipboardList,scopes:['ranking_view']},
+{id:'reports',title:'التقارير والتحليلات',group:'التوظيف',icon:Activity,scopes:['reports_view']},
+{id:'employees',title:'ملفات الموظفين',group:'الموارد البشرية',icon:BriefcaseBusiness,scopes:['employees_view','employees_edit']},
+{id:'attendance',title:'الحضور والورديات',group:'الموارد البشرية',icon:ClipboardCheck,scopes:['attendance_view','attendance_manage']},
+{id:'leaves',title:'الإجازات',group:'الموارد البشرية',icon:CalendarDays,scopes:['leaves_view','leaves_manage']},
+{id:'contracts',title:'العقود',group:'الموارد البشرية',icon:FileSignature,scopes:['contracts_view','contracts_manage']},
+{id:'cases',title:'الشكاوى والتحقيقات',group:'الموارد البشرية',icon:ShieldCheck,scopes:['cases_view','cases_manage']},
+{id:'departments',title:'الإدارات والأقسام',group:'الإدارة',icon:Building2,scopes:['departments_view','departments_manage']},
+{id:'approvals',title:'الاعتمادات والطلبات',group:'الإدارة',icon:CheckCircle2,scopes:['approvals_view','approvals_manage']},
+{id:'audit',title:'سجل التدقيق',group:'الإدارة',icon:ShieldCheck,scopes:['audit_view']},
+{id:'question_bank',title:'بنك الأسئلة',group:'الاختبارات',icon:BookOpen,scopes:['question_bank_view','question_bank_edit','question_bank_publish']},
+{id:'exam_results',title:'نتائج الاختبارات',group:'الاختبارات',icon:ClipboardList,scopes:['exam_results_view','exam_results_review']},
+{id:'notifications',title:'التنبيهات',group:'النظام والتنبيهات',icon:Bell,scopes:['notifications_view','notifications_manage']},
+{id:'audit_correspondence',title:'المراسلات الرقابية الخاصة',group:'النظام والتنبيهات',icon:MessageSquareText,scopes:['audit_correspondence']}
+]
 
 const statusLabels:Record<string,string>={new:'جديدة',under_review:'قيد المراجعة',approved_for_execution:'معتمدة للتنفيذ',in_progress:'قيد التنفيذ',completed:'مكتملة',not_approved:'غير معتمدة'}
 
@@ -14,6 +31,9 @@ export default function PlatformAuditorPortal() {
   const [authorized,setAuthorized]=useState(false)
   const [userId,setUserId]=useState('')
   const [name,setName]=useState('')
+  const [scopes,setScopes]=useState<string[]>([])
+  const [selectedModule,setSelectedModule]=useState('')
+  const [filterGroup,setFilterGroup]=useState('الكل')
   const [threads,setThreads]=useState<Thread[]>([])
   const [messages,setMessages]=useState<Message[]>([])
   const [selected,setSelected]=useState('')
@@ -41,14 +61,14 @@ export default function PlatformAuditorPortal() {
     const user=data.session?.user
     if(!user){setAuthorized(false);return}
     const {data:access,error:accessError}=await supabase.from('platform_auditor_access')
-      .select('display_name,permission_scopes,status').eq('user_id',user.id).eq('status','active').maybeSingle()
-    if(accessError||!access||!access.permission_scopes?.includes('audit_correspondence')){
+      .select('display_name,permission_scopes,status,employee_code').eq('user_id',user.id).eq('status','active').maybeSingle()
+    if(accessError||!access||!Array.isArray(access.permission_scopes)||access.permission_scopes.length===0){
       await supabase.auth.signOut()
       setAuthorized(false)
-      setError('هذا الحساب لا يملك صلاحية مراقب المنصة النشطة. راجع مدير المنصة لاعتماد الصلاحية.')
+      setError('هذا الحساب لا يملك صلاحيات إدارية مفوضة نشطة. راجع مدير المنصة.')
       return
     }
-    setUserId(user.id);setName(access.display_name||user.user_metadata?.full_name||'المراقب العام')
+    setUserId(user.id);setName(access.display_name||user.user_metadata?.employee_full_name||'الموظف المفوض');setScopes(access.permission_scopes||[])
     setAuthorized(true);setError('')
   },[])
 
@@ -91,7 +111,7 @@ export default function PlatformAuditorPortal() {
     setBusy(false)
   }
 
-  const logout=async()=>{await supabase?.auth.signOut({scope:'local'});setAuthorized(false);setThreads([]);setMessages([]);setUserId('')}
+  const logout=async()=>{await supabase?.auth.signOut({scope:'local'});setAuthorized(false);setThreads([]);setMessages([]);setUserId('');setScopes([]);setSelectedModule('')}
 
   if(!authorized)return <main dir="rtl" style={{minHeight:'100vh',display:'grid',placeItems:'center',padding:20,background:'#f5f7f5',fontFamily:'Tahoma,Arial,sans-serif'}}>
     <form onSubmit={signIn} style={{width:'min(440px,100%)',background:'#fff',padding:26,borderRadius:18,border:'1px solid #e5e7e5',boxShadow:'0 12px 36px #163d2b12'}}>
@@ -103,9 +123,14 @@ export default function PlatformAuditorPortal() {
     </form>
   </main>
 
+  const allowedModules=scopeModules.filter(m=>m.scopes.some(s=>scopes.includes(s)))
+  const activeModule=allowedModules.find(m=>m.id===selectedModule)
+  if(authorized&&!selectedModule)return <main dir="rtl" style={{minHeight:'100vh',padding:18,background:'#f5f7f5',fontFamily:'Tahoma,Arial,sans-serif',color:'#25332b'}}><header style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap',background:'#174b39',color:'#fff',padding:18,borderRadius:16}}><div><small>شركة ألوان الكناري للصناعات الغذائية</small><h1 style={{margin:'6px 0',fontSize:23}}>بوابة الإدارة المفوضة</h1><span>{name} · موظف إداري مفوض</span></div><button onClick={()=>void logout()} style={{display:'flex',gap:7,alignItems:'center',padding:10,borderRadius:8,border:0}}><LogOut size={16}/> خروج</button></header><section style={{margin:'16px 0',background:'#fff',border:'1px solid #e3e7e4',borderRadius:14,padding:16}}><div style={{display:'flex',justifyContent:'space-between',gap:8,flexWrap:'wrap'}}><div><h2 style={{margin:'0 0 6px'}}>واجهاتك وصلاحياتك المعتمدة</h2><p style={{margin:0,color:'#65736b'}}>تظهر هنا الواجهات التي يجيزها سجل التفويض فقط. لا تتضمن هذه البوابة صلاحيات مدير المنصة.</p></div><span style={{background:'#edf5ef',padding:'7px 12px',borderRadius:20,color:'#174b39'}}>{allowedModules.length} واجهة مفوضة</span></div><div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:14}}>{['الكل',...Array.from(new Set(allowedModules.map(m=>m.group)))].map(g=><button key={g} onClick={()=>setFilterGroup(g)} style={{padding:'8px 13px',borderRadius:20,border:'1px solid #d9e1dc',background:filterGroup===g?'#174b39':'#fff',color:filterGroup===g?'#fff':'#174b39'}}>{g}</button>)}</div><div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,220px),1fr))',gap:12,marginTop:16}}>{allowedModules.filter(m=>filterGroup==='الكل'||m.group===filterGroup).map(m=>{const Icon=m.icon;const activeScopes=m.scopes.filter(s=>scopes.includes(s));return <button key={m.id} onClick={()=>setSelectedModule(m.id)} style={{textAlign:'right',padding:16,border:'1px solid #dce5df',borderRadius:14,background:'#fff',color:'#25332b',display:'grid',gap:9}}><span style={{width:46,height:46,borderRadius:12,display:'grid',placeItems:'center',background:'#edf5ef',color:'#174b39'}}><Icon size={24}/></span><b>{m.title}</b><small style={{color:'#65736b'}}>{m.group}</small><small style={{color:'#176b48'}}>{activeScopes.length} نطاق صلاحية مفعل</small></button>})}</div></section><footer style={{textAlign:'center',color:'#718078',fontSize:12}}>دخول محدود وفق الصلاحيات المعتمدة · لا يتيح إدارة حسابات المديرين أو تغيير قرارات مدير المنصة</footer></main>
+  if(authorized&&activeModule&&activeModule.id!=='audit_correspondence')return <main dir="rtl" style={{minHeight:'100vh',padding:18,background:'#f5f7f5',fontFamily:'Tahoma,Arial,sans-serif',color:'#25332b'}}><header style={{background:'#174b39',color:'#fff',padding:16,borderRadius:14}}><h1 style={{fontSize:21}}>{activeModule.title}</h1><span>{name}</span><button onClick={()=>setSelectedModule('')} style={{float:'left',padding:9,borderRadius:8}}>العودة إلى الأيقونات</button></header><section style={{background:'#fff',padding:18,borderRadius:14,marginTop:16}}><h2>نطاق الوصول المعتمد</h2><ul>{activeModule.scopes.filter(s=>scopes.includes(s)).map(s=><li key={s}>{s}</li>)}</ul><p style={{padding:12,background:'#fff8e9',borderRadius:9,color:'#765b18'}}>تم التحقق من صلاحية هذا القسم في سجل التفويض. واجهة الإجراءات التفصيلية لهذا القسم تحتاج ربطاً مستقلاً قبل إتاحة تنفيذ التعديلات أو الاعتمادات منه.</p><button onClick={()=>setSelectedModule('')} style={{padding:11,border:0,borderRadius:8,background:'#174b39',color:'#fff'}}>العودة إلى بوابة الإدارة</button></section></main>
   const active=threads.find(t=>t.id===selected)
   const visibleMessages=messages.filter(m=>m.thread_id===selected)
   return <main dir="rtl" style={{minHeight:'100vh',padding:18,background:'#f5f7f5',fontFamily:'Tahoma,Arial,sans-serif',color:'#25332b'}}>
+    <button onClick={()=>setSelectedModule('')} style={{marginBottom:12,padding:10,border:'1px solid #d7ded9',borderRadius:8,background:'#fff'}}>← العودة إلى أيقونات بوابة الإدارة</button>
     <header style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap',background:'#174b39',color:'#fff',padding:16,borderRadius:14}}>
       <div><small>شركة ألوان الكناري للصناعات الغذائية</small><h1 style={{margin:'6px 0',fontSize:22}}>المراسلات الرقابية الخاصة</h1><span>{name} · مراقب عام</span></div>
       <button onClick={()=>void logout()} style={{display:'flex',gap:7,alignItems:'center',padding:10,borderRadius:8,border:0}}><LogOut size={16}/> خروج</button>
