@@ -1541,7 +1541,7 @@ function App() {
                 {adminLoading ? 'جارٍ التحقق من الحساب...' : 'دخول إلى لوحة الإدارة'}
               </button>
               <div className="admin-auth-footnote"><ShieldCheck size={15} /><span>تتم مراجعة صلاحية الحساب قبل فتح لوحة الإدارة.</span></div>
-              <button type="button" className="forgot-password" onClick={() => { window.history.pushState({}, '', '/auditor'); setScreen('auditor') }}>دخول الموظف الإداري المفوض — 1016 وما يمنحه مدير المنصة من صلاحيات</button>
+              <button type="button" className="forgot-password" onClick={() => { window.history.pushState({}, '', '/auditor'); setScreen('auditor') }}>دخول الموظف المفوض بحسابه الوظيفي الرسمي — بوابة الإدارة المفوضة</button>
             </form>
           </section>
         </div>
