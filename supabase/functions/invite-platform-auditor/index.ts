@@ -6,36 +6,53 @@ const cors = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
+const respond = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
+  status, headers: { ...cors, "Content-Type": "application/json" },
+});
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
-  if (req.method !== "POST") return new Response(JSON.stringify({ error: "Method not allowed" }), { status: 405, headers: { ...cors, "Content-Type": "application/json" } });
+  if (req.method !== "POST") return respond({ error: "Method not allowed" }, 405);
+
   const url = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const authorization = req.headers.get("Authorization");
-  if (!url || !serviceKey || !anonKey || !authorization) return new Response(JSON.stringify({ error: "Server configuration or authorization missing" }), { status: 500, headers: { ...cors, "Content-Type": "application/json" } });
+  if (!url || !serviceKey || !anonKey || !authorization) return respond({ error: "Server configuration or authorization missing" }, 500);
 
-  const callerClient = createClient(url, anonKey, { global: { headers: { Authorization: authorization } } });
-  const { data: callerData, error: callerError } = await callerClient.auth.getUser();
-  if (callerError || callerData.user?.app_metadata?.role !== "admin") return new Response(JSON.stringify({ error: "Only the platform administrator may invite the auditor" }), { status: 403, headers: { ...cors, "Content-Type": "application/json" } });
+  const caller = createClient(url, anonKey, { global: { headers: { Authorization: authorization } } });
+  const { data: callerData, error: callerError } = await caller.auth.getUser();
+  if (callerError || callerData.user?.app_metadata?.role !== "admin") return respond({ error: "Only the platform administrator may create the auditor account" }, 403);
 
-  const { email, display_name } = await req.json().catch(() => ({}));
-  const normalizedEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
-  const displayName = typeof display_name === "string" ? display_name.trim().slice(0, 120) : "الجهة الرقابية العليا";
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) return new Response(JSON.stringify({ error: "A valid email address is required" }), { status: 400, headers: { ...cors, "Content-Type": "application/json" } });
+  const body = await req.json().catch(() => ({}));
+  const displayName = typeof body.display_name === "string" ? body.display_name.trim().slice(0, 120) : "محمد صادق الوهيب";
+  const username = typeof body.username === "string" ? body.username.trim().replace(/\s+/g, " ") : "";
+  const usernameKey = username.toLowerCase().replace(/\s+/g, ".");
+  if (!/^[a-z0-9][a-z0-9._-]{2,39}$/.test(usernameKey)) return respond({ error: "Use 3-40 English letters, numbers, dots, underscores or hyphens" }, 400);
 
   const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
-  const { data: invited, error: inviteError } = await admin.auth.admin.inviteUserByEmail(normalizedEmail, { data: { display_name: displayName } });
-  if (inviteError || !invited.user) return new Response(JSON.stringify({ error: inviteError?.message || "Invitation failed" }), { status: 400, headers: { ...cors, "Content-Type": "application/json" } });
+  const authEmail = usernameKey + "@alwan-kanary.invalid";
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%";
+  const randomBytes = new Uint8Array(24);
+  crypto.getRandomValues(randomBytes);
+  const temporaryPassword = Array.from(randomBytes, value => alphabet[value % alphabet.length]).join("");
 
-  const { error: roleError } = await admin.auth.admin.updateUserById(invited.user.id, { app_metadata: { ...invited.user.app_metadata, role: "platform_auditor" } });
-  if (roleError) return new Response(JSON.stringify({ error: "Invitation sent but auditor role assignment failed. Contact platform support." }), { status: 500, headers: { ...cors, "Content-Type": "application/json" } });
+  const { data: created, error: createError } = await admin.auth.admin.createUser({
+    email: authEmail,
+    password: temporaryPassword,
+    email_confirm: true,
+    user_metadata: { display_name: displayName, login_username: username },
+    app_metadata: { role: "platform_auditor" },
+  });
+  if (createError || !created.user) return respond({ error: createError?.message || "Account creation failed" }, 400);
 
-  const { error: rowError } = await admin.from("platform_auditor_access").upsert({
-    user_id: invited.user.id, email: normalizedEmail, display_name: displayName, status: "pending"
-  }, { onConflict: "user_id" });
-  if (rowError) return new Response(JSON.stringify({ error: "Invitation created but approval record failed. Contact platform support." }), { status: 500, headers: { ...cors, "Content-Type": "application/json" } });
+  const { error: rowError } = await admin.from("platform_auditor_access").insert({
+    user_id: created.user.id,
+    username,
+    display_name: displayName,
+    status: "pending",
+  });
+  if (rowError) return respond({ error: "Account created but access record failed. Contact platform support." }, 500);
 
-  return new Response(JSON.stringify({ ok: true, status: "pending", email: normalizedEmail }), { status: 200, headers: { ...cors, "Content-Type": "application/json" } });
+  return respond({ ok: true, status: "pending", username, temporary_password: temporaryPassword });
 });
