@@ -1,6 +1,6 @@
 create table if not exists public.platform_auditor_access (
   user_id uuid primary key references auth.users(id) on delete cascade,
-  email text not null unique,
+  username text not null unique,
   status text not null default 'pending' check (status in ('pending','active','suspended')),
   display_name text not null default 'الجهة الرقابية العليا',
   created_at timestamptz not null default now(),
