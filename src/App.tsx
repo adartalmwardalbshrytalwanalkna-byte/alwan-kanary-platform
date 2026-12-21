@@ -1,4 +1,4 @@
-import { lazy, useEffect, useRef, useState } from 'react'
+import { lazy, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, CheckCircle2, Clock3, FileText, LayoutDashboard, LogOut, Settings2, ShieldCheck, UserRound, UserPlus, IdCard, Database, Activity, Users, Download, RefreshCw, BarChart3, Filter, Printer, FileSpreadsheet, ClipboardList, BriefcaseBusiness, CalendarDays, FileSignature, MessageSquareWarning, Building2, ShieldAlert, MessageSquareText, SlidersHorizontal, ClipboardCheck, Layers3, Siren, Bell, BellRing, X, Send, Search } from 'lucide-react'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 import PlatformAccess from './PlatformAccess'
@@ -247,6 +247,8 @@ function App() {
   const [modelReviewBusy, setModelReviewBusy] = useState(false)
   const [modelReviewNotice, setModelReviewNotice] = useState('')
   const [adminSearch, setAdminSearch] = useState('')
+  const deferredAdminSearch = useDeferredValue(adminSearch)
+  const [adminApplicantsPage, setAdminApplicantsPage] = useState(1)
   const [showApplicantSearch, setShowApplicantSearch] = useState(false)
   const [adminStatusFilter, setAdminStatusFilter] = useState('all')
   const [adminView, setAdminView] = useState<'home'|'overview'|'ranking'|'employees'|'operations'|'contracts'|'cases'|'departments'|'feedback'|'audit'|'settings'|'control'|'reports'|'retakes'|'leaves'|'exceptions'|'employeeAccounts'|'approvals'|'examPreview'|'buildCenter'|'platformAccess'|'correspondence'>('home')
@@ -1119,13 +1121,19 @@ function App() {
   const selectedPreviewModel = questionBank.find((model:any) => model.test_id === previewModelId) || null
   const selectedPreviewQuestions = Array.isArray(selectedPreviewModel?.questions) ? selectedPreviewModel.questions : []
   const selectedPreviewQuestion = selectedPreviewQuestions[previewQuestionIndex] || null
-  const filteredAdminApplicants = adminApplicants.filter((person:any) => {
-    const query=adminSearch.trim().toLocaleLowerCase('ar')
-    const matchesQuery=!query || [person.full_name,person.id,person.national_id,person.phone,person.email,person.job_title,person.city].some((value:any)=>String(value||'').toLocaleLowerCase('ar').includes(query))
-    const status=person.attempt_status||'not_started'
-    const matchesStatus=adminStatusFilter==='all' || (adminStatusFilter==='not_started' ? !person.attempt_id : adminStatusFilter.startsWith('hiring:') ? person.hiring_status===adminStatusFilter.slice(7) : status===adminStatusFilter)
-    return matchesQuery && matchesStatus
-  })
+  const filteredAdminApplicants = useMemo(() => {
+    const query=deferredAdminSearch.trim().toLocaleLowerCase('ar')
+    return adminApplicants.filter((person:any) => {
+      const matchesQuery=!query || [person.full_name,person.id,person.national_id,person.phone,person.email,person.job_title,person.city].some((value:any)=>String(value||'').toLocaleLowerCase('ar').includes(query))
+      const status=person.attempt_status||'not_started'
+      const matchesStatus=adminStatusFilter==='all' || (adminStatusFilter==='not_started' ? !person.attempt_id : adminStatusFilter.startsWith('hiring:') ? person.hiring_status===adminStatusFilter.slice(7) : status===adminStatusFilter)
+      return matchesQuery && matchesStatus
+    })
+  }, [adminApplicants, deferredAdminSearch, adminStatusFilter])
+  const adminApplicantPageSize = 25
+  const adminApplicantPageCount = Math.max(1, Math.ceil(filteredAdminApplicants.length / adminApplicantPageSize))
+  const pagedAdminApplicants = filteredAdminApplicants.slice((adminApplicantsPage - 1) * adminApplicantPageSize, adminApplicantsPage * adminApplicantPageSize)
+  useEffect(() => { setAdminApplicantsPage(1) }, [deferredAdminSearch, adminStatusFilter])
   useEffect(() => {
     if (screen !== 'dashboard' || !adminAuthorized || (adminView !== 'employees' && adminView !== 'operations') || !supabase) return
     let cancelled=false
@@ -2190,7 +2198,7 @@ function App() {
               <thead><tr><th>تحديد</th><th>المتقدم</th><th>الوظيفة</th><th>الدرجة</th><th>حالة الاختبار</th><th>قرار التوظيف</th><th>التاريخ</th><th>الملف</th></tr></thead>
               <tbody>
                 {dashboardLoading ? <tr><td colSpan={8} style={{textAlign:"center",padding:28}}>جارٍ تحميل المتقدمين…</td></tr> :
-                  filteredAdminApplicants.length ? filteredAdminApplicants.map((applicant: any) => (
+                  filteredAdminApplicants.length ? pagedAdminApplicants.map((applicant: any) => (
                     <tr key={applicant.id}>
                       <td><input aria-label="تحديد المتقدم" type="checkbox" checked={selectedApplicantIds.includes(applicant.id)} onChange={e=>setSelectedApplicantIds(e.target.checked?[...selectedApplicantIds,applicant.id]:selectedApplicantIds.filter(id=>id!==applicant.id))} /></td><td><div style={{display:"flex",flexDirection:"column",alignItems:"flex-start",gap:8}}><div className="person"><span>{applicant.full_name?.slice(0,1) || "؟"}</span>{applicant.full_name}</div><button type="button" className="secondary-btn applicant-open-review-btn" style={{padding:"7px 10px",fontSize:13,whiteSpace:"nowrap"}} onClick={()=>{setSelectedApplicantId(applicant.id);setSelectedAttemptId(applicant.attempts?.[0]?.id||"");window.setTimeout(()=>document.getElementById("applicant-exam-review")?.scrollIntoView({behavior:"smooth",block:"start"}),220)}}><Search size={14}/> فتح الاختبار</button></div></td>
                       <td>{applicant.job_title || "—"}</td>
@@ -2203,6 +2211,11 @@ function App() {
                   )) : <tr><td colSpan={7} style={{textAlign:"center",padding:28}}>{dashboardError || (adminApplicants.length ? "لا توجد نتائج تطابق البحث والتصفية." : "لا يوجد متقدمون مسجلون حتى الآن.")}</td></tr>}
               </tbody>
             </table>
+            {adminApplicantPageCount > 1 && <div className="admin-applicant-pagination" aria-label="صفحات سجل المتقدمين">
+              <button type="button" className="secondary-btn" disabled={adminApplicantsPage <= 1} onClick={() => setAdminApplicantsPage(page => Math.max(1, page - 1))}>السابق</button>
+              <span>صفحة {adminApplicantsPage} من {adminApplicantPageCount} — عرض {pagedAdminApplicants.length} من {filteredAdminApplicants.length}</span>
+              <button type="button" className="secondary-btn" disabled={adminApplicantsPage >= adminApplicantPageCount} onClick={() => setAdminApplicantsPage(page => Math.min(adminApplicantPageCount, page + 1))}>التالي</button>
+            </div>}
           </section>
           {(() => {
             const person = dashboardData?.applicants?.find((x:any)=>x.id===selectedApplicantId);
