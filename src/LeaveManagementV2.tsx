@@ -148,7 +148,7 @@ export default function LeaveManagementV2({mode}:Props){
       if(!subscription)subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlBase64ToUint8Array(VAPID_PUBLIC_KEY)})
       const json=subscription.toJSON()
       if(!json.endpoint||!json.keys?.p256dh||!json.keys?.auth)throw new Error('تعذر قراءة بيانات اشتراك الإشعارات')
-      const {error}=await supabase.from('hr_push_subscriptions').upsert({user_id:user.id,endpoint:json.endpoint,p256dh:json.keys.p256dh,auth:json.keys.auth},{onConflict:'endpoint'})
+      const {error}=await supabase.from('hr_push_subscriptions').upsert({user_id:user.id,endpoint:json.endpoint,p256dh:json.keys.p256dh,auth:json.keys.auth},{onConflict:'user_id,endpoint'})
       if(error)throw error
       setPushEnabled(true);setNotice('تم تفعيل الإشعارات الفورية على هذا الجهاز بنجاح.')
     }catch(error:any){setNotice('تعذر تفعيل إشعارات هذا الجهاز: '+(error?.message||'خطأ غير معروف'))}
