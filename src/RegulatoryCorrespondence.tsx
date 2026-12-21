@@ -38,13 +38,14 @@ export default function RegulatoryCorrespondence() {
     setLoading(false)
   },[])
   const loadMessages=useCallback(async(thread:Thread)=>{
-    if(!supabase)return
+    const client=supabase
+    if(!client)return
     setSelected(thread);setStatus(thread.status);setResolutionNote(thread.resolution_note||'')
-    const {data,error}=await supabase.from('platform_audit_messages').select('id,thread_id,body,created_at,author_id').eq('thread_id',thread.id).order('created_at',{ascending:true})
+    const {data,error}=await client.from('platform_audit_messages').select('id,thread_id,body,created_at,author_id').eq('thread_id',thread.id).order('created_at',{ascending:true})
     if(error)setNote('تعذر تحميل تفاصيل المراسلة: '+error.message)
     else setMessages((data||[]) as Message[])
-    const {data:files}=await supabase.from('platform_audit_attachments').select('id,file_name,file_path,mime_type,created_at').eq('thread_id',thread.id).order('created_at',{ascending:true})
-    const linked=await Promise.all((files||[]).map(async(file:any)=>{const {data:urlData}=await supabase.storage.from('platform-regulatory-attachments').createSignedUrl(file.file_path,3600);return {...file,url:urlData?.signedUrl}}))
+    const {data:files}=await client.from('platform_audit_attachments').select('id,file_name,file_path,mime_type,created_at').eq('thread_id',thread.id).order('created_at',{ascending:true})
+    const linked=await Promise.all((files||[]).map(async(file:any)=>{const {data:urlData}=await client.storage.from('platform-regulatory-attachments').createSignedUrl(file.file_path,3600);return {...file,url:urlData?.signedUrl}}))
     setAttachments(linked)
   },[])
 
@@ -93,7 +94,7 @@ export default function RegulatoryCorrespondence() {
     if(file.size>10485760){setNote('حجم المرفق يتجاوز 10 ميجابايت.');return false}
     const allowed=['application/pdf','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document','image/jpeg','image/png']
     if(!allowed.includes(file.type)){setNote('نوع الملف غير مسموح. ارفع PDF أو Word أو صورة JPG/PNG.');return false}
-    const safeName=file.name.replace(/[^\\p{L}\\p{N}._-]/gu,'_').slice(0,180)
+    const safeName=file.name.replace(/[^\p{L}\p{N}._-]/gu,'_').slice(0,180)
     const path=threadId+'/'+Date.now()+'-'+safeName
     const {error:uploadError}=await supabase.storage.from('platform-regulatory-attachments').upload(path,file,{contentType:file.type,upsert:false})
     if(uploadError){setNote('تعذر رفع المرفق: '+uploadError.message);return false}
