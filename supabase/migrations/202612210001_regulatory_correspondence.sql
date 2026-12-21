@@ -1,0 +1,51 @@
+create table if not exists public.platform_auditor_access (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  status text not null default 'pending' check (status in ('pending','active','suspended')),
+  display_name text not null default 'الجهة الرقابية العليا',
+  created_at timestamptz not null default now(),
+  approved_by uuid references auth.users(id),
+  approved_at timestamptz
+);
+create table if not exists public.platform_audit_threads (
+  id uuid primary key default gen_random_uuid(),
+  subject text not null check (length(btrim(subject)) between 3 and 180),
+  priority text not null default 'normal' check (priority in ('normal','important','urgent','critical')),
+  status text not null default 'new' check (status in ('new','under_review','approved_for_execution','in_progress','completed','not_approved')),
+  created_by uuid not null references auth.users(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create table if not exists public.platform_audit_messages (
+  id uuid primary key default gen_random_uuid(),
+  thread_id uuid not null references public.platform_audit_threads(id) on delete cascade,
+  author_id uuid not null references auth.users(id),
+  body text not null check (length(btrim(body)) between 1 and 10000),
+  created_at timestamptz not null default now()
+);
+create index if not exists platform_audit_threads_created_at_idx on public.platform_audit_threads(created_at desc);
+create index if not exists platform_audit_messages_thread_created_idx on public.platform_audit_messages(thread_id, created_at);
+alter table public.platform_auditor_access enable row level security;
+alter table public.platform_audit_threads enable row level security;
+alter table public.platform_audit_messages enable row level security;
+drop policy if exists platform_auditor_access_admin_all on public.platform_auditor_access;
+create policy platform_auditor_access_admin_all on public.platform_auditor_access for all to authenticated using ((auth.jwt()->'app_metadata'->>'role')='admin') with check ((auth.jwt()->'app_metadata'->>'role')='admin');
+drop policy if exists platform_auditor_access_self_read on public.platform_auditor_access;
+create policy platform_auditor_access_self_read on public.platform_auditor_access for select to authenticated using (user_id=auth.uid() and (auth.jwt()->'app_metadata'->>'role')='platform_auditor');
+drop policy if exists platform_audit_threads_admin_all on public.platform_audit_threads;
+create policy platform_audit_threads_admin_all on public.platform_audit_threads for all to authenticated using ((auth.jwt()->'app_metadata'->>'role')='admin') with check ((auth.jwt()->'app_metadata'->>'role')='admin');
+drop policy if exists platform_audit_threads_auditor_read on public.platform_audit_threads;
+create policy platform_audit_threads_auditor_read on public.platform_audit_threads for select to authenticated using ((auth.jwt()->'app_metadata'->>'role')='platform_auditor' and exists(select 1 from public.platform_auditor_access a where a.user_id=auth.uid() and a.status='active') and created_by=auth.uid());
+drop policy if exists platform_audit_threads_auditor_insert on public.platform_audit_threads;
+create policy platform_audit_threads_auditor_insert on public.platform_audit_threads for insert to authenticated with check ((auth.jwt()->'app_metadata'->>'role')='platform_auditor' and exists(select 1 from public.platform_auditor_access a where a.user_id=auth.uid() and a.status='active') and created_by=auth.uid() and status='new');
+drop policy if exists platform_audit_messages_admin_read on public.platform_audit_messages;
+create policy platform_audit_messages_admin_read on public.platform_audit_messages for select to authenticated using ((auth.jwt()->'app_metadata'->>'role')='admin');
+drop policy if exists platform_audit_messages_admin_insert on public.platform_audit_messages;
+create policy platform_audit_messages_admin_insert on public.platform_audit_messages for insert to authenticated with check ((auth.jwt()->'app_metadata'->>'role')='admin' and author_id=auth.uid() and exists(select 1 from public.platform_audit_threads t where t.id=thread_id));
+drop policy if exists platform_audit_messages_auditor_read on public.platform_audit_messages;
+create policy platform_audit_messages_auditor_read on public.platform_audit_messages for select to authenticated using ((auth.jwt()->'app_metadata'->>'role')='platform_auditor' and exists(select 1 from public.platform_auditor_access a where a.user_id=auth.uid() and a.status='active') and exists(select 1 from public.platform_audit_threads t where t.id=thread_id and t.created_by=auth.uid()));
+drop policy if exists platform_audit_messages_auditor_insert on public.platform_audit_messages;
+create policy platform_audit_messages_auditor_insert on public.platform_audit_messages for insert to authenticated with check ((auth.jwt()->'app_metadata'->>'role')='platform_auditor' and exists(select 1 from public.platform_auditor_access a where a.user_id=auth.uid() and a.status='active') and author_id=auth.uid() and exists(select 1 from public.platform_audit_threads t where t.id=thread_id and t.created_by=auth.uid()));
+revoke all on public.platform_auditor_access, public.platform_audit_threads, public.platform_audit_messages from anon;
+grant select, insert, update, delete on public.platform_auditor_access to authenticated;
+grant select, insert, update, delete on public.platform_audit_threads to authenticated;
+grant select, insert on public.platform_audit_messages to authenticated;
