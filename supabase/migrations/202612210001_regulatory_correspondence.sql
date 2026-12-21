@@ -44,7 +44,7 @@ create policy platform_audit_messages_admin_insert on public.platform_audit_mess
 drop policy if exists platform_audit_messages_auditor_read on public.platform_audit_messages;
 create policy platform_audit_messages_auditor_read on public.platform_audit_messages for select to authenticated using ((auth.jwt()->'app_metadata'->>'role')='platform_auditor' and exists(select 1 from public.platform_auditor_access a where a.user_id=auth.uid() and a.status='active') and exists(select 1 from public.platform_audit_threads t where t.id=thread_id));
 drop policy if exists platform_audit_messages_auditor_insert on public.platform_audit_messages;
-create policy platform_audit_messages_auditor_insert on public.platform_audit_messages for insert to authenticated with check ((auth.jwt()->'app_metadata'->>'role')='platform_auditor' and exists(select 1 from public.platform_auditor_access a where a.user_id=auth.uid() and a.status='active') and author_id=auth.uid() and exists(select 1 from public.platform_audit_threads t where t.id=thread_id and t.created_by=auth.uid()));
+create policy platform_audit_messages_auditor_insert on public.platform_audit_messages for insert to authenticated with check ((auth.jwt()->'app_metadata'->>'role')='platform_auditor' and exists(select 1 from public.platform_auditor_access a where a.user_id=auth.uid() and a.status='active') and author_id=auth.uid() and exists(select 1 from public.platform_audit_threads t where t.id=thread_id));
 revoke all on public.platform_auditor_access, public.platform_audit_threads, public.platform_audit_messages from anon;
 grant select, insert, update, delete on public.platform_auditor_access to authenticated;
 grant select, insert, update, delete on public.platform_audit_threads to authenticated;
