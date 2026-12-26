@@ -243,7 +243,7 @@ export default function BuildCenter() {
       const missing = tests.filter((test:any)=>!represented.has(test.test_id))
       if (missing.length) {
         setBusy(true); setError(''); setNotice('جارٍ إنشاء طلب مراجعة شامل للنماذج التي لا تملك سجلاً بعد: '+missing.length)
-        const created:string[]=[]; const creationErrors:string[]=[]
+        const created:Workflow[]=[]; const creationErrors:string[]=[]
         for (let i=0;i<missing.length;i+=5) {
           const group=missing.slice(i,i+5)
           const results=await Promise.all(group.map(async (test:any)=>{
@@ -253,14 +253,14 @@ export default function BuildCenter() {
               p_suggested_change:null
             })
             if(error||!data?.workflow_id) return {ok:false as const,message:(test.title||test.test_id)+': '+(error?.message||'تعذر إنشاء سجل المراجعة')}
-            return {ok:true as const,id:String(data.workflow_id)}
+            return {ok:true as const,workflow:{id:String(data.workflow_id),test_id:test.test_id,question_id:null,review_scope:'model',rating:null,note:'مراجعة شاملة تلقائية لمخزون الأسئلة والنموذج.',suggested_change:null,status:'awaiting_execution_approval',created_at:new Date().toISOString()}}
           }))
-          for(const result of results){if(result.ok)created.push(result.id);else creationErrors.push(result.message)}
+          for(const result of results){if(result.ok)created.push(result.workflow);else creationErrors.push(result.message)}
         }
         if(creationErrors.length) setError('تعذر إنشاء سجلات لبعض النماذج: '+creationErrors.join(' | '))
         setNotice('تم إنشاء '+created.length+' سجل مراجعة شامل من أصل '+missing.length+' نموذج. ستبدأ معالجتها الآن.')
         await load()
-        targets = [...targets,...workflows.filter(w=>created.includes(w.id))]
+        targets = [...targets,...created]
       }
     }
     if (!targets.length) { setNotice('لا توجد طلبات في هذه المرحلة حالياً.'); setBusy(false); return }
@@ -268,7 +268,7 @@ export default function BuildCenter() {
     const confirmText = action==='human'
       ? 'سيُسجّل اعتماد بشري نهائي لكل نموذج مستوفٍ للشروط عبر فحص قاعدة البيانات. لا يُفعّل النموذج إذا كانت أسئلته ناقصة أو غير معتمدة. عدد النماذج المرشحة: '+new Set(targets.map(w=>w.test_id)).size+'. هل تريد المتابعة؟'
       : 'سيتم '+actionLabel+' '+targets.length+' طلباً دفعة واحدة، مع تسجيل نتيجة كل طلب على حدة. '+(action==='apply'?'ستظل الأسئلة غير مفعّلة حتى الاعتماد البشري النهائي.':'')+' هل تريد المتابعة؟'
-    if (!window.confirm(confirmText)) return
+    if (!window.confirm(confirmText)) { setBusy(false); return }
     setBusy(true); setError(''); setNotice(action==='process'?'جارٍ بدء المعالجة الجماعية...':action==='apply'?'جارٍ تطبيق المقترحات...':'جارٍ تسجيل الاعتماد البشري الجماعي...')
     const failures:string[]=[]
     let succeeded=0
