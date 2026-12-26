@@ -74,7 +74,7 @@ export default async function handler(req: IncomingMessage & { method?: string; 
     // Provider failover keeps the review workflow moving when one provider is busy.
     const gatewayModels = [
       'openai/gpt-4o-mini',
-      'google/gemini-2.5-flash',
+      'google/gemini-3.8-flash',
       'alibaba/qwen-3-14b'
     ]
     const transientStatuses = new Set([408, 425, 429, 500, 502, 503, 504, 529])
@@ -135,7 +135,7 @@ export default async function handler(req: IncomingMessage & { method?: string; 
         const key=geminiKeys[keyIndex]
         for (let attempt=0; attempt<2 && !aiResponse; attempt++) {
           try {
-            const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',{
+            const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent',{
               method:'POST',
               headers:{'x-goog-api-key':key,'Content-Type':'application/json'},
               body:JSON.stringify({
@@ -146,7 +146,7 @@ export default async function handler(req: IncomingMessage & { method?: string; 
             })
             const payload=await response.json().catch(()=>({}))
             if(response.ok){
-              aiResponse=response;aiPayload=payload;aiModelUsed=payload?.modelVersion||'gemini-2.5-flash'
+              aiResponse=response;aiPayload=payload;aiModelUsed=payload?.modelVersion||'gemini-3.8-flash'
               break
             }
             const providerMessage=String(payload?.error?.message||'HTTP '+response.status)
