@@ -8,11 +8,14 @@ const json = (res: ServerResponse, status: number, body: unknown) => {
 
 export default async function handler(req: IncomingMessage & { method?: string; headers: Record<string, string | string[] | undefined>; body?: any }, res: ServerResponse) {
   if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed' })
-  const geminiKey = process.env.GEMINI_API_KEY
+  const geminiKeys = [process.env.GEMINI_API_KEY, process.env.GEMINI_API_KEY_1, process.env.GEMINI_API_KEY_2, process.env.GEMINI_API_KEY_3, process.env.GEMINI_API_KEY_4, process.env.GEMINI_API_KEY_5].filter((key): key is string => Boolean(key && key.trim()))
   const gatewayKey = process.env.AI_GATEWAY_API_KEY
+  const oidcHeader = req.headers['x-vercel-oidc-token']
+  const oidcToken = (Array.isArray(oidcHeader) ? oidcHeader[0] : oidcHeader) || process.env.VERCEL_OIDC_TOKEN
+  const gatewayCredential = oidcToken || gatewayKey
   const supabaseUrl = process.env.VITE_SUPABASE_URL
   const anonKey = process.env.VITE_SUPABASE_ANON_KEY
-  if ((!geminiKey && !gatewayKey) || !supabaseUrl || !anonKey) return json(res, 503, { error: 'إعدادات محرك المعالجة أو اتصال قاعدة البيانات غير مكتملة على الخادم.' })
+  if ((!geminiKeys.length && !gatewayCredential) || !supabaseUrl || !anonKey) return json(res, 503, { error: 'إعدادات مصادقة محرك المعالجة أو اتصال قاعدة البيانات غير مكتملة على الخادم.' })
 
   const authHeader = req.headers.authorization
   const token = Array.isArray(authHeader) ? authHeader[0] : authHeader
@@ -67,22 +70,24 @@ export default async function handler(req: IncomingMessage & { method?: string; 
     let aiPayload:any = {}
     let aiResponse:Response | null = null
     let aiModelUsed = ''
+    // These model IDs are verified against the live Vercel AI Gateway catalog.
+    // Provider failover keeps the review workflow moving when one provider is busy.
     const gatewayModels = [
-      'openai/gpt-6-astra',
-      'google/gemini-3-flash',
-      'anthropic/claude-sonnet-5.5'
+      'openai/gpt-4o-mini',
+      'google/gemini-3.8-flash',
+      'alibaba/qwen-3-14b'
     ]
     const transientStatuses = new Set([408, 425, 429, 500, 502, 503, 504, 529])
     const wait = (ms:number) => new Promise(resolve => setTimeout(resolve, ms))
     let lastProviderError = ''
-    if (gatewayKey) {
+    if (gatewayCredential) {
       for (const model of gatewayModels) {
         let succeeded = false
         for (let attempt = 0; attempt < 2; attempt++) {
           try {
             const response = await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', {
               method: 'POST',
-              headers: { Authorization: `Bearer ${gatewayKey}`, 'Content-Type': 'application/json' },
+              headers: { Authorization: `Bearer ${gatewayCredential}`, 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 model,
                 temperature: 0.1,
@@ -105,6 +110,10 @@ export default async function handler(req: IncomingMessage & { method?: string; 
             const message = payload?.error?.message || payload?.message || `AI provider request failed: ${response.status}`
             lastProviderError = `${model}: ${message}`
             if (!transientStatuses.has(response.status)) {
+              if ((response.status === 401 || response.status === 403) && geminiKeys.length) {
+                lastProviderError = 'تعذر اعتماد AI Gateway؛ جارٍ الانتقال إلى مفاتيح Gemini البديلة.'
+                break
+              }
               try { await rpc('fail_admin_exam_ai_review', { p_workflow_id: workflowId, p_error: message }) } catch { /* preserve provider failure */ }
               return json(res, response.status === 401 || response.status === 403 ? 502 : response.status, { error: 'تعذر الاتصال بمحرك الذكاء الاصطناعي: '+message, retryable: false })
             }
@@ -117,22 +126,44 @@ export default async function handler(req: IncomingMessage & { method?: string; 
         }
         if (succeeded) break
       }
-    } else if (geminiKey) {
-      const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent', {
-        method: 'POST',
-        headers: { 'x-goog-api-key': geminiKey as string, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents: [{ role: 'user', parts: [{ text: JSON.stringify(promptData) }] }],
-          generationConfig: { temperature: 0.1, maxOutputTokens: 9000, responseMimeType: 'application/json' }
-        })
-      })
-      aiPayload = await response.json().catch(() => ({}))
-      if (response.ok) {
-        aiResponse = response
-        aiModelUsed = aiPayload?.modelVersion || 'gemini-3.8-flash'
-      } else {
-        lastProviderError = aiPayload?.error?.message || `Gemini request failed: ${response.status}`
+    }
+    // Fail over across separately configured Gemini provider accounts for authentication or transient availability failures.
+    // Quota/rate-limit responses stop immediately; account rotation must never bypass provider limits.
+    let quotaLimited = false
+    if (!aiResponse && geminiKeys.length) {
+      for (let keyIndex=0; keyIndex<geminiKeys.length && !aiResponse && !quotaLimited; keyIndex++) {
+        const key=geminiKeys[keyIndex]
+        for (let attempt=0; attempt<2 && !aiResponse; attempt++) {
+          try {
+            const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent',{
+              method:'POST',
+              headers:{'x-goog-api-key':key,'Content-Type':'application/json'},
+              body:JSON.stringify({
+                systemInstruction:{parts:[{text:systemPrompt}]},
+                contents:[{role:'user',parts:[{text:JSON.stringify(promptData)}]}],
+                generationConfig:{temperature:0.1,maxOutputTokens:9000,responseMimeType:'application/json'}
+              })
+            })
+            const payload=await response.json().catch(()=>({}))
+            if(response.ok){
+              aiResponse=response;aiPayload=payload;aiModelUsed=payload?.modelVersion||'gemini-3.8-flash'
+              break
+            }
+            const providerMessage=String(payload?.error?.message||'HTTP '+response.status)
+            lastProviderError='Gemini account '+(keyIndex+1)+': '+providerMessage
+            // Never rotate accounts to bypass provider quotas or rate limits.
+            if(response.status===429 || /quota|rate.?limit|requests per minute|requests per day/i.test(providerMessage)){
+              quotaLimited=true
+              break
+            }
+            if(!transientStatuses.has(response.status))break
+            const retryAfter=Number(response.headers.get('retry-after')||0)
+            if(attempt===0)await wait(Math.min(Math.max(retryAfter*1000,1000),4000))
+          } catch(providerError:any) {
+            lastProviderError='Gemini account '+(keyIndex+1)+': '+String(providerError?.message||'Network error')
+            if(attempt===0)await wait(1000)
+          }
+        }
       }
     }
     if (!aiResponse) {
@@ -140,9 +171,13 @@ export default async function handler(req: IncomingMessage & { method?: string; 
       try { await rpc('fail_admin_exam_ai_review', { p_workflow_id: workflowId, p_error: error }) } catch { /* preserve the provider error */ }
       return json(res, 503, { error: 'محرك الذكاء الاصطناعي مشغول حالياً. تم حفظ الطلب لإعادة المحاولة، يرجى المحاولة بعد قليل.', retryable: true })
     }
-    const content = useGemini
-      ? aiPayload?.candidates?.[0]?.content?.parts?.map((part: any) => part.text || '').join('')
-      : aiPayload?.choices?.[0]?.message?.content
+    // AI Gateway uses OpenAI-compatible choices; direct Gemini fallback uses candidates.
+    // Do not reference an undeclared provider flag here: that previously crashed every successful response.
+    const gatewayContent = aiPayload?.choices?.[0]?.message?.content
+    const directGeminiContent = aiPayload?.candidates?.[0]?.content?.parts?.map((part: any) => part.text || '').join('')
+    const content = typeof gatewayContent === 'string' && gatewayContent.trim()
+      ? gatewayContent
+      : directGeminiContent
     if (typeof content !== 'string' || !content.trim()) throw new Error('لم يرجع محرك الذكاء الاصطناعي نتيجة نصية قابلة للتحقق.')
     const analysis = JSON.parse(content)
     if (!analysis || typeof analysis !== 'object' || !Array.isArray(analysis.findings) || !Array.isArray(analysis.question_patches)) {

@@ -222,12 +222,126 @@ export default function BuildCenter() {
     try { return JSON.stringify(value) } catch { return String(value) }
   }
   const openTestPreview = (id:string) => { setPreviewOpen(true); setPreviewError(''); setQuestions([]); setPreviewLoading(true); setEditingQuestionId(''); if (id===testId) void fetchTestQuestions(id); else setTestId(id) }
+  const retryableFailed = useMemo(()=>workflows.filter(w=>w.status==='failed'&&!workflows.some(next=>
+    next.id!==w.id&&next.test_id===w.test_id&&next.review_scope===w.review_scope&&next.question_id===w.question_id&&
+    next.note===w.note&&next.suggested_change===w.suggested_change&&new Date(next.created_at)>new Date(w.created_at)
+  )),[workflows])
   const counts = useMemo(()=>({
-    total:workflows.length, waiting:workflows.filter(w=>['awaiting_execution_approval','awaiting_publish_approval'].includes(w.status)).length,
+    total:workflows.length,
+    waiting:workflows.filter(w=>w.status==='awaiting_execution_approval').length,
     processing:workflows.filter(w=>w.status==='ai_processing').length,
-    human:workflows.filter(w=>w.status==='published').length,
-    done:workflows.filter(w=>w.status==='human_approved').length
+    awaitingApply:workflows.filter(w=>w.status==='awaiting_publish_approval').length,
+    awaitingHuman:workflows.filter(w=>w.status==='published'||w.status==='ai_reviewed_no_changes').length,
+    done:workflows.filter(w=>w.status==='human_approved').length,
+    noChanges:workflows.filter(w=>w.status==='ai_reviewed_no_changes').length,
+    failed:workflows.filter(w=>w.status==='failed').length
   }),[workflows])
+
+  const requeueFailed = async () => {
+    if(!supabase||busy||!retryableFailed.length)return
+    if(!window.confirm('سيتم إنشاء طلب جديد لكل حالة فشل لم تتم إعادة جدولتها، مع الاحتفاظ بسجل الخطأ القديم. لن يبدأ استهلاك الذكاء الاصطناعي حتى تضغط زر بدء المعالجة. عدد الطلبات: '+retryableFailed.length+'. هل تريد المتابعة؟'))return
+    setBusy(true);setError('');setNotice('جارٍ إعادة جدولة الحالات المتعثرة مع الاحتفاظ بتاريخها...')
+    const failures:string[]=[];let created=0
+    for(let i=0;i<retryableFailed.length;i+=5){
+      const group=retryableFailed.slice(i,i+5)
+      const results=await Promise.all(group.map(async w=>{
+        const {data,error}=await supabase!.rpc('submit_admin_exam_ai_review',{
+          p_test_id:w.test_id,p_review_scope:w.review_scope,p_question_id:w.question_id,
+          p_rating:w.rating,p_note:w.note,p_suggested_change:w.suggested_change
+        })
+        if(error||!data?.workflow_id)return {ok:false as const,message:(tests.find((t:any)=>t.test_id===w.test_id)?.title||w.test_id)+': '+(error?.message||'تعذر إنشاء طلب إعادة المحاولة')}
+        return {ok:true as const}
+      }))
+      for(const result of results){if(result.ok)created++;else failures.push(result.message)}
+      setNotice('إعادة الجدولة: '+Math.min(i+group.length,retryableFailed.length)+' من '+retryableFailed.length+' · أُنشئ '+created+' · تعذر '+failures.length)
+    }
+    await load()
+    setNotice('اكتملت إعادة الجدولة: '+created+' طلباً جديداً. الأخطاء السابقة محفوظة كسجل تاريخي. اضغط بدء المعالجة بعد تفعيل مزود الذكاء الاصطناعي.')
+    if(failures.length)setError(failures.join(' | '))
+    setBusy(false)
+  }
+
+  const runBatchAction = async (action:'process'|'apply'|'human') => {
+    if (!supabase || busy) return
+    const status = action==='process'?'awaiting_execution_approval':action==='apply'?'awaiting_publish_approval':'published'
+    let targets = workflows.filter(w=>action==='human'?['published','ai_reviewed_no_changes'].includes(w.status):w.status===status)
+    if (action==='process') {
+      // Ensure every model in the official test bank has a review workflow, not only models with manually submitted notes.
+      const represented = new Set(workflows.filter(w=>w.review_scope==='model' && w.status!=='failed').map(w=>w.test_id))
+      const missing = tests.filter((test:any)=>!represented.has(test.test_id))
+      if (missing.length) {
+        setBusy(true); setError(''); setNotice('جارٍ إنشاء طلب مراجعة شامل للنماذج التي لا تملك سجلاً بعد: '+missing.length)
+        const created:Workflow[]=[]; const creationErrors:string[]=[]
+        for (let i=0;i<missing.length;i+=5) {
+          const group=missing.slice(i,i+5)
+          const results=await Promise.all(group.map(async (test:any)=>{
+            const {data,error}=await supabase!.rpc('submit_admin_exam_ai_review',{
+              p_test_id:test.test_id,p_review_scope:'model',p_question_id:null,p_rating:null,
+              p_note:'مراجعة شاملة تلقائية لمخزون الأسئلة والنموذج. تحقق من الدقة العلمية، الإجابات، الخيارات، التكرار، الصياغة، الصعوبة، اكتمال الأسئلة وسلامة التفعيل.',
+              p_suggested_change:null
+            })
+            if(error||!data?.workflow_id) return {ok:false as const,message:(test.title||test.test_id)+': '+(error?.message||'تعذر إنشاء سجل المراجعة')}
+            return {ok:true as const,workflow:{id:String(data.workflow_id),test_id:test.test_id,question_id:null,review_scope:'model',rating:null,note:'مراجعة شاملة تلقائية لمخزون الأسئلة والنموذج.',suggested_change:null,status:'awaiting_execution_approval',created_at:new Date().toISOString()}}
+          }))
+          for(const result of results){if(result.ok)created.push(result.workflow);else creationErrors.push(result.message)}
+        }
+        if(creationErrors.length) setError('تعذر إنشاء سجلات لبعض النماذج: '+creationErrors.join(' | '))
+        setNotice('تم إنشاء '+created.length+' سجل مراجعة شامل من أصل '+missing.length+' نموذج. ستبدأ معالجتها الآن.')
+        await load()
+        targets = [...targets,...created]
+      }
+    }
+    if (action==='human') targets=[...new Map(targets.map(w=>[w.test_id,w])).values()]
+    if (!targets.length) { setNotice('لا توجد طلبات في هذه المرحلة حالياً.'); setBusy(false); return }
+    const actionLabel = action==='process'?'بدء معالجة':action==='apply'?'تطبيق التعديلات المقترحة على':'الاعتماد البشري النهائي للنماذج'
+    const confirmText = action==='human'
+      ? 'سيُسجّل اعتماد بشري نهائي لكل نموذج مستوفٍ للشروط عبر فحص قاعدة البيانات. لا يُفعّل النموذج إذا كانت أسئلته ناقصة أو غير معتمدة. عدد النماذج المرشحة: '+new Set(targets.map(w=>w.test_id)).size+'. هل تريد المتابعة؟'
+      : 'سيتم '+actionLabel+' '+targets.length+' طلباً دفعة واحدة، مع تسجيل نتيجة كل طلب على حدة. '+(action==='apply'?'ستظل الأسئلة غير مفعّلة حتى الاعتماد البشري النهائي.':'')+' هل تريد المتابعة؟'
+    if (!window.confirm(confirmText)) { setBusy(false); return }
+    setBusy(true); setError(''); setNotice(action==='process'?'جارٍ بدء المعالجة الجماعية...':action==='apply'?'جارٍ تطبيق المقترحات...':'جارٍ تسجيل الاعتماد البشري الجماعي...')
+    const failures:string[]=[]
+    let succeeded=0
+    try {
+      const {data:sessionData,error:sessionError}=await supabase.auth.getSession()
+      const token=sessionData.session?.access_token
+      if (sessionError || !token) throw new Error('انتهت جلسة المدير. أعد تسجيل الدخول.')
+      for (let i=0;i<targets.length;i+=3) {
+        const batch=targets.slice(i,i+3)
+        const results=await Promise.all(batch.map(async workflow=>{
+          try {
+            if (action==='process') {
+              const response=await fetch('/api/admin-ai-review',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({workflowId:workflow.id})})
+              const result=await response.json().catch(()=>({}))
+              if (!response.ok || !result.success) throw new Error(result.error||'تعذرت المعالجة')
+            } else if (action==='apply') {
+              const {data,error:rpcError}=await supabase!.rpc('approve_admin_exam_ai_review_publish',{p_workflow_id:workflow.id})
+              if (rpcError || data?.success===false) throw new Error(rpcError?.message||data?.error||'تعذر تطبيق الإصلاح')
+            } else {
+              // Final model approval must first close every applied AI workflow for this model.
+              const pendingApplied=workflows.filter(w=>w.test_id===workflow.test_id&&w.status==='published')
+              for (const applied of pendingApplied) {
+                const {data,error:workflowError}=await supabase!.rpc('approve_admin_exam_ai_review_human',{p_workflow_id:applied.id})
+                if (workflowError || data?.success===false) throw new Error(workflowError?.message||data?.error||'تعذر اعتماد تعديلات الأسئلة بشرياً')
+              }
+              const {data,error:rpcError}=await supabase!.rpc('admin_record_exam_model_human_decision',{p_test_id:workflow.test_id,p_decision:'approved',p_note:null})
+              if (rpcError || data?.success===false) throw new Error(rpcError?.message||data?.error||'رفض فحص اكتمال النموذج أو الاعتماد البشري')
+            }
+            return {ok:true as const}
+          } catch (e:any) {
+            const title=tests.find((t:any)=>t.test_id===workflow.test_id)?.title||workflow.test_id
+            return {ok:false as const,error:title+': '+(e?.message||'سبب غير محدد')}
+          }
+        }))
+        for (const result of results) { if (result.ok) succeeded++; else failures.push(result.error) }
+        setNotice('تقدم العملية: '+Math.min(i+batch.length,targets.length)+' من '+targets.length+' · نجح '+succeeded+' · تعذر '+failures.length)
+      }
+      await load()
+      setNotice('اكتملت العملية الجماعية: نجح '+succeeded+' من '+targets.length+'. '+(action==='process'?'الطلبات الناجحة انتقلت إلى نتائج التحليل ومقترحات الإصلاح.':action==='apply'?'تم تطبيق المقترحات الناجحة، وهي ما زالت بانتظار الاعتماد البشري النهائي.':'تم تسجيل الاعتماد البشري النهائي للطلبات الناجحة.') )
+      if (failures.length) setError('تعذر تنفيذ '+failures.length+' طلباً، والأسباب: '+failures.join(' | '))
+    } catch (e:any) {
+      setError(e?.message||'تعذرت العملية الجماعية.')
+    } finally { setBusy(false) }
+  }
 
   const submit = async () => {
     if (!supabase || busy) return
@@ -540,11 +654,24 @@ export default function BuildCenter() {
 
     <div className="build-center-stats">
       <article><span>إجمالي الطلبات</span><b>{counts.total}</b></article>
-      <article><span>بانتظار الإجراء</span><b>{counts.waiting}</b></article>
+      <article><span>بانتظار بدء المعالجة</span><b>{counts.waiting}</b></article>
       <article><span>قيد المعالجة</span><b>{counts.processing}</b></article>
-      <article><span>بانتظار الاعتماد البشري</span><b>{counts.human}</b></article>
-      <article><span>اعتماد بشري مكتمل</span><b>{counts.done}</b></article>
+      <article><span>بانتظار تطبيق الإصلاح</span><b>{counts.awaitingApply}</b></article>
+      <article><span>بانتظار الاعتماد البشري</span><b>{counts.awaitingHuman}</b></article>
+      <article><span>معتمد بشرياً</span><b>{counts.done}</b></article>
+      <article><span>اكتمل دون تعديل</span><b>{counts.noChanges}</b></article>
+      <article><span>تعذر الإصلاح</span><b>{counts.failed}</b></article>
     </div>
+    <section className="build-center-bulk-panel">
+      <div><b>إدارة جماعية لجميع النماذج والطلبات</b><small>تُنفّذ الطلبات على دفعات متوازية (3 طلبات)، ويُحفظ نجاح أو سبب تعثر كل طلب منفرداً.</small></div>
+      <div className="build-center-bulk-actions">
+        <button type="button" disabled={busy||counts.waiting===0} onClick={()=>void runBatchAction('process')}><Sparkles size={16}/> بدء معالجة جميع الطلبات ({counts.waiting})</button>
+        <button type="button" disabled={busy||retryableFailed.length===0} onClick={()=>void requeueFailed()}>إعادة جدولة الحالات المتعثرة ({retryableFailed.length})</button>
+        <button type="button" disabled={busy||counts.awaitingApply===0} onClick={()=>void runBatchAction('apply')}>تطبيق جميع الإصلاحات ({counts.awaitingApply})</button>
+        <button type="button" disabled={busy||counts.awaitingHuman===0} onClick={()=>void runBatchAction('human')}><ShieldCheck size={16}/> اعتماد النماذج المستوفية بشرياً ({counts.awaitingHuman})</button>
+      </div>
+      <p>الحالات واضحة: «معتمد بشرياً» تعني اكتمال الاعتماد، «اكتمل دون تعديل» تعني أن المراجعة لم تجد إصلاحاً مطلوباً، و«تعذر الإصلاح» تعرض سبب الفشل لمتابعته. الاعتماد الجماعي لا يشمل الطلبات الفاشلة أو التي لم تُراجع.</p>
+    </section>
 
     {(error||notice)&&<div className={error?'build-center-alert error':'build-center-alert success'} role="status">{error?<AlertCircle size={18}/>:<CheckCircle2 size={18}/>}<span>{error||notice}</span><button type="button" onClick={()=>{setError('');setNotice('')}} aria-label="إغلاق"><X size={16}/></button></div>}
 
