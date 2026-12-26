@@ -279,7 +279,12 @@ export default function BuildCenter() {
     if (!supabase || busy || queueingFeedback) return
     const db=supabase
     const feedbackRef='[رأي متقدم '+String(feedback.id)+']'
-    if (workflows.some(w=>w.note.includes(feedbackRef))) { setNotice('هذا الرأي سبق إدراجه في مركز المعالجة.'); return }
+    const existingForFeedback=workflows.filter(w=>String(w.note||'').includes(feedbackRef))
+    const alreadyProcessing=existingForFeedback.filter(w=>!['awaiting_execution_approval','failed'].includes(String(w.status)))
+    if(existingForFeedback.length && alreadyProcessing.length===existingForFeedback.length){
+      setNotice('هذا الرأي أُدرج مسبقاً. حالة طلباته الحالية: '+[...new Set(existingForFeedback.map(w=>String(w.status)))].join('، ')+'. افتح تفاصيل الطلبات لمتابعة النتائج.')
+      return
+    }
 
     const detail=[
       'رأي مستقل من استبيان تقييم المنصة.',
@@ -334,6 +339,9 @@ export default function BuildCenter() {
       const createdIds:string[]=[]
       const failures:string[]=[]
       const created=await Promise.all(targets.map(async(target:any)=>{
+        const previous=existingForFeedback.find(w=>String(w.test_id)===String(target.test_id))
+        if(previous && String(previous.status)==='awaiting_execution_approval') return String(previous.id)
+        if(previous) return null
         const {data,error:rpcError}=await db.rpc('submit_admin_exam_ai_review',{
           p_test_id:target.test_id,p_review_scope:'model',p_question_id:null,
           p_rating:feedback.experience_rating?Number(feedback.experience_rating):null,
@@ -343,6 +351,11 @@ export default function BuildCenter() {
         return String(data.workflow_id)
       }))
       createdIds.push(...created.filter(Boolean) as string[])
+      if(!createdIds.length){
+        setNotice('لا توجد طلبات جديدة أو معلقة لإعادة المحاولة لهذا الرأي. راجع حالة الطلبات السابقة.')
+        await load()
+        return
+      }
       const {data:sessionData,error:sessionError}=await db.auth.getSession()
       const token=sessionData.session?.access_token
       if(sessionError||!token) throw new Error('انتهت جلسة المدير قبل بدء التحليل.')
@@ -361,7 +374,7 @@ export default function BuildCenter() {
         for(const result of results){if(result.ok)processed++;else processingErrors.push(result.error)}
       }
       const scopeLabel=globalPlatformIssue?'جميع التخصصات والنماذج':('نماذج التخصص: '+String(feedback.specialty_label||'غير محدد'))
-      setNotice('تمت جدولة الرأي بشكل مستقل على '+createdIds.length+' نموذج ضمن '+scopeLabel+'، وبدأ التحليل الآلي فوراً. اكتمل تحليل '+processed+' طلباً من '+createdIds.length+'. '+(failures.length?'تعذر إنشاء '+failures.length+' مهمة. ':'')+(processingErrors.length?'تعذر تحليل '+processingErrors.length+' مهمة؛ ستظهر في سجل الأخطاء. ':'')+'كل تعديل يبقى بانتظار مراجعتك واعتمادك قبل النشر.')
+      setNotice('تم تجهيز/استئناف معالجة الرأي بشكل مستقل على '+createdIds.length+' نموذج ضمن '+scopeLabel+'، وبدأ التحليل الآلي فوراً. اكتمل تحليل '+processed+' طلباً من '+createdIds.length+'. '+(failures.length?'تعذر إنشاء '+failures.length+' مهمة. ':'')+(processingErrors.length?'تعذر تحليل '+processingErrors.length+' مهمة؛ ستظهر في سجل الأخطاء. ':'')+'كل تعديل يبقى بانتظار مراجعتك واعتمادك قبل النشر.')
       if(failures.length||processingErrors.length)setError([...failures,...processingErrors].join(' | '))
       await load()
     }catch(e:any){setError(e?.message||'تعذرت جدولة الرأي أو بدء المعالجة.')}
