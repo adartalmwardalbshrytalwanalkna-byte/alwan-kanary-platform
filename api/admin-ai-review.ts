@@ -10,9 +10,12 @@ export default async function handler(req: IncomingMessage & { method?: string; 
   if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed' })
   const geminiKey = process.env.GEMINI_API_KEY
   const gatewayKey = process.env.AI_GATEWAY_API_KEY
+  const oidcHeader = req.headers['x-vercel-oidc-token']
+  const oidcToken = (Array.isArray(oidcHeader) ? oidcHeader[0] : oidcHeader) || process.env.VERCEL_OIDC_TOKEN
+  const gatewayCredential = oidcToken || gatewayKey
   const supabaseUrl = process.env.VITE_SUPABASE_URL
   const anonKey = process.env.VITE_SUPABASE_ANON_KEY
-  if ((!geminiKey && !gatewayKey) || !supabaseUrl || !anonKey) return json(res, 503, { error: 'إعدادات محرك المعالجة أو اتصال قاعدة البيانات غير مكتملة على الخادم.' })
+  if ((!geminiKey && !gatewayCredential) || !supabaseUrl || !anonKey) return json(res, 503, { error: 'إعدادات مصادقة محرك المعالجة أو اتصال قاعدة البيانات غير مكتملة على الخادم.' })
 
   const authHeader = req.headers.authorization
   const token = Array.isArray(authHeader) ? authHeader[0] : authHeader
@@ -84,7 +87,7 @@ export default async function handler(req: IncomingMessage & { method?: string; 
           try {
             const response = await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', {
               method: 'POST',
-              headers: { Authorization: `Bearer ${gatewayKey}`, 'Content-Type': 'application/json' },
+              headers: { Authorization: `Bearer ${gatewayCredential}`, 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 model,
                 temperature: 0.1,
