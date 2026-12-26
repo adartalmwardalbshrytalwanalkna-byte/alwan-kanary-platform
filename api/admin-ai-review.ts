@@ -140,7 +140,8 @@ export default async function handler(req: IncomingMessage & { method?: string; 
       try { await rpc('fail_admin_exam_ai_review', { p_workflow_id: workflowId, p_error: error }) } catch { /* preserve the provider error */ }
       return json(res, 503, { error: 'محرك الذكاء الاصطناعي مشغول حالياً. تم حفظ الطلب لإعادة المحاولة، يرجى المحاولة بعد قليل.', retryable: true })
     }
-    const content = useGemini
+    const isDirectGemini = !gatewayKey && Boolean(geminiKey)
+    const content = isDirectGemini
       ? aiPayload?.candidates?.[0]?.content?.parts?.map((part: any) => part.text || '').join('')
       : aiPayload?.choices?.[0]?.message?.content
     if (typeof content !== 'string' || !content.trim()) throw new Error('لم يرجع محرك الذكاء الاصطناعي نتيجة نصية قابلة للتحقق.')
