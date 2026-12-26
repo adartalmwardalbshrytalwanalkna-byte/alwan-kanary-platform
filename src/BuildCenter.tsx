@@ -99,7 +99,7 @@ export default function BuildCenter() {
       supabase.rpc('get_admin_exam_ai_review_workflows'),
       supabase.from('tests').select('test_id,title,variant_group,is_active').order('title'),
       supabase.from('admin_exam_model_human_approvals').select('id,test_id,decision,note,created_at').order('created_at',{ascending:false}),
-      supabase.from('candidate_platform_feedback').select('id,created_at,experience_rating,feedback_type,difficulties,obstacles,suggestions,useful_features,additional_notes').order('created_at',{ascending:false}).limit(50)
+      supabase.from('candidate_platform_feedback').select('id,created_at,experience_rating,feedback_type,difficulties,obstacles,suggestions,useful_features,additional_notes,specialty_label').order('created_at',{ascending:false}).limit(50)
     ])
     if (feedback.error) setError(old=>old || 'تعذر تحميل آراء المتقدمين: '+feedback.error.message)
     else setCandidateFeedback(feedback.data||[])
@@ -279,33 +279,92 @@ export default function BuildCenter() {
     if (!supabase || busy || queueingFeedback) return
     const feedbackRef='[رأي متقدم '+String(feedback.id)+']'
     if (workflows.some(w=>w.note.includes(feedbackRef))) { setNotice('هذا الرأي سبق إدراجه في مركز المعالجة.'); return }
+
     const detail=[
-      'رأي متقدم من استبيان تقييم المنصة.',
+      'رأي مستقل من استبيان تقييم المنصة.',
+      'التخصص/المسمى الوظيفي الذي أدخله المتقدم: '+String(feedback.specialty_label||'غير مسجل في هذا الرأي'),
       'التقييم: '+String(feedback.experience_rating??'غير محدد')+'/5',
       'الصعوبات: '+String(feedback.difficulties||'لا توجد'),
       'المعوقات: '+String(feedback.obstacles||'لا توجد'),
       'الميزات المفيدة: '+(Array.isArray(feedback.useful_features)?feedback.useful_features.join('، '):'—'),
       'ملاحظات إضافية: '+String(feedback.additional_notes||'لا توجد'),
       'التوصيات: '+String(feedback.suggestions||'لا توجد')
-    ].join('\n')
-    const recommendation='مراجعة جميع أسئلة النموذج: إزالة الغموض، التحقق من صحة الإجابة الوحيدة، جعل الخيارات متقاربة وواضحة دون كشف الإجابة بطولها، تقليل زمن السؤال بما يتناسب مع نوعه (الموضوعي غالباً أقل من دقيقة، والمقالي/العملي أقل من خمس دقائق عند ملاءمة ذلك)، وتدقيق الربط بين الاسم والهوية كمسار مستقل. لا تغيّر حقائق تخصصية دون مرجع، ولا تنشر أي تعديل دون اعتماد المدير.'
-    setQueueingFeedback(String(feedback.id));setError('');setNotice('')
-    const {data:userData}=await supabase.auth.getUser()
-    if(!userData.user){setError('انتهت جلسة المدير. أعد تسجيل الدخول.');setQueueingFeedback('');return}
-    const targets=tests
-    let created=0, failed=0
-    for(const target of targets){
-      const {data,error:rpcError}=await supabase.rpc('submit_admin_exam_ai_review',{
-        p_test_id:target.test_id,p_review_scope:'model',p_question_id:null,
-        p_rating:feedback.experience_rating?Number(feedback.experience_rating):null,
-        p_note:feedbackRef+' '+detail,p_suggested_change:recommendation
-      })
-      if(rpcError||!data?.workflow_id) failed++
-      else created++
+    ].join('\\n')
+    const allText=[feedback.difficulties,feedback.obstacles,feedback.suggestions,feedback.additional_notes].filter(Boolean).join(' ')
+    const globalPlatformIssue=/(التسجيل|الدخول|تسجيل الدخول|المنصه|المنصة|الجوال|الهاتف|المتصفح|بطء|سرع[هة]|استجاب[هة]|تحميل الصفح|تعليق|تقني|واجهه|واجهة|تعليمات|الوقت|الزمن|مده السؤال|مدة السؤال|وقت السؤال|دقيقه|دقيقة|ثواني|ثانية)/i.test(allText)
+    const specialty=normalizeArabicSearch(String(feedback.specialty_label||''))
+    const aliases:Record<string,string[]> = {
+      accounting:['محاسب','محاسبه','حسابات'],business_admin:['اداره','اداره اعمال','اداري'],
+      data_entry:['ادخال بيانات','مدخل بيانات'],drivers:['سائق','قياده'],electrical_maintenance:['كهرباء','صيانه كهربائيه'],
+      financial_audit:['مدقق مالي','تدقيق مالي'],food_technology:['كيمياء غذائيه','هندسه غذائيه','تقنيه غذائيه'],
+      forklift:['رافعات شوكيه','فوركلفت'],human_resources:['موارد بشريه','شؤون موظفين'],hvac_refrigeration:['تكييف','تبريد'],
+      industrial_control:['تحكم صناعي'],industrial_security:['امن صناعي'],industrial_security_v2:['امن صناعي'],
+      it_networks:['شبكات','تقنيه معلومات'],it_specialist_v1:['تقنيه معلومات','مختص حاسوب'],
+      legal:['قانون','محامي'],machine_operators:['مشغل مكائن','تشغيل مكائن'],mechanical_maintenance:['صيانه ميكانيكيه'],
+      mechatronics:['ميكاترونكس'],production:['انتاج','عامل انتاج'],quality:['مراقب جوده','جوده'],
+      sales:['مبيعات','مندوب مبيعات'],security_guard:['حارس بوابه','حارس امن','حراسه'],security_guard_v2:['حارس بوابه','حارس امن'],
+      supervision_control:['اشراف','رقابه'],warehouse:['مخازن','امين مخزن']
     }
-    setNotice('تمت جدولة رأي المتقدم على '+created+' نموذج اختبار من أصل '+targets.length+'. الطلبات محفوظة في سجل المعالجة وتنتظر بدء تحليل الذكاء الاصطناعي واعتماد المراحل. '+(failed?'تعذر إنشاء '+failed+' طلبات.':''))
-    if(failed) setError('بعض النماذج لم تقبل إنشاء طلب المعالجة؛ راجع السجل.')
-    await load();setQueueingFeedback('');setBusy(false)
+    const specialtyTargets=specialty?tests.filter((test:any)=>{
+      const group=String(test.variant_group||'')
+      const title=normalizeArabicSearch(specialtyName(group,String(test.title||'')))
+      const key=normalizeArabicSearch(group)
+      const candidates=[title,key,...(aliases[group]||[]).map(normalizeArabicSearch)]
+      return candidates.some(value=>value && (value.includes(specialty)||specialty.includes(value)))
+    }):[]
+    const targets=globalPlatformIssue?tests:specialtyTargets
+    if(!targets.length){
+      setError(specialty
+        ? 'تعذر تصنيف تخصص هذا الرأي إلى مجموعة نماذج معروفة. لم تُنشأ مهام خاطئة؛ راجع المسمى الوظيفي أو اربطه بتخصص من مكتبة الاختبارات.'
+        : 'هذا الرأي لا يحتوي على تخصص محفوظ أو ملاحظة عامة قابلة للتوزيع. لم تُنشأ مهام حتى لا تُرسل إلى نماذج غير معنية.')
+      return
+    }
+    const scopeText=globalPlatformIssue
+      ? 'نطاق المراجعة: ملاحظة عامة تخص المنصة أو تجربة الدخول/الأداء/زمن الأسئلة. راجع هذا الجانب في جميع التخصصات وجميع نماذجها، مع عدم إدخال تغييرات تخصصية لا تخص هذا الرأي.'
+      : 'نطاق المراجعة: ملاحظة تخصصية فقط. راجع هذا التخصص وجميع نماذجه التابعة له، ولا تعمم التغيير على تخصصات أخرى.'
+    const timeText=/(الوقت|الزمن|مده السؤال|مدة السؤال|وقت السؤال|دقيقه|دقيقة|ثواني|ثانية)/i.test(allText)
+      ? 'توصية زمنية عامة: قيّم الزمن المحدد لكل سؤال في جميع النماذج بحسب نوع السؤال وصعوبته وخطوات الحل والقراءة؛ اقترح زمناً واقعياً عادلاً، ولا تخفض الزمن آلياً أو تستخدم زمناً موحداً لكل الأسئلة.'
+      : 'افحص الزمن فقط إذا وردت ملاحظة ذات صلة أو ظهر خلل واضح في ملاءمته لطبيعة السؤال.'
+    const recommendation=scopeText+' '+timeText+' راجع وضوح الصياغة، صحة الإجابة الوحيدة، تقارب الخيارات، عدم التكرار، وملاءمة السؤال للتخصص. لا تخترع حقائق تخصصية، ولا تنشر أي تعديل دون اعتماد المدير.'
+    setQueueingFeedback(String(feedback.id));setBusy(true);setError('');setNotice('')
+    try {
+      const {data:userData}=await supabase.auth.getUser()
+      if(!userData.user) throw new Error('انتهت جلسة المدير. أعد تسجيل الدخول.')
+      const createdIds:string[]=[]
+      const failures:string[]=[]
+      const created=await Promise.all(targets.map(async(target:any)=>{
+        const {data,error:rpcError}=await supabase.rpc('submit_admin_exam_ai_review',{
+          p_test_id:target.test_id,p_review_scope:'model',p_question_id:null,
+          p_rating:feedback.experience_rating?Number(feedback.experience_rating):null,
+          p_note:feedbackRef+' '+detail+'\\n'+scopeText,p_suggested_change:recommendation
+        })
+        if(rpcError||!data?.workflow_id){failures.push((target.title||'نموذج')+': '+(rpcError?.message||'تعذر إنشاء المهمة.'));return null}
+        return String(data.workflow_id)
+      }))
+      createdIds.push(...created.filter(Boolean) as string[])
+      const {data:sessionData,error:sessionError}=await supabase.auth.getSession()
+      const token=sessionData.session?.access_token
+      if(sessionError||!token) throw new Error('انتهت جلسة المدير قبل بدء التحليل.')
+      let processed=0
+      const processingErrors:string[]=[]
+      for(let i=0;i<createdIds.length;i+=3){
+        const batch=createdIds.slice(i,i+3)
+        const results=await Promise.all(batch.map(async(workflowId)=>{
+          try{
+            const response=await fetch('/api/admin-ai-review',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({workflowId})})
+            const result=await response.json().catch(()=>({}))
+            if(!response.ok||!result.success) throw new Error(result.error||'تعذرت المعالجة')
+            return {ok:true as const}
+          }catch(e:any){return {ok:false as const,error:e?.message||'خطأ غير معروف'}}
+        }))
+        for(const result of results){if(result.ok)processed++;else processingErrors.push(result.error)}
+      }
+      const scopeLabel=globalPlatformIssue?'جميع التخصصات والنماذج':('نماذج التخصص: '+String(feedback.specialty_label||'غير محدد'))
+      setNotice('تمت جدولة الرأي بشكل مستقل على '+createdIds.length+' نموذج ضمن '+scopeLabel+'، وبدأ التحليل الآلي فوراً. اكتمل تحليل '+processed+' طلباً من '+createdIds.length+'. '+(failures.length?'تعذر إنشاء '+failures.length+' مهمة. ':'')+(processingErrors.length?'تعذر تحليل '+processingErrors.length+' مهمة؛ ستظهر في سجل الأخطاء. ':'')+'كل تعديل يبقى بانتظار مراجعتك واعتمادك قبل النشر.')
+      if(failures.length||processingErrors.length)setError([...failures,...processingErrors].join(' | '))
+      await load()
+    }catch(e:any){setError(e?.message||'تعذرت جدولة الرأي أو بدء المعالجة.')}
+    setQueueingFeedback('');setBusy(false)
   }
 
   const startProcessing = async (id:string) => {
@@ -454,13 +513,13 @@ export default function BuildCenter() {
 
     <section className="build-center-card" style={{marginBottom:18}}>
       <div className="build-center-card-title"><h3><FileText size={18}/> آراء المتقدمين وتوصياتهم</h3><span>{candidateFeedback.length} رأي محفوظ</span></div>
-      <p>تُعرض الآراء المسجلة في استبيان المنصة هنا، ويمكن إدراج كل رأي في مركز المعالجة كطلبات مراجعة لجميع نماذج الاختبارات. لا تُنشر التعديلات تلقائياً.</p>
+      <p>يُعالج كل رأي منفرداً. تُوجَّه الملاحظات التخصصية إلى جميع نماذج تخصص صاحب الرأي، بينما تُوجَّه ملاحظات المنصة والدخول والأداء والزمن إلى جميع التخصصات. يبدأ التحليل فور الإرسال، ولا تُنشر التعديلات دون اعتماد المدير.</p>
       {!candidateFeedback.length?<p className="build-center-empty">لا توجد آراء متقدمين مسجلة.</p>:<div className="build-center-workflow-list">{candidateFeedback.map((f:any)=><article className="build-center-workflow" key={f.id}>
         <header><div><b>تقييم المتقدم · {f.experience_rating??'—'} / 5</b><small>{new Date(f.created_at).toLocaleString('ar')}</small></div><span className="build-center-status review">رأي متقدم</span></header>
-        {f.difficulties&&<p><b>الصعوبات:</b> {f.difficulties}</p>}{f.obstacles&&<p><b>المعوقات:</b> {f.obstacles}</p>}
+        {f.specialty_label&&<p><b>تخصص المتقدم:</b> {f.specialty_label}</p>}{f.difficulties&&<p><b>الصعوبات:</b> {f.difficulties}</p>}{f.obstacles&&<p><b>المعوقات:</b> {f.obstacles}</p>}
         {f.suggestions&&<p><b>التوصيات:</b> {f.suggestions}</p>}{f.additional_notes&&<p><b>ملاحظات أخرى:</b> {f.additional_notes}</p>}
         {Array.isArray(f.useful_features)&&f.useful_features.length>0&&<p><b>ميزات مفيدة:</b> {f.useful_features.join('، ')}</p>}
-        <footer><button type="button" disabled={busy||!!queueingFeedback} onClick={()=>void queueCandidateOpinion(f)}><Send size={15}/>{queueingFeedback===String(f.id)?'جارٍ إدراج الرأي في جميع النماذج...':'إرسال الرأي إلى مركز المعالجة لجميع النماذج'}</button></footer>
+        <footer><button type="button" disabled={busy||!!queueingFeedback} onClick={()=>void queueCandidateOpinion(f)}><Send size={15}/>{queueingFeedback===String(f.id)?'جارٍ تحليل الرأي وجدولته...':'إرسال الرأي منفرداً وبدء المعالجة'}</button></footer>
       </article>)}</div>}
     </section>
 
