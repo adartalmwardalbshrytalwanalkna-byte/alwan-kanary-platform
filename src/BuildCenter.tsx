@@ -239,7 +239,7 @@ export default function BuildCenter() {
     let targets = workflows.filter(w=>action==='human'?['published','ai_reviewed_no_changes'].includes(w.status):w.status===status)
     if (action==='process') {
       // Ensure every model in the official test bank has a review workflow, not only models with manually submitted notes.
-      const represented = new Set(workflows.map(w=>w.test_id))
+      const represented = new Set(workflows.filter(w=>w.review_scope==='model' && w.status!=='failed').map(w=>w.test_id))
       const missing = tests.filter((test:any)=>!represented.has(test.test_id))
       if (missing.length) {
         setBusy(true); setError(''); setNotice('جارٍ إنشاء طلب مراجعة شامل للنماذج التي لا تملك سجلاً بعد: '+missing.length)
