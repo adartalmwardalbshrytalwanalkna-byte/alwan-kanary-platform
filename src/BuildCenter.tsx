@@ -222,6 +222,10 @@ export default function BuildCenter() {
     try { return JSON.stringify(value) } catch { return String(value) }
   }
   const openTestPreview = (id:string) => { setPreviewOpen(true); setPreviewError(''); setQuestions([]); setPreviewLoading(true); setEditingQuestionId(''); if (id===testId) void fetchTestQuestions(id); else setTestId(id) }
+  const retryableFailed = useMemo(()=>workflows.filter(w=>w.status==='failed'&&!workflows.some(next=>
+    next.id!==w.id&&next.test_id===w.test_id&&next.review_scope===w.review_scope&&next.question_id===w.question_id&&
+    next.note===w.note&&next.suggested_change===w.suggested_change&&new Date(next.created_at)>new Date(w.created_at)
+  )),[workflows])
   const counts = useMemo(()=>({
     total:workflows.length,
     waiting:workflows.filter(w=>w.status==='awaiting_execution_approval').length,
@@ -232,6 +236,30 @@ export default function BuildCenter() {
     noChanges:workflows.filter(w=>w.status==='ai_reviewed_no_changes').length,
     failed:workflows.filter(w=>w.status==='failed').length
   }),[workflows])
+
+  const requeueFailed = async () => {
+    if(!supabase||busy||!retryableFailed.length)return
+    if(!window.confirm('سيتم إنشاء طلب جديد لكل حالة فشل لم تتم إعادة جدولتها، مع الاحتفاظ بسجل الخطأ القديم. لن يبدأ استهلاك الذكاء الاصطناعي حتى تضغط زر بدء المعالجة. عدد الطلبات: '+retryableFailed.length+'. هل تريد المتابعة؟'))return
+    setBusy(true);setError('');setNotice('جارٍ إعادة جدولة الحالات المتعثرة مع الاحتفاظ بتاريخها...')
+    const failures:string[]=[];let created=0
+    for(let i=0;i<retryableFailed.length;i+=5){
+      const group=retryableFailed.slice(i,i+5)
+      const results=await Promise.all(group.map(async w=>{
+        const {data,error}=await supabase!.rpc('submit_admin_exam_ai_review',{
+          p_test_id:w.test_id,p_review_scope:w.review_scope,p_question_id:w.question_id,
+          p_rating:w.rating,p_note:w.note,p_suggested_change:w.suggested_change
+        })
+        if(error||!data?.workflow_id)return {ok:false as const,message:(tests.find((t:any)=>t.test_id===w.test_id)?.title||w.test_id)+': '+(error?.message||'تعذر إنشاء طلب إعادة المحاولة')}
+        return {ok:true as const}
+      }))
+      for(const result of results){if(result.ok)created++;else failures.push(result.message)}
+      setNotice('إعادة الجدولة: '+Math.min(i+group.length,retryableFailed.length)+' من '+retryableFailed.length+' · أُنشئ '+created+' · تعذر '+failures.length)
+    }
+    await load()
+    setNotice('اكتملت إعادة الجدولة: '+created+' طلباً جديداً. الأخطاء السابقة محفوظة كسجل تاريخي. اضغط بدء المعالجة بعد تفعيل مزود الذكاء الاصطناعي.')
+    if(failures.length)setError(failures.join(' | '))
+    setBusy(false)
+  }
 
   const runBatchAction = async (action:'process'|'apply'|'human') => {
     if (!supabase || busy) return
@@ -638,6 +666,7 @@ export default function BuildCenter() {
       <div><b>إدارة جماعية لجميع النماذج والطلبات</b><small>تُنفّذ الطلبات على دفعات متوازية (3 طلبات)، ويُحفظ نجاح أو سبب تعثر كل طلب منفرداً.</small></div>
       <div className="build-center-bulk-actions">
         <button type="button" disabled={busy||counts.waiting===0} onClick={()=>void runBatchAction('process')}><Sparkles size={16}/> بدء معالجة جميع الطلبات ({counts.waiting})</button>
+        <button type="button" disabled={busy||retryableFailed.length===0} onClick={()=>void requeueFailed()}>إعادة جدولة الحالات المتعثرة ({retryableFailed.length})</button>
         <button type="button" disabled={busy||counts.awaitingApply===0} onClick={()=>void runBatchAction('apply')}>تطبيق جميع الإصلاحات ({counts.awaitingApply})</button>
         <button type="button" disabled={busy||counts.awaitingHuman===0} onClick={()=>void runBatchAction('human')}><ShieldCheck size={16}/> اعتماد النماذج المستوفية بشرياً ({counts.awaitingHuman})</button>
       </div>
