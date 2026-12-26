@@ -277,7 +277,8 @@ export default function BuildCenter() {
 
   const queueCandidateOpinion = async (feedback:any) => {
     if (!supabase || busy || queueingFeedback) return
-    const db=supabase\n    const feedbackRef='[رأي متقدم '+String(feedback.id)+']'
+    const db=supabase
+    const feedbackRef='[رأي متقدم '+String(feedback.id)+']'
     if (workflows.some(w=>w.note.includes(feedbackRef))) { setNotice('هذا الرأي سبق إدراجه في مركز المعالجة.'); return }
 
     const detail=[
