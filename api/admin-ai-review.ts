@@ -62,37 +62,82 @@ export default async function handler(req: IncomingMessage & { method?: string; 
       test: context.test,
       questions: context.questions
     }
-    // Prefer the project's existing Gemini credential to avoid requiring Vercel AI Gateway billing.
-    // Fall back to AI Gateway only when no Gemini key is configured.
-    const useGemini = Boolean(geminiKey)
-    const aiResponse = useGemini
-      ? await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent', {
-          method: 'POST',
-          headers: { 'x-goog-api-key': geminiKey as string, 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: systemPrompt }] },
-            contents: [{ role: 'user', parts: [{ text: JSON.stringify(promptData) }] }],
-            generationConfig: { temperature: 0.1, maxOutputTokens: 9000, responseMimeType: 'application/json' }
-          })
+    // Route through AI Gateway with bounded retries and cross-provider failover.
+    // Capacity errors are temporary; keep the workflow alive and never treat them as completed.
+    let aiPayload:any = {}
+    let aiResponse:Response | null = null
+    let aiModelUsed = ''
+    const gatewayModels = [
+      'openai/gpt-6-astra',
+      'google/gemini-3-flash',
+      'anthropic/claude-sonnet-5.5'
+    ]
+    const transientStatuses = new Set([408, 425, 429, 500, 502, 503, 504, 529])
+    const wait = (ms:number) => new Promise(resolve => setTimeout(resolve, ms))
+    let lastProviderError = ''
+    if (gatewayKey) {
+      for (const model of gatewayModels) {
+        let succeeded = false
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            const response = await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', {
+              method: 'POST',
+              headers: { Authorization: `Bearer ${gatewayKey}`, 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                model,
+                temperature: 0.1,
+                max_tokens: 9000,
+                response_format: { type: 'json_object' },
+                messages: [
+                  { role: 'system', content: systemPrompt },
+                  { role: 'user', content: JSON.stringify(promptData) }
+                ]
+              })
+            })
+            const payload = await response.json().catch(() => ({}))
+            if (response.ok) {
+              aiResponse = response
+              aiPayload = payload
+              aiModelUsed = String(payload?.model || model)
+              succeeded = true
+              break
+            }
+            const message = payload?.error?.message || payload?.message || `AI provider request failed: ${response.status}`
+            lastProviderError = `${model}: ${message}`
+            if (!transientStatuses.has(response.status)) {
+              return json(res, response.status === 401 || response.status === 403 ? 502 : response.status, { error: 'تعذر الاتصال بمحرك الذكاء الاصطناعي: '+message, retryable: false })
+            }
+            const retryAfter = Number(response.headers.get('retry-after') || 0)
+            if (attempt === 0) await wait(Math.min(Math.max(retryAfter * 1000, 1200), 5000))
+          } catch (providerError:any) {
+            lastProviderError = `${model}: ${String(providerError?.message || 'Network error')}`
+            if (attempt === 0) await wait(1200)
+          }
+        }
+        if (succeeded) break
+      }
+    } else if (geminiKey) {
+      const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent', {
+        method: 'POST',
+        headers: { 'x-goog-api-key': geminiKey as string, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ role: 'user', parts: [{ text: JSON.stringify(promptData) }] }],
+          generationConfig: { temperature: 0.1, maxOutputTokens: 9000, responseMimeType: 'application/json' }
         })
-      : await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${gatewayKey}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            model: 'openai/gpt-6-astra',
-            temperature: 0.1,
-            max_tokens: 9000,
-            response_format: { type: 'json_object' },
-            messages: [
-              { role: 'system', content: systemPrompt },
-              { role: 'user', content: JSON.stringify(promptData) }
-            ]
-          })
-        })
-    const aiPayload = await aiResponse.json().catch(() => ({}))
-    if (!aiResponse.ok) {
-      const message = aiPayload?.error?.message || aiPayload?.message || `AI provider request failed: ${aiResponse.status}`
-      throw new Error(message)
+      })
+      aiPayload = await response.json().catch(() => ({}))
+      if (response.ok) {
+        aiResponse = response
+        aiModelUsed = aiPayload?.modelVersion || 'gemini-3.8-flash'
+      } else {
+        lastProviderError = aiPayload?.error?.message || `Gemini request failed: ${response.status}`
+      }
+    }
+    if (!aiResponse) {
+      const error = lastProviderError || 'جميع محركات الذكاء الاصطناعي مشغولة مؤقتاً.'
+      try { await rpc('fail_admin_exam_ai_review', { p_workflow_id: workflowId, p_error: error }) } catch { /* preserve the provider error */ }
+      return json(res, 503, { error: 'محرك الذكاء الاصطناعي مشغول حالياً. تم حفظ الطلب لإعادة المحاولة، يرجى المحاولة بعد قليل.', retryable: true })
     }
     const content = useGemini
       ? aiPayload?.candidates?.[0]?.content?.parts?.map((part: any) => part.text || '').join('')
@@ -117,7 +162,7 @@ export default async function handler(req: IncomingMessage & { method?: string; 
     const completed = await rpc('complete_admin_exam_ai_review', {
       p_workflow_id: workflowId,
       p_ai_analysis: analysis,
-      p_ai_model: useGemini ? (aiPayload?.modelVersion || 'gemini-3.8-flash') : (aiPayload?.model || 'openai/gpt-6-astra')
+      p_ai_model: aiModelUsed || aiPayload?.model || 'AI Gateway'
     })
     return json(res, 200, { success: true, status: completed?.status || 'awaiting_publish_approval', summary: analysis.summary, findings: analysis.findings.length, proposed_changes: analysis.question_patches.length })
   } catch (error: any) {
