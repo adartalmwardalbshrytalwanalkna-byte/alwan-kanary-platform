@@ -223,11 +223,62 @@ export default function BuildCenter() {
   }
   const openTestPreview = (id:string) => { setPreviewOpen(true); setPreviewError(''); setQuestions([]); setPreviewLoading(true); setEditingQuestionId(''); if (id===testId) void fetchTestQuestions(id); else setTestId(id) }
   const counts = useMemo(()=>({
-    total:workflows.length, waiting:workflows.filter(w=>['awaiting_execution_approval','awaiting_publish_approval'].includes(w.status)).length,
+    total:workflows.length,
+    waiting:workflows.filter(w=>w.status==='awaiting_execution_approval').length,
     processing:workflows.filter(w=>w.status==='ai_processing').length,
-    human:workflows.filter(w=>w.status==='published').length,
-    done:workflows.filter(w=>w.status==='human_approved').length
+    awaitingApply:workflows.filter(w=>w.status==='awaiting_publish_approval').length,
+    awaitingHuman:workflows.filter(w=>w.status==='published').length,
+    done:workflows.filter(w=>w.status==='human_approved').length,
+    noChanges:workflows.filter(w=>w.status==='ai_reviewed_no_changes').length,
+    failed:workflows.filter(w=>w.status==='failed').length
   }),[workflows])
+
+  const runBatchAction = async (action:'process'|'apply'|'human') => {
+    if (!supabase || busy) return
+    const status = action==='process'?'awaiting_execution_approval':action==='apply'?'awaiting_publish_approval':'published'
+    const targets = workflows.filter(w=>w.status===status)
+    if (!targets.length) { setNotice('لا توجد طلبات في هذه المرحلة حالياً.'); return }
+    const actionLabel = action==='process'?'بدء معالجة':action==='apply'?'تطبيق التعديلات المقترحة على':'الاعتماد البشري النهائي لـ'
+    const confirmText = action==='human'
+      ? 'أنت على وشك تسجيل اعتماد بشري نهائي لـ '+targets.length+' طلباً بعد تطبيق التعديلات. تأكد من مراجعة نتائجها أولاً. هل تريد المتابعة؟'
+      : 'سيتم '+actionLabel+' '+targets.length+' طلباً دفعة واحدة، مع تسجيل نتيجة كل طلب على حدة. '+(action==='apply'?'ستظل الأسئلة غير مفعّلة حتى الاعتماد البشري النهائي.':'')+' هل تريد المتابعة؟'
+    if (!window.confirm(confirmText)) return
+    setBusy(true); setError(''); setNotice(action==='process'?'جارٍ بدء المعالجة الجماعية...':action==='apply'?'جارٍ تطبيق المقترحات...':'جارٍ تسجيل الاعتماد البشري الجماعي...')
+    const failures:string[]=[]
+    let succeeded=0
+    try {
+      const {data:sessionData,error:sessionError}=await supabase.auth.getSession()
+      const token=sessionData.session?.access_token
+      if (sessionError || !token) throw new Error('انتهت جلسة المدير. أعد تسجيل الدخول.')
+      for (let i=0;i<targets.length;i+=3) {
+        const batch=targets.slice(i,i+3)
+        const results=await Promise.all(batch.map(async workflow=>{
+          try {
+            if (action==='process') {
+              const response=await fetch('/api/admin-ai-review',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({workflowId:workflow.id})})
+              const result=await response.json().catch(()=>({}))
+              if (!response.ok || !result.success) throw new Error(result.error||'تعذرت المعالجة')
+            } else {
+              const fn=action==='apply'?'approve_admin_exam_ai_review_publish':'approve_admin_exam_ai_review_human'
+              const {data,error:rpcError}=await supabase!.rpc(fn,{p_workflow_id:workflow.id})
+              if (rpcError || data?.success===false) throw new Error(rpcError?.message||data?.error||'تعذر تنفيذ الإجراء')
+            }
+            return {ok:true as const}
+          } catch (e:any) {
+            const title=tests.find((t:any)=>t.test_id===workflow.test_id)?.title||workflow.test_id
+            return {ok:false as const,error:title+': '+(e?.message||'سبب غير محدد')}
+          }
+        }))
+        for (const result of results) { if (result.ok) succeeded++; else failures.push(result.error) }
+        setNotice('تقدم العملية: '+Math.min(i+batch.length,targets.length)+' من '+targets.length+' · نجح '+succeeded+' · تعذر '+failures.length)
+      }
+      await load()
+      setNotice('اكتملت العملية الجماعية: نجح '+succeeded+' من '+targets.length+'. '+(action==='process'?'الطلبات الناجحة انتقلت إلى نتائج التحليل ومقترحات الإصلاح.':action==='apply'?'تم تطبيق المقترحات الناجحة، وهي ما زالت بانتظار الاعتماد البشري النهائي.':'تم تسجيل الاعتماد البشري النهائي للطلبات الناجحة.') )
+      if (failures.length) setError('تعذر تنفيذ '+failures.length+' طلباً، والأسباب: '+failures.join(' | '))
+    } catch (e:any) {
+      setError(e?.message||'تعذرت العملية الجماعية.')
+    } finally { setBusy(false) }
+  }
 
   const submit = async () => {
     if (!supabase || busy) return
@@ -540,11 +591,23 @@ export default function BuildCenter() {
 
     <div className="build-center-stats">
       <article><span>إجمالي الطلبات</span><b>{counts.total}</b></article>
-      <article><span>بانتظار الإجراء</span><b>{counts.waiting}</b></article>
+      <article><span>بانتظار بدء المعالجة</span><b>{counts.waiting}</b></article>
       <article><span>قيد المعالجة</span><b>{counts.processing}</b></article>
-      <article><span>بانتظار الاعتماد البشري</span><b>{counts.human}</b></article>
-      <article><span>اعتماد بشري مكتمل</span><b>{counts.done}</b></article>
+      <article><span>بانتظار تطبيق الإصلاح</span><b>{counts.awaitingApply}</b></article>
+      <article><span>بانتظار الاعتماد البشري</span><b>{counts.awaitingHuman}</b></article>
+      <article><span>معتمد بشرياً</span><b>{counts.done}</b></article>
+      <article><span>اكتمل دون تعديل</span><b>{counts.noChanges}</b></article>
+      <article><span>تعذر الإصلاح</span><b>{counts.failed}</b></article>
     </div>
+    <section className="build-center-bulk-panel">
+      <div><b>إدارة جماعية لجميع النماذج والطلبات</b><small>تُنفّذ الطلبات على دفعات متوازية (3 طلبات)، ويُحفظ نجاح أو سبب تعثر كل طلب منفرداً.</small></div>
+      <div className="build-center-bulk-actions">
+        <button type="button" disabled={busy||counts.waiting===0} onClick={()=>void runBatchAction('process')}><Sparkles size={16}/> بدء معالجة جميع الطلبات ({counts.waiting})</button>
+        <button type="button" disabled={busy||counts.awaitingApply===0} onClick={()=>void runBatchAction('apply')}>تطبيق جميع الإصلاحات ({counts.awaitingApply})</button>
+        <button type="button" disabled={busy||counts.awaitingHuman===0} onClick={()=>void runBatchAction('human')}><ShieldCheck size={16}/> الاعتماد البشري الجماعي ({counts.awaitingHuman})</button>
+      </div>
+      <p>الحالات واضحة: «معتمد بشرياً» تعني اكتمال الاعتماد، «اكتمل دون تعديل» تعني أن المراجعة لم تجد إصلاحاً مطلوباً، و«تعذر الإصلاح» تعرض سبب الفشل لمتابعته. الاعتماد الجماعي لا يشمل الطلبات الفاشلة أو التي لم تُراجع.</p>
+    </section>
 
     {(error||notice)&&<div className={error?'build-center-alert error':'build-center-alert success'} role="status">{error?<AlertCircle size={18}/>:<CheckCircle2 size={18}/>}<span>{error||notice}</span><button type="button" onClick={()=>{setError('');setNotice('')}} aria-label="إغلاق"><X size={16}/></button></div>}
 
