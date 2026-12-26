@@ -71,7 +71,7 @@ export default function PlatformAuditorPortal() {
       return
     }
     setUserId(user.id);setName(access.display_name||user.user_metadata?.employee_full_name||'الموظف المفوض');setScopes(access.permission_scopes||[])
-    if(access.employee_code==='1016'&&!access.password_changed_at){setRequiresPasswordChange(true);setAuthorized(false);setError('');return}
+    if(!access.password_changed_at){setRequiresPasswordChange(true);setAuthorized(false);setError('');return}
     setRequiresPasswordChange(false);setAuthorized(true);setError('')
   },[])
 
