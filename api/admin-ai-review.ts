@@ -8,14 +8,14 @@ const json = (res: ServerResponse, status: number, body: unknown) => {
 
 export default async function handler(req: IncomingMessage & { method?: string; headers: Record<string, string | string[] | undefined>; body?: any }, res: ServerResponse) {
   if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed' })
-  const geminiKey = process.env.GEMINI_API_KEY
+  const geminiKeys = [process.env.GEMINI_API_KEY, process.env.GEMINI_API_KEY_1, process.env.GEMINI_API_KEY_2, process.env.GEMINI_API_KEY_3, process.env.GEMINI_API_KEY_4, process.env.GEMINI_API_KEY_5].filter((key): key is string => Boolean(key && key.trim()))
   const gatewayKey = process.env.AI_GATEWAY_API_KEY
   const oidcHeader = req.headers['x-vercel-oidc-token']
   const oidcToken = (Array.isArray(oidcHeader) ? oidcHeader[0] : oidcHeader) || process.env.VERCEL_OIDC_TOKEN
   const gatewayCredential = oidcToken || gatewayKey
   const supabaseUrl = process.env.VITE_SUPABASE_URL
   const anonKey = process.env.VITE_SUPABASE_ANON_KEY
-  if ((!geminiKey && !gatewayCredential) || !supabaseUrl || !anonKey) return json(res, 503, { error: 'إعدادات مصادقة محرك المعالجة أو اتصال قاعدة البيانات غير مكتملة على الخادم.' })
+  if ((!geminiKeys.length && !gatewayCredential) || !supabaseUrl || !anonKey) return json(res, 503, { error: 'إعدادات مصادقة محرك المعالجة أو اتصال قاعدة البيانات غير مكتملة على الخادم.' })
 
   const authHeader = req.headers.authorization
   const token = Array.isArray(authHeader) ? authHeader[0] : authHeader
@@ -80,7 +80,7 @@ export default async function handler(req: IncomingMessage & { method?: string; 
     const transientStatuses = new Set([408, 425, 429, 500, 502, 503, 504, 529])
     const wait = (ms:number) => new Promise(resolve => setTimeout(resolve, ms))
     let lastProviderError = ''
-    if (gatewayKey) {
+    if (gatewayCredential) {
       for (const model of gatewayModels) {
         let succeeded = false
         for (let attempt = 0; attempt < 2; attempt++) {
@@ -110,6 +110,10 @@ export default async function handler(req: IncomingMessage & { method?: string; 
             const message = payload?.error?.message || payload?.message || `AI provider request failed: ${response.status}`
             lastProviderError = `${model}: ${message}`
             if (!transientStatuses.has(response.status)) {
+              if ((response.status === 401 || response.status === 403) && geminiKeys.length) {
+                lastProviderError = 'تعذر اعتماد AI Gateway؛ جارٍ الانتقال إلى مفاتيح Gemini البديلة.'
+                break
+              }
               try { await rpc('fail_admin_exam_ai_review', { p_workflow_id: workflowId, p_error: message }) } catch { /* preserve provider failure */ }
               return json(res, response.status === 401 || response.status === 403 ? 502 : response.status, { error: 'تعذر الاتصال بمحرك الذكاء الاصطناعي: '+message, retryable: false })
             }
@@ -122,22 +126,37 @@ export default async function handler(req: IncomingMessage & { method?: string; 
         }
         if (succeeded) break
       }
-    } else if (geminiKey) {
-      const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent', {
-        method: 'POST',
-        headers: { 'x-goog-api-key': geminiKey as string, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents: [{ role: 'user', parts: [{ text: JSON.stringify(promptData) }] }],
-          generationConfig: { temperature: 0.1, maxOutputTokens: 9000, responseMimeType: 'application/json' }
-        })
-      })
-      aiPayload = await response.json().catch(() => ({}))
-      if (response.ok) {
-        aiResponse = response
-        aiModelUsed = aiPayload?.modelVersion || 'gemini-3.8-flash'
-      } else {
-        lastProviderError = aiPayload?.error?.message || `Gemini request failed: ${response.status}`
+    }
+    // Rotate through separately configured Gemini accounts when Gateway is unavailable,
+    // including per-account quota exhaustion. Keys are server-only Vercel environment variables.
+    if (!aiResponse && geminiKeys.length) {
+      for (let keyIndex=0; keyIndex<geminiKeys.length && !aiResponse; keyIndex++) {
+        const key=geminiKeys[keyIndex]
+        for (let attempt=0; attempt<2 && !aiResponse; attempt++) {
+          try {
+            const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',{
+              method:'POST',
+              headers:{'x-goog-api-key':key,'Content-Type':'application/json'},
+              body:JSON.stringify({
+                systemInstruction:{parts:[{text:systemPrompt}]},
+                contents:[{role:'user',parts:[{text:JSON.stringify(promptData)}]}],
+                generationConfig:{temperature:0.1,maxOutputTokens:9000,responseMimeType:'application/json'}
+              })
+            })
+            const payload=await response.json().catch(()=>({}))
+            if(response.ok){
+              aiResponse=response;aiPayload=payload;aiModelUsed=payload?.modelVersion||'gemini-2.5-flash'
+              break
+            }
+            lastProviderError='Gemini account '+(keyIndex+1)+': '+(payload?.error?.message||'HTTP '+response.status)
+            if(!transientStatuses.has(response.status))break
+            const retryAfter=Number(response.headers.get('retry-after')||0)
+            if(attempt===0)await wait(Math.min(Math.max(retryAfter*1000,1000),4000))
+          } catch(providerError:any) {
+            lastProviderError='Gemini account '+(keyIndex+1)+': '+String(providerError?.message||'Network error')
+            if(attempt===0)await wait(1000)
+          }
+        }
       }
     }
     if (!aiResponse) {
