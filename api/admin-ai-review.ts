@@ -129,8 +129,9 @@ export default async function handler(req: IncomingMessage & { method?: string; 
     }
     // Rotate through separately configured Gemini accounts when Gateway is unavailable,
     // including per-account quota exhaustion. Keys are server-only Vercel environment variables.
+    let quotaLimited = false
     if (!aiResponse && geminiKeys.length) {
-      for (let keyIndex=0; keyIndex<geminiKeys.length && !aiResponse; keyIndex++) {
+      for (let keyIndex=0; keyIndex<geminiKeys.length && !aiResponse && !quotaLimited; keyIndex++) {
         const key=geminiKeys[keyIndex]
         for (let attempt=0; attempt<2 && !aiResponse; attempt++) {
           try {
@@ -148,7 +149,13 @@ export default async function handler(req: IncomingMessage & { method?: string; 
               aiResponse=response;aiPayload=payload;aiModelUsed=payload?.modelVersion||'gemini-2.5-flash'
               break
             }
-            lastProviderError='Gemini account '+(keyIndex+1)+': '+(payload?.error?.message||'HTTP '+response.status)
+            const providerMessage=String(payload?.error?.message||'HTTP '+response.status)
+            lastProviderError='Gemini account '+(keyIndex+1)+': '+providerMessage
+            // Never rotate accounts to bypass provider quotas or rate limits.
+            if(response.status===429 || /quota|rate.?limit|requests per minute|requests per day/i.test(providerMessage)){
+              quotaLimited=true
+              break
+            }
             if(!transientStatuses.has(response.status))break
             const retryAfter=Number(response.headers.get('retry-after')||0)
             if(attempt===0)await wait(Math.min(Math.max(retryAfter*1000,1000),4000))
