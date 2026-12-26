@@ -2381,7 +2381,7 @@ function App() {
             <button className="primary-btn" type="button" disabled={feedbackBusy} onClick={async()=>{
               if(!supabase){setFeedbackNotice('تعذر الاتصال حالياً. حاول لاحقاً.');return;}
               setFeedbackBusy(true);setFeedbackNotice('');
-              const {error}=await supabase.from('candidate_platform_feedback').insert({feedback_type:'general',experience_rating:Number(feedbackRating),difficulties:feedbackDifficulty.trim()||null,obstacles:feedbackObstacles.trim()||null,useful_features:feedbackFeatures,suggestions:feedbackSuggestions.trim()||null,additional_notes:feedbackNotes.trim()||null});
+              const {error}=await supabase.from('candidate_platform_feedback').insert({feedback_type:'general',specialty_label:position.trim()||profile.major.trim()||null,experience_rating:Number(feedbackRating),difficulties:feedbackDifficulty.trim()||null,obstacles:feedbackObstacles.trim()||null,useful_features:feedbackFeatures,suggestions:feedbackSuggestions.trim()||null,additional_notes:feedbackNotes.trim()||null});
               setFeedbackBusy(false);
               if(error)setFeedbackNotice('تعذر إرسال رأيك: '+error.message);
               else{setFeedbackNotice('شكراً لك، تم استلام رأيك بنجاح.');setFeedbackDifficulty('');setFeedbackObstacles('');setFeedbackFeatures([]);setFeedbackSuggestions('');setFeedbackNotes('');}
