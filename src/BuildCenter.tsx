@@ -236,11 +236,37 @@ export default function BuildCenter() {
   const runBatchAction = async (action:'process'|'apply'|'human') => {
     if (!supabase || busy) return
     const status = action==='process'?'awaiting_execution_approval':action==='apply'?'awaiting_publish_approval':'published'
-    const targets = workflows.filter(w=>w.status===status)
-    if (!targets.length) { setNotice('لا توجد طلبات في هذه المرحلة حالياً.'); return }
-    const actionLabel = action==='process'?'بدء معالجة':action==='apply'?'تطبيق التعديلات المقترحة على':'الاعتماد البشري النهائي لـ'
+    let targets = workflows.filter(w=>action==='human'?['published','ai_reviewed_no_changes'].includes(w.status):w.status===status)
+    if (action==='process') {
+      // Ensure every model in the official test bank has a review workflow, not only models with manually submitted notes.
+      const represented = new Set(workflows.map(w=>w.test_id))
+      const missing = tests.filter((test:any)=>!represented.has(test.test_id))
+      if (missing.length) {
+        setBusy(true); setError(''); setNotice('جارٍ إنشاء طلب مراجعة شامل للنماذج التي لا تملك سجلاً بعد: '+missing.length)
+        const created:string[]=[]; const creationErrors:string[]=[]
+        for (let i=0;i<missing.length;i+=5) {
+          const group=missing.slice(i,i+5)
+          const results=await Promise.all(group.map(async (test:any)=>{
+            const {data,error}=await supabase!.rpc('submit_admin_exam_ai_review',{
+              p_test_id:test.test_id,p_review_scope:'model',p_question_id:null,p_rating:null,
+              p_note:'مراجعة شاملة تلقائية لمخزون الأسئلة والنموذج. تحقق من الدقة العلمية، الإجابات، الخيارات، التكرار، الصياغة، الصعوبة، اكتمال الأسئلة وسلامة التفعيل.',
+              p_suggested_change:null
+            })
+            if(error||!data?.workflow_id) return {ok:false as const,message:(test.title||test.test_id)+': '+(error?.message||'تعذر إنشاء سجل المراجعة')}
+            return {ok:true as const,id:String(data.workflow_id)}
+          }))
+          for(const result of results){if(result.ok)created.push(result.id);else creationErrors.push(result.message)}
+        }
+        if(creationErrors.length) setError('تعذر إنشاء سجلات لبعض النماذج: '+creationErrors.join(' | '))
+        setNotice('تم إنشاء '+created.length+' سجل مراجعة شامل من أصل '+missing.length+' نموذج. ستبدأ معالجتها الآن.')
+        await load()
+        targets = [...targets,...workflows.filter(w=>created.includes(w.id))]
+      }
+    }
+    if (!targets.length) { setNotice('لا توجد طلبات في هذه المرحلة حالياً.'); setBusy(false); return }
+    const actionLabel = action==='process'?'بدء معالجة':action==='apply'?'تطبيق التعديلات المقترحة على':'الاعتماد البشري النهائي للنماذج'
     const confirmText = action==='human'
-      ? 'أنت على وشك تسجيل اعتماد بشري نهائي لـ '+targets.length+' طلباً بعد تطبيق التعديلات. تأكد من مراجعة نتائجها أولاً. هل تريد المتابعة؟'
+      ? 'سيُسجّل اعتماد بشري نهائي لكل نموذج مستوفٍ للشروط عبر فحص قاعدة البيانات. لا يُفعّل النموذج إذا كانت أسئلته ناقصة أو غير معتمدة. عدد النماذج المرشحة: '+new Set(targets.map(w=>w.test_id)).size+'. هل تريد المتابعة؟'
       : 'سيتم '+actionLabel+' '+targets.length+' طلباً دفعة واحدة، مع تسجيل نتيجة كل طلب على حدة. '+(action==='apply'?'ستظل الأسئلة غير مفعّلة حتى الاعتماد البشري النهائي.':'')+' هل تريد المتابعة؟'
     if (!window.confirm(confirmText)) return
     setBusy(true); setError(''); setNotice(action==='process'?'جارٍ بدء المعالجة الجماعية...':action==='apply'?'جارٍ تطبيق المقترحات...':'جارٍ تسجيل الاعتماد البشري الجماعي...')
@@ -259,9 +285,13 @@ export default function BuildCenter() {
               const result=await response.json().catch(()=>({}))
               if (!response.ok || !result.success) throw new Error(result.error||'تعذرت المعالجة')
             } else {
-              const fn=action==='apply'?'approve_admin_exam_ai_review_publish':'approve_admin_exam_ai_review_human'
-              const {data,error:rpcError}=await supabase!.rpc(fn,{p_workflow_id:workflow.id})
-              if (rpcError || data?.success===false) throw new Error(rpcError?.message||data?.error||'تعذر تنفيذ الإجراء')
+              if (action==='apply') {
+                const {data,error:rpcError}=await supabase!.rpc('approve_admin_exam_ai_review_publish',{p_workflow_id:workflow.id})
+                if (rpcError || data?.success===false) throw new Error(rpcError?.message||data?.error||'تعذر تطبيق الإصلاح')
+              } else {
+                const {data,error:rpcError}=await supabase!.rpc('admin_record_exam_model_human_decision',{p_test_id:workflow.test_id,p_decision:'approved',p_note:null})
+                if (rpcError || data?.success===false) throw new Error(rpcError?.message||data?.error||'رفض فحص اكتمال النموذج أو الاعتماد البشري')
+              }
             }
             return {ok:true as const}
           } catch (e:any) {
