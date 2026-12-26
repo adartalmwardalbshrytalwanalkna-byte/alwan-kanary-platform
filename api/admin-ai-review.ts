@@ -105,6 +105,7 @@ export default async function handler(req: IncomingMessage & { method?: string; 
             const message = payload?.error?.message || payload?.message || `AI provider request failed: ${response.status}`
             lastProviderError = `${model}: ${message}`
             if (!transientStatuses.has(response.status)) {
+              try { await rpc('fail_admin_exam_ai_review', { p_workflow_id: workflowId, p_error: message }) } catch { /* preserve provider failure */ }
               return json(res, response.status === 401 || response.status === 403 ? 502 : response.status, { error: 'تعذر الاتصال بمحرك الذكاء الاصطناعي: '+message, retryable: false })
             }
             const retryAfter = Number(response.headers.get('retry-after') || 0)
