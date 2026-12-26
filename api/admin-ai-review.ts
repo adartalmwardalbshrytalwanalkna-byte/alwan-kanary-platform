@@ -116,6 +116,11 @@ export default async function handler(req: Request, res: ServerResponse) {
 
     const body = req.body || {}
 
+    // Preview deployments are smoke-test only: never mutate the official exam-review queue from a preview.
+    if (process.env.VERCEL_ENV === 'preview' && body.action !== 'smoke_test') {
+      return json(res, 409, { error: 'المعاينة مخصصة لاختبار اتصال OIDC فقط؛ معالجة الطلبات الفعلية متاحة في الإنتاج بعد الدمج.', code: 'PREVIEW_READ_ONLY' })
+    }
+
     // Admin-only smoke test: proves the current Function OIDC token can call AI Gateway.
     if (body.action === 'smoke_test') {
       const startedAt = Date.now()
