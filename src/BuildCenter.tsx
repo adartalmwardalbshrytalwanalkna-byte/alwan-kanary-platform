@@ -75,6 +75,8 @@ export default function BuildCenter() {
   const [previewLoading,setPreviewLoading] = useState(false)
   const [previewError,setPreviewError] = useState('')
   const [managerRole,setManagerRole] = useState('جارٍ التحقق')
+  const [gatewayTestBusy,setGatewayTestBusy] = useState(false)
+  const [gatewayTestNotice,setGatewayTestNotice] = useState('')
   const [editingQuestionId,setEditingQuestionId] = useState('')
   const [editQuestionText,setEditQuestionText] = useState('')
   const [editOptions,setEditOptions] = useState('')
@@ -146,6 +148,28 @@ export default function BuildCenter() {
     setLoading(false)
   }
   useEffect(()=>{ void load() },[])
+  const testGatewayConnection = async () => {
+    if (!supabase || gatewayTestBusy) return
+    setGatewayTestBusy(true); setGatewayTestNotice('جارٍ التحقق من مصادقة Vercel OIDC والاتصال ببوابة الذكاء الاصطناعي...')
+    try {
+      const {data:sessionData,error:sessionError}=await supabase.auth.getSession()
+      const token=sessionData.session?.access_token
+      if(sessionError||!token) throw new Error('انتهت جلسة المدير. أعد تسجيل الدخول.')
+      const response=await fetch('/api/admin-ai-review',{
+        method:'POST',
+        headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
+        body:JSON.stringify({action:'smoke_test'})
+      })
+      const result=await response.json().catch(()=>({}))
+      if(!response.ok||!result.success) throw new Error(result.error||'تعذر التحقق من اتصال البوابة.')
+      setGatewayTestNotice('نجح الاتصال عبر Vercel OIDC. المحرك: '+result.model+' · زمن الاستجابة: '+result.latency_ms+' مللي ثانية.')
+    } catch(error:any) {
+      setGatewayTestNotice('فشل اختبار الاتصال: '+(error?.message||'خطأ غير معروف'))
+    } finally {
+      setGatewayTestBusy(false)
+    }
+  }
+
   const fetchTestQuestions = async (id:string) => {
     if (!supabase || !id) { setQuestions([]); setPreviewLoading(false); return }
     setPreviewLoading(true); setPreviewError(''); setQuestions([])
@@ -523,8 +547,12 @@ export default function BuildCenter() {
     <header className="build-center-hero">
       <div className="build-center-hero-icon"><Sparkles size={30}/></div>
       <div><span>صلاحية الحساب: {managerRole==='admin'?'مدير منصة معتمد':managerRole}</span><span>مركز المراجعة والإدارة الذكية</span><h2>مركز المعالجة بالذكاء الاصطناعي</h2><p>متابعة طلبات مراجعة نماذج الاختبارات، الملاحظات، التوصيات، واعتمادات النشر والاعتماد البشري.</p></div>
-      <button type="button" onClick={()=>void load()} disabled={loading}><RefreshCw size={17}/> تحديث السجل</button>
+      <div className="build-center-hero-actions">
+        <button type="button" onClick={()=>void testGatewayConnection()} disabled={gatewayTestBusy||loading}><Sparkles size={17}/> {gatewayTestBusy?'جارٍ الاختبار...':'اختبار اتصال الذكاء الاصطناعي'}</button>
+        <button type="button" onClick={()=>void load()} disabled={loading}><RefreshCw size={17}/> تحديث السجل</button>
+      </div>
     </header>
+    {gatewayTestNotice&&<p className="build-center-notice" role="status">{gatewayTestNotice}</p>}
 
     <section className="build-center-card" style={{marginBottom:18}}>
       <div className="build-center-card-title"><h3><FileText size={18}/> آراء المتقدمين وتوصياتهم</h3><span>{candidateFeedback.length} رأي محفوظ</span></div>
