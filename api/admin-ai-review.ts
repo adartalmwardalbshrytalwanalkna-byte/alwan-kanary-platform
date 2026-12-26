@@ -127,8 +127,8 @@ export default async function handler(req: IncomingMessage & { method?: string; 
         if (succeeded) break
       }
     }
-    // Rotate through separately configured Gemini accounts when Gateway is unavailable,
-    // including per-account quota exhaustion. Keys are server-only Vercel environment variables.
+    // Fail over across separately configured Gemini provider accounts for authentication or transient availability failures.
+    // Quota/rate-limit responses stop immediately; account rotation must never bypass provider limits.
     let quotaLimited = false
     if (!aiResponse && geminiKeys.length) {
       for (let keyIndex=0; keyIndex<geminiKeys.length && !aiResponse && !quotaLimited; keyIndex++) {
