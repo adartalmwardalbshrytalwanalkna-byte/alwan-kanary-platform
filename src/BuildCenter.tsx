@@ -354,6 +354,7 @@ export default function BuildCenter() {
       if(!createdIds.length){
         setNotice('لا توجد طلبات جديدة أو معلقة لإعادة المحاولة لهذا الرأي. راجع حالة الطلبات السابقة.')
         await load()
+        setQueueingFeedback('');setBusy(false)
         return
       }
       const {data:sessionData,error:sessionError}=await db.auth.getSession()
