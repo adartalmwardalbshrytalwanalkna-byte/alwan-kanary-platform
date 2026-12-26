@@ -227,7 +227,7 @@ export default function BuildCenter() {
     waiting:workflows.filter(w=>w.status==='awaiting_execution_approval').length,
     processing:workflows.filter(w=>w.status==='ai_processing').length,
     awaitingApply:workflows.filter(w=>w.status==='awaiting_publish_approval').length,
-    awaitingHuman:workflows.filter(w=>w.status==='published').length,
+    awaitingHuman:workflows.filter(w=>w.status==='published'||w.status==='ai_reviewed_no_changes').length,
     done:workflows.filter(w=>w.status==='human_approved').length,
     noChanges:workflows.filter(w=>w.status==='ai_reviewed_no_changes').length,
     failed:workflows.filter(w=>w.status==='failed').length
@@ -263,6 +263,7 @@ export default function BuildCenter() {
         targets = [...targets,...created]
       }
     }
+    if (action==='human') targets=[...new Map(targets.map(w=>[w.test_id,w])).values()]
     if (!targets.length) { setNotice('لا توجد طلبات في هذه المرحلة حالياً.'); setBusy(false); return }
     const actionLabel = action==='process'?'بدء معالجة':action==='apply'?'تطبيق التعديلات المقترحة على':'الاعتماد البشري النهائي للنماذج'
     const confirmText = action==='human'
@@ -634,7 +635,7 @@ export default function BuildCenter() {
       <div className="build-center-bulk-actions">
         <button type="button" disabled={busy||counts.waiting===0} onClick={()=>void runBatchAction('process')}><Sparkles size={16}/> بدء معالجة جميع الطلبات ({counts.waiting})</button>
         <button type="button" disabled={busy||counts.awaitingApply===0} onClick={()=>void runBatchAction('apply')}>تطبيق جميع الإصلاحات ({counts.awaitingApply})</button>
-        <button type="button" disabled={busy||counts.awaitingHuman===0} onClick={()=>void runBatchAction('human')}><ShieldCheck size={16}/> الاعتماد البشري الجماعي ({counts.awaitingHuman})</button>
+        <button type="button" disabled={busy||counts.awaitingHuman===0} onClick={()=>void runBatchAction('human')}><ShieldCheck size={16}/> اعتماد النماذج المستوفية بشرياً ({counts.awaitingHuman})</button>
       </div>
       <p>الحالات واضحة: «معتمد بشرياً» تعني اكتمال الاعتماد، «اكتمل دون تعديل» تعني أن المراجعة لم تجد إصلاحاً مطلوباً، و«تعذر الإصلاح» تعرض سبب الفشل لمتابعته. الاعتماد الجماعي لا يشمل الطلبات الفاشلة أو التي لم تُراجع.</p>
     </section>
