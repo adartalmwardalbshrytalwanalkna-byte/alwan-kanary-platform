@@ -534,7 +534,7 @@ export default function BuildCenter() {
         {f.specialty_label&&<p><b>تخصص المتقدم:</b> {f.specialty_label}</p>}{f.difficulties&&<p><b>الصعوبات:</b> {f.difficulties}</p>}{f.obstacles&&<p><b>المعوقات:</b> {f.obstacles}</p>}
         {f.suggestions&&<p><b>التوصيات:</b> {f.suggestions}</p>}{f.additional_notes&&<p><b>ملاحظات أخرى:</b> {f.additional_notes}</p>}
         {Array.isArray(f.useful_features)&&f.useful_features.length>0&&<p><b>ميزات مفيدة:</b> {f.useful_features.join('، ')}</p>}
-        <footer><button type="button" disabled={busy||!!queueingFeedback} onClick={()=>void queueCandidateOpinion(f)}><Send size={15}/>{queueingFeedback===String(f.id)?'جارٍ تحليل الرأي وجدولته...':'إرسال الرأي منفرداً وبدء المعالجة'}</button></footer>
+        <footer><button type="button" disabled={busy||!!queueingFeedback} onClick={()=>void queueCandidateOpinion(f)}><Send size={15}/>{queueingFeedback===String(f.id)?'جارٍ تحليل الرأي وجدولته...':'استكمال تحليل الرأي وإعادة المحاولة عند التعثر'}</button></footer>
       </article>)}</div>}
     </section>
 
