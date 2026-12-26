@@ -285,14 +285,18 @@ export default function BuildCenter() {
               const response=await fetch('/api/admin-ai-review',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({workflowId:workflow.id})})
               const result=await response.json().catch(()=>({}))
               if (!response.ok || !result.success) throw new Error(result.error||'تعذرت المعالجة')
+            } else if (action==='apply') {
+              const {data,error:rpcError}=await supabase!.rpc('approve_admin_exam_ai_review_publish',{p_workflow_id:workflow.id})
+              if (rpcError || data?.success===false) throw new Error(rpcError?.message||data?.error||'تعذر تطبيق الإصلاح')
             } else {
-              if (action==='apply') {
-                const {data,error:rpcError}=await supabase!.rpc('approve_admin_exam_ai_review_publish',{p_workflow_id:workflow.id})
-                if (rpcError || data?.success===false) throw new Error(rpcError?.message||data?.error||'تعذر تطبيق الإصلاح')
-              } else {
-                const {data,error:rpcError}=await supabase!.rpc('admin_record_exam_model_human_decision',{p_test_id:workflow.test_id,p_decision:'approved',p_note:null})
-                if (rpcError || data?.success===false) throw new Error(rpcError?.message||data?.error||'رفض فحص اكتمال النموذج أو الاعتماد البشري')
+              // Final model approval must first close every applied AI workflow for this model.
+              const pendingApplied=workflows.filter(w=>w.test_id===workflow.test_id&&w.status==='published')
+              for (const applied of pendingApplied) {
+                const {data,error:workflowError}=await supabase!.rpc('approve_admin_exam_ai_review_human',{p_workflow_id:applied.id})
+                if (workflowError || data?.success===false) throw new Error(workflowError?.message||data?.error||'تعذر اعتماد تعديلات الأسئلة بشرياً')
               }
+              const {data,error:rpcError}=await supabase!.rpc('admin_record_exam_model_human_decision',{p_test_id:workflow.test_id,p_decision:'approved',p_note:null})
+              if (rpcError || data?.success===false) throw new Error(rpcError?.message||data?.error||'رفض فحص اكتمال النموذج أو الاعتماد البشري')
             }
             return {ok:true as const}
           } catch (e:any) {
