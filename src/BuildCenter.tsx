@@ -277,7 +277,7 @@ export default function BuildCenter() {
 
   const queueCandidateOpinion = async (feedback:any) => {
     if (!supabase || busy || queueingFeedback) return
-    const feedbackRef='[رأي متقدم '+String(feedback.id)+']'
+    const db=supabase\n    const feedbackRef='[رأي متقدم '+String(feedback.id)+']'
     if (workflows.some(w=>w.note.includes(feedbackRef))) { setNotice('هذا الرأي سبق إدراجه في مركز المعالجة.'); return }
 
     const detail=[
@@ -328,12 +328,12 @@ export default function BuildCenter() {
     const recommendation=scopeText+' '+timeText+' راجع وضوح الصياغة، صحة الإجابة الوحيدة، تقارب الخيارات، عدم التكرار، وملاءمة السؤال للتخصص. لا تخترع حقائق تخصصية، ولا تنشر أي تعديل دون اعتماد المدير.'
     setQueueingFeedback(String(feedback.id));setBusy(true);setError('');setNotice('')
     try {
-      const {data:userData}=await supabase.auth.getUser()
+      const {data:userData}=await db.auth.getUser()
       if(!userData.user) throw new Error('انتهت جلسة المدير. أعد تسجيل الدخول.')
       const createdIds:string[]=[]
       const failures:string[]=[]
       const created=await Promise.all(targets.map(async(target:any)=>{
-        const {data,error:rpcError}=await supabase.rpc('submit_admin_exam_ai_review',{
+        const {data,error:rpcError}=await db.rpc('submit_admin_exam_ai_review',{
           p_test_id:target.test_id,p_review_scope:'model',p_question_id:null,
           p_rating:feedback.experience_rating?Number(feedback.experience_rating):null,
           p_note:feedbackRef+' '+detail+'\\n'+scopeText,p_suggested_change:recommendation
@@ -342,7 +342,7 @@ export default function BuildCenter() {
         return String(data.workflow_id)
       }))
       createdIds.push(...created.filter(Boolean) as string[])
-      const {data:sessionData,error:sessionError}=await supabase.auth.getSession()
+      const {data:sessionData,error:sessionError}=await db.auth.getSession()
       const token=sessionData.session?.access_token
       if(sessionError||!token) throw new Error('انتهت جلسة المدير قبل بدء التحليل.')
       let processed=0
