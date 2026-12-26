@@ -290,7 +290,7 @@ export default function BuildCenter() {
       'ملاحظات إضافية: '+String(feedback.additional_notes||'لا توجد'),
       'التوصيات: '+String(feedback.suggestions||'لا توجد')
     ].join('\\n')
-    const allText=[feedback.difficulties,feedback.obstacles,feedback.suggestions,feedback.additional_notes].filter(Boolean).join(' ')
+    const allText=[feedback.difficulties,feedback.obstacles,feedback.suggestions,feedback.additional_notes,...(Array.isArray(feedback.useful_features)?feedback.useful_features:[])].filter(Boolean).join(' ')
     const globalPlatformIssue=/(التسجيل|الدخول|تسجيل الدخول|المنصه|المنصة|الجوال|الهاتف|المتصفح|بطء|سرع[هة]|استجاب[هة]|تحميل الصفح|تعليق|تقني|واجهه|واجهة|تعليمات|الوقت|الزمن|مده السؤال|مدة السؤال|وقت السؤال|دقيقه|دقيقة|ثواني|ثانية)/i.test(allText)
     const specialty=normalizeArabicSearch(String(feedback.specialty_label||''))
     const aliases:Record<string,string[]> = {
