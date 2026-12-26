@@ -38,6 +38,8 @@ const normalizeArabicSearch = (value:string) => value.toLocaleLowerCase('ar').no
 
 export default function BuildCenter() {
   const [workflows,setWorkflows] = useState<Workflow[]>([])
+  const [candidateFeedback,setCandidateFeedback] = useState<any[]>([])
+  const [queueingFeedback,setQueueingFeedback] = useState('')
   const [tests,setTests] = useState<any[]>([])
   const [attachments,setAttachments] = useState<Record<string,Attachment[]>>({})
   const [auditSnapshots,setAuditSnapshots] = useState<Record<string,AuditSnapshot[]>>({})
@@ -93,11 +95,14 @@ export default function BuildCenter() {
       setError('لا يمكن فتح مكتبة الاختبارات بهذا الحساب. يجب الدخول بحساب مدير المنصة الرسمي الذي يحمل صلاحية admin في بيانات app_metadata. الحساب الحالي: '+role+'. سجّل الخروج ثم ادخل بحساب المدير الصحيح.')
       setLoading(false); return
     }
-    const [w,t,m] = await Promise.all([
+    const [w,t,m,feedback] = await Promise.all([
       supabase.rpc('get_admin_exam_ai_review_workflows'),
       supabase.from('tests').select('test_id,title,variant_group,is_active').order('title'),
-      supabase.from('admin_exam_model_human_approvals').select('id,test_id,decision,note,created_at').order('created_at',{ascending:false})
+      supabase.from('admin_exam_model_human_approvals').select('id,test_id,decision,note,created_at').order('created_at',{ascending:false}),
+      supabase.from('candidate_platform_feedback').select('id,created_at,experience_rating,feedback_type,difficulties,obstacles,suggestions,useful_features,additional_notes').order('created_at',{ascending:false}).limit(50)
     ])
+    if (feedback.error) setError(old=>old || 'تعذر تحميل آراء المتقدمين: '+feedback.error.message)
+    else setCandidateFeedback(feedback.data||[])
     if (w.error) setError('تعذر تحميل سجل المعالجة: '+w.error.message)
     else setWorkflows((w.data||[]) as Workflow[])
     if (t.error) setError(old=>old || 'تعذر تحميل نماذج الاختبارات: '+t.error.message)
@@ -270,6 +275,39 @@ export default function BuildCenter() {
     await load();setBusy(false)
   }
 
+  const queueCandidateOpinion = async (feedback:any) => {
+    if (!supabase || busy || queueingFeedback) return
+    const feedbackRef='[رأي متقدم '+String(feedback.id)+']'
+    if (workflows.some(w=>w.note.includes(feedbackRef))) { setNotice('هذا الرأي سبق إدراجه في مركز المعالجة.'); return }
+    const detail=[
+      'رأي متقدم من استبيان تقييم المنصة.',
+      'التقييم: '+String(feedback.experience_rating??'غير محدد')+'/5',
+      'الصعوبات: '+String(feedback.difficulties||'لا توجد'),
+      'المعوقات: '+String(feedback.obstacles||'لا توجد'),
+      'الميزات المفيدة: '+(Array.isArray(feedback.useful_features)?feedback.useful_features.join('، '):'—'),
+      'ملاحظات إضافية: '+String(feedback.additional_notes||'لا توجد'),
+      'التوصيات: '+String(feedback.suggestions||'لا توجد')
+    ].join('\n')
+    const recommendation='مراجعة جميع أسئلة النموذج: إزالة الغموض، التحقق من صحة الإجابة الوحيدة، جعل الخيارات متقاربة وواضحة دون كشف الإجابة بطولها، تقليل زمن السؤال بما يتناسب مع نوعه (الموضوعي غالباً أقل من دقيقة، والمقالي/العملي أقل من خمس دقائق عند ملاءمة ذلك)، وتدقيق الربط بين الاسم والهوية كمسار مستقل. لا تغيّر حقائق تخصصية دون مرجع، ولا تنشر أي تعديل دون اعتماد المدير.'
+    setQueueingFeedback(String(feedback.id));setError('');setNotice('')
+    const {data:userData}=await supabase.auth.getUser()
+    if(!userData.user){setError('انتهت جلسة المدير. أعد تسجيل الدخول.');setQueueingFeedback('');return}
+    const targets=tests
+    let created=0, failed=0
+    for(const target of targets){
+      const {data,error:rpcError}=await supabase.rpc('submit_admin_exam_ai_review',{
+        p_test_id:target.test_id,p_review_scope:'model',p_question_id:null,
+        p_rating:feedback.experience_rating?Number(feedback.experience_rating):null,
+        p_note:feedbackRef+' '+detail,p_suggested_change:recommendation
+      })
+      if(rpcError||!data?.workflow_id) failed++
+      else created++
+    }
+    setNotice('تمت جدولة رأي المتقدم على '+created+' نموذج اختبار من أصل '+targets.length+'. الطلبات محفوظة في سجل المعالجة وتنتظر بدء تحليل الذكاء الاصطناعي واعتماد المراحل. '+(failed?'تعذر إنشاء '+failed+' طلبات.':''))
+    if(failed) setError('بعض النماذج لم تقبل إنشاء طلب المعالجة؛ راجع السجل.')
+    await load();setQueueingFeedback('');setBusy(false)
+  }
+
   const startProcessing = async (id:string) => {
     if (!supabase || busy) return
     if (!window.confirm('سيبدأ الآن تحليل الأسئلة باستخدام الذكاء الاصطناعي. ستبقى أي تعديلات مقترحة غير منشورة حتى اعتمادك البشري. هل تريد المتابعة؟')) return
@@ -413,6 +451,18 @@ export default function BuildCenter() {
       <div><span>صلاحية الحساب: {managerRole==='admin'?'مدير منصة معتمد':managerRole}</span><span>مركز المراجعة والإدارة الذكية</span><h2>مركز المعالجة بالذكاء الاصطناعي</h2><p>متابعة طلبات مراجعة نماذج الاختبارات، الملاحظات، التوصيات، واعتمادات النشر والاعتماد البشري.</p></div>
       <button type="button" onClick={()=>void load()} disabled={loading}><RefreshCw size={17}/> تحديث السجل</button>
     </header>
+
+    <section className="build-center-card" style={{marginBottom:18}}>
+      <div className="build-center-card-title"><h3><FileText size={18}/> آراء المتقدمين وتوصياتهم</h3><span>{candidateFeedback.length} رأي محفوظ</span></div>
+      <p>تُعرض الآراء المسجلة في استبيان المنصة هنا، ويمكن إدراج كل رأي في مركز المعالجة كطلبات مراجعة لجميع نماذج الاختبارات. لا تُنشر التعديلات تلقائياً.</p>
+      {!candidateFeedback.length?<p className="build-center-empty">لا توجد آراء متقدمين مسجلة.</p>:<div className="build-center-workflow-list">{candidateFeedback.map((f:any)=><article className="build-center-workflow" key={f.id}>
+        <header><div><b>تقييم المتقدم · {f.experience_rating??'—'} / 5</b><small>{new Date(f.created_at).toLocaleString('ar')}</small></div><span className="build-center-status review">رأي متقدم</span></header>
+        {f.difficulties&&<p><b>الصعوبات:</b> {f.difficulties}</p>}{f.obstacles&&<p><b>المعوقات:</b> {f.obstacles}</p>}
+        {f.suggestions&&<p><b>التوصيات:</b> {f.suggestions}</p>}{f.additional_notes&&<p><b>ملاحظات أخرى:</b> {f.additional_notes}</p>}
+        {Array.isArray(f.useful_features)&&f.useful_features.length>0&&<p><b>ميزات مفيدة:</b> {f.useful_features.join('، ')}</p>}
+        <footer><button type="button" disabled={busy||!!queueingFeedback} onClick={()=>void queueCandidateOpinion(f)}><Send size={15}/>{queueingFeedback===String(f.id)?'جارٍ إدراج الرأي في جميع النماذج...':'إرسال الرأي إلى مركز المعالجة لجميع النماذج'}</button></footer>
+      </article>)}</div>}
+    </section>
 
     <div className="build-center-stats">
       <article><span>إجمالي الطلبات</span><b>{counts.total}</b></article>
