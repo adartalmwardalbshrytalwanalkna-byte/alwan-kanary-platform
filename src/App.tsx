@@ -1273,6 +1273,7 @@ function App() {
     const normalizedName = name.trim().replace(/\s+/g, ' ')
     if (normalizedName.split(' ').length < 4) { setRegistrationNotice('الاسم الرباعي إلزامي. أدخل أربعة أسماء على الأقل كما هي في الهوية.'); return }
     if (!/^\d{11}$/.test(nationalId)) { setRegistrationNotice('الرقم الوطني يجب أن يتكون من 11 رقماً مطابقاً للبطاقة الشخصية.'); return }
+    if (!(applicantFiles.national_id || []).length) { setRegistrationNotice('صورة البطاقة الشخصية إلزامية قبل التسجيل.'); return }
     if (email.trim() && !/^[^\s@]+@[^\s@]+[.][^\s@]{2,}$/.test(email.trim())) { setRegistrationNotice('صيغة البريد الإلكتروني غير صحيحة. اترك الحقل فارغاً إذا لم يتوفر لديك بريد.'); return }
     const applicantAge = Number(profile.age)
     if (!Number.isInteger(applicantAge) || applicantAge < 22 || applicantAge > 75) { setRegistrationNotice('أدخل عمرك الصحيح بالأرقام، ويشترط ألا يقل عن 22 سنة.'); return }
@@ -1295,32 +1296,26 @@ function App() {
         return
       }
       const selectedFiles = Object.entries(applicantFiles).flatMap(([documentType, files]) => (files || []).map(file => ({ documentType, file })))
-      if (selectedFiles.length) {
-        setCandidateUploadNotice('بدأ الاختبار. يجري رفع المرفقات في الخلفية، ويمكنك متابعة الاختبار دون انتظارها.')
-        void (async () => {
-          try {
-            const documentRows: any[] = []
-            for (const { documentType, file } of selectedFiles) {
-              const path = `applicants/${data.applicant_id}/${data.access_token}/${crypto.randomUUID()}-${file.name.replace(/[^\\p{L}\\p{N}._-]/gu, '_')}`
-              const { error: uploadError } = await supabase!.storage.from('applicant-files').upload(path, file, { upsert: false, contentType: file.type })
-              if (uploadError) throw new Error(`تعذر رفع الملف ${file.name}: ${uploadError.message}`)
-              documentRows.push({ document_type: documentType, file_name: file.name, file_path: path, mime_type: file.type, size_bytes: file.size })
-            }
-            const { error: saveError } = await supabase!.rpc('save_candidate_applicant_documents', { p_token: data.access_token, p_documents: documentRows })
-            if (saveError) throw new Error('تعذر حفظ بيانات المرفقات: '+saveError.message)
-            setCandidateUploadNotice('تم رفع جميع المرفقات وحفظها بنجاح.')
-          } catch (uploadError) {
-            setCandidateUploadNotice((uploadError instanceof Error ? uploadError.message : 'تعذر رفع بعض المرفقات.')+' يمكنك التواصل مع قسم التسجيل والقبول لإضافتها إلى ملفك.')
-          }
-        })()
-      } else {
-        setCandidateUploadNotice('يمكنك متابعة الاختبار الآن دون إرفاق ملفات. تستطيع استكمال المستندات لاحقاً عبر قسم التسجيل والقبول.')
+      if (!selectedFiles.some(item => item.documentType === 'national_id')) {
+        setRegistrationNotice('تعذر التسجيل: صورة البطاقة الشخصية إلزامية.')
+        return
       }
+      setCandidateUploadNotice('جارٍ رفع صورة البطاقة والمرفقات وحفظها بأمان...')
+      const documentRows: any[] = []
+      for (const { documentType, file } of selectedFiles) {
+        const path = `applicants/${data.applicant_id}/${data.access_token}/${crypto.randomUUID()}-${file.name.replace(/[^\\p{L}\\p{N}._-]/gu, '_')}`
+        const { error: uploadError } = await supabase!.storage.from('applicant-files').upload(path, file, { upsert: false, contentType: file.type })
+        if (uploadError) throw new Error(`تعذر رفع الملف ${file.name}: ${uploadError.message}`)
+        documentRows.push({ document_type: documentType, file_name: file.name, file_path: path, mime_type: file.type, size_bytes: file.size })
+      }
+      const { error: saveError } = await supabase!.rpc('save_candidate_applicant_documents', { p_token: data.access_token, p_documents: documentRows })
+      if (saveError) throw new Error('تعذر حفظ بيانات المرفقات: ' + saveError.message)
+      setCandidateUploadNotice('تم حفظ صورة الهوية. الطلب الآن قيد المراجعة، ولن يفتح الاختبار حتى اعتماد الهوية.')
       const testUrl = `${window.location.origin}/?token=${data.access_token}`
       setTestLink(testUrl)
-      setRegistrationNotice('تم تسجيل بياناتك. جارٍ فتح الاختبار الآن...')
-      window.history.replaceState({}, '', `/?token=${data.access_token}`)
-      await loadExamByToken(data.access_token)
+      setRegistrationNotice('تم استلام طلبك وصورة الهوية. حالة الهوية: قيد المراجعة. ستتم إتاحة الاختبار بعد اعتمادها من إدارة المنصة.')
+      window.history.replaceState({}, '', '/')
+      setScreen('portal')
     } catch (error) {
       setRegistrationNotice(error instanceof Error ? error.message : 'حدث خلل مؤقت أثناء التسجيل. يرجى المحاولة مرة أخرى.')
     } finally {
