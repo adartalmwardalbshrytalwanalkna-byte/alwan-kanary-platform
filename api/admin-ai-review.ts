@@ -67,10 +67,12 @@ export default async function handler(req: IncomingMessage & { method?: string; 
     let aiPayload:any = {}
     let aiResponse:Response | null = null
     let aiModelUsed = ''
+    // These model IDs are verified against the live Vercel AI Gateway catalog.
+    // Provider failover keeps the review workflow moving when one provider is busy.
     const gatewayModels = [
-      'openai/gpt-6-astra',
-      'google/gemini-3-flash',
-      'anthropic/claude-sonnet-5.5'
+      'openai/gpt-4o-mini',
+      'google/gemini-2.5-flash',
+      'alibaba/qwen-3-14b'
     ]
     const transientStatuses = new Set([408, 425, 429, 500, 502, 503, 504, 529])
     const wait = (ms:number) => new Promise(resolve => setTimeout(resolve, ms))
@@ -140,9 +142,13 @@ export default async function handler(req: IncomingMessage & { method?: string; 
       try { await rpc('fail_admin_exam_ai_review', { p_workflow_id: workflowId, p_error: error }) } catch { /* preserve the provider error */ }
       return json(res, 503, { error: 'محرك الذكاء الاصطناعي مشغول حالياً. تم حفظ الطلب لإعادة المحاولة، يرجى المحاولة بعد قليل.', retryable: true })
     }
-    const content = useGemini
-      ? aiPayload?.candidates?.[0]?.content?.parts?.map((part: any) => part.text || '').join('')
-      : aiPayload?.choices?.[0]?.message?.content
+    // AI Gateway uses OpenAI-compatible choices; direct Gemini fallback uses candidates.
+    // Do not reference an undeclared provider flag here: that previously crashed every successful response.
+    const gatewayContent = aiPayload?.choices?.[0]?.message?.content
+    const directGeminiContent = aiPayload?.candidates?.[0]?.content?.parts?.map((part: any) => part.text || '').join('')
+    const content = typeof gatewayContent === 'string' && gatewayContent.trim()
+      ? gatewayContent
+      : directGeminiContent
     if (typeof content !== 'string' || !content.trim()) throw new Error('لم يرجع محرك الذكاء الاصطناعي نتيجة نصية قابلة للتحقق.')
     const analysis = JSON.parse(content)
     if (!analysis || typeof analysis !== 'object' || !Array.isArray(analysis.findings) || !Array.isArray(analysis.question_patches)) {
