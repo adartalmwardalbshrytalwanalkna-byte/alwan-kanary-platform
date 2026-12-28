@@ -115,3 +115,41 @@ join public.exam_specialties s on s.id=e.specialty_id and s.is_active=true
 join public.exam_qualification_levels q on q.id=e.qualification_level_id and q.is_active=true
 where e.is_active=true
 on conflict (specialty_id, qualification_level_id, model_number, revision_no) do nothing;
+
+-- Admin-only read API. The underlying schema remains inaccessible to browser roles.
+create or replace function public.admin_list_exam_authoring_batches()
+returns table (
+  batch_id uuid,
+  specialty_code text,
+  specialty_name_ar text,
+  qualification_code text,
+  qualification_name_ar text,
+  qualification_rank smallint,
+  model_number smallint,
+  status text,
+  question_count bigint,
+  expected_question_count smallint,
+  created_at timestamptz
+)
+language plpgsql
+stable
+security definer
+set search_path = pg_catalog, public, exam_authoring
+as $$
+begin
+  if coalesce(auth.jwt()->'app_metadata'->>'role','') <> 'admin' then
+    raise exception 'Administrator access required' using errcode='42501';
+  end if;
+  return query
+  select b.batch_id,s.code,s.name_ar,q.code,q.name_ar,q.rank,b.model_number,b.status,
+         count(mq.question_id),b.expected_question_count,b.created_at
+  from exam_authoring.model_batches b
+  join public.exam_specialties s on s.id=b.specialty_id
+  join public.exam_qualification_levels q on q.id=b.qualification_level_id
+  left join exam_authoring.model_batch_questions mq on mq.batch_id=b.batch_id
+  group by b.batch_id,s.code,s.name_ar,q.code,q.name_ar,q.rank,b.model_number,b.status,b.expected_question_count,b.created_at
+  order by s.name_ar,q.rank,b.model_number;
+end;
+$$;
+revoke all on function public.admin_list_exam_authoring_batches() from public, anon;
+grant execute on function public.admin_list_exam_authoring_batches() to authenticated;
