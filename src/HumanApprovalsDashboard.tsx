@@ -59,11 +59,11 @@ export default function HumanApprovalsDashboard(){
   void load()
   if(!supabase)return
   const scheduleRefresh=()=>{if(refreshTimer.current)clearTimeout(refreshTimer.current);refreshTimer.current=setTimeout(()=>{void load()},350)}
-  const channel=supabase.channel('human-approvals-live')
+  const channel=client.channel('human-approvals-live')
    .on('postgres_changes',{event:'*',schema:'exam_authoring',table:'model_batches'},scheduleRefresh)
    .on('postgres_changes',{event:'*',schema:'exam_authoring',table:'model_batch_questions'},scheduleRefresh)
    .subscribe()
-  return ()=>{if(refreshTimer.current)clearTimeout(refreshTimer.current);void supabase.removeChannel(channel)}
+  return ()=>{if(refreshTimer.current)clearTimeout(refreshTimer.current);void client.removeChannel(channel)}
  },[])
  const counts=useMemo(()=>rows.reduce((a,b)=>{a[classify(b)]++;return a},{approved:0,published:0,rejected:0,ready:0,incomplete:0,review:0} as Record<ApprovalState,number>),[rows])
  const visible=useMemo(()=>rows.filter(b=>{
