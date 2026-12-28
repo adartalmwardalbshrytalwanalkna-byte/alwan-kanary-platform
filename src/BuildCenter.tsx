@@ -254,10 +254,10 @@ export default function BuildCenter() {
     else if (typeof raw==='string') {
       const exact=options.findIndex((option:string)=>option.trim()===raw.trim())
       if(exact>=0) correctIndex=exact
-      else if(/^\\d+$/.test(raw.trim())) { const n=Number(raw); if(n>=0&&n<options.length) correctIndex=n }
+      else if(raw.trim()!=='' && Number.isInteger(Number(raw.trim()))) { const n=Number(raw); if(n>=0&&n<options.length) correctIndex=n }
     }
     if(correctIndex<0) return false
-    const lengths=options.map((option:string)=>option.replace(/\\s/g,'').length).sort((a:number,b:number)=>a-b)
+    const lengths=options.map((option:string)=>option.replaceAll(' ','').replaceAll('\\n','').length).sort((a:number,b:number)=>a-b)
     const median=lengths[Math.floor(lengths.length/2)]||0
     const correctLength=options[correctIndex].replace(/\\s/g,'').length
     return correctLength>=median*1.4 && correctLength-median>=12
