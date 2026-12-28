@@ -518,9 +518,11 @@ export default function BuildCenter() {
     if(!supabase||busy||!editingQuestionId) return
     if(editQuestionText.trim().length<5){setError('اكتب نص السؤال كاملاً قبل الحفظ.');return}
     const points=Number(editPoints)
-    const time=editTimeSeconds.trim()===''?null:Number(editTimeSeconds)
+    const selectedQuestion=questions.find((item:any)=>item.id===editingQuestionId)
+    const maxTime=selectedQuestion?.question_type==='written'?240:45
+    const time=editTimeSeconds.trim()===''?maxTime:Number(editTimeSeconds)
     if(!Number.isFinite(points)||points<0||points>100){setError('أدخل درجة صحيحة بين صفر و100.');return}
-    if(time!==null&&(!Number.isInteger(time)||time<0||time>7200)){setError('أدخل الزمن بالثواني بين صفر و7200.');return}
+    if(!Number.isInteger(time)||time<1||time>maxTime){setError('الحد الزمني لهذا السؤال هو '+maxTime+' ثانية كحد أقصى حسب نوع السؤال.');return}
     setBusy(true);setError('');setNotice('')
     const options=editOptions.split('\n').map(x=>x.trim()).filter(Boolean)
     const {data,error:saveError}=await supabase.rpc('admin_update_exam_question',{
