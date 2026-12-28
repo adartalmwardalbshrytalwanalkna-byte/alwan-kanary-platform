@@ -40,12 +40,12 @@ export default function HumanApprovals(){
   return x.status===filter
  }),[batches,filter])
  const decide=async(batch:Batch,decision:'approved'|'rejected')=>{
-  const note=String(notes[batch.batch_id]||'').trim()
-  if(note.length<5){setError('اكتب ملاحظة اعتماد أو رفض لا تقل عن خمسة أحرف.');return}
+  const typedNote=String(notes[batch.batch_id]||'').trim()
+  const note=typedNote || (decision==='approved'?'اعتماد المدير بعد مراجعة النموذج.':'رفض المدير بعد مراجعة النموذج.')
   if(!supabase||busy)return
   setBusy(batch.batch_id);setError('');setNotice('')
   const {data,error}=await supabase.rpc('admin_review_exam_authoring_batch',{p_batch_id:batch.batch_id,p_decision:decision,p_note:note})
-  if(error||data?.success!==true){setError('تعذر تسجيل القرار: '+(error?.message||data?.error||'لم يؤكد الخادم نجاح العملية.'))}
+  if(error||data?.success!==true){const message='تعذر تسجيل القرار: '+(error?.message||data?.error||'لم يؤكد الخادم نجاح العملية.');setError(message);setNotice('لم يتم حفظ القرار. راجع سبب التعذر الظاهر هنا.')}
   else{setNotice(decision==='approved'?'تم تسجيل اعتمادك البشري للنموذج وتوثيقه.':'تم تسجيل رفض النموذج وتوثيقه.');setNotes(v=>({...v,[batch.batch_id]:''}));setExpanded('');setBatches(v=>v.map(item=>item.batch_id===batch.batch_id?{...item,status:decision}:item));const refreshedAudit=await supabase.rpc('admin_list_exam_human_approval_audit');if(!refreshedAudit.error)setAudit((refreshedAudit.data||[]) as Audit[])}
   setBusy('')
  }
@@ -84,7 +84,7 @@ export default function HumanApprovals(){
         <button type="button" disabled={!!busy} onClick={()=>void decide(batch,'approved')}><CheckCircle2 size={15}/>{busy===batch.batch_id?'جارٍ التسجيل...':'اعتماد بشري'}</button>
         <button type="button" disabled={!!busy} onClick={()=>void decide(batch,'rejected')}><XCircle size={15}/>رفض النموذج</button>
        </div>
-       <small>الاعتماد قرار بشري نهائي لهذا النموذج، وليس نتيجة تقييم الذكاء الاصطناعي.</small>
+       <small>يمكنك الاعتماد مباشرة دون كتابة ملاحظة؛ سيُحفظ توثيق افتراضي. وإذا كتبت ملاحظة فستحفظ كما هي. الاعتماد قرار بشري نهائي لهذا النموذج، وليس نتيجة تقييم الذكاء الاصطناعي.</small>
       </div>}</>}
     </article>
    })}</div>}
