@@ -245,6 +245,23 @@ export default function BuildCenter() {
     if (Array.isArray(value)) return value.map((item:any)=>typeof item==='string'?item:JSON.stringify(item)).join('، ')
     try { return JSON.stringify(value) } catch { return String(value) }
   }
+  const hasCorrectOptionLengthCue = (question:any):boolean => {
+    if (!Array.isArray(question?.options) || question.options.length < 2) return false
+    const options=question.options.map((option:any)=>formatValue(option))
+    const raw=question.correct_answer
+    let correctIndex=-1
+    if (typeof raw==='number' && Number.isInteger(raw)) correctIndex=raw>=0&&raw<options.length?raw:-1
+    else if (typeof raw==='string') {
+      const exact=options.findIndex((option:string)=>option.trim()===raw.trim())
+      if(exact>=0) correctIndex=exact
+      else if(raw.trim()!=='' && Number.isInteger(Number(raw.trim()))) { const n=Number(raw); if(n>=0&&n<options.length) correctIndex=n }
+    }
+    if(correctIndex<0) return false
+    const lengths=options.map((option:string)=>option.replaceAll(' ','').length).sort((a:number,b:number)=>a-b)
+    const median=lengths[Math.floor(lengths.length/2)]||0
+    const correctLength=options[correctIndex].replace(/\\s/g,'').length
+    return correctLength>=median*1.4 && correctLength-median>=12
+  }
   const openTestPreview = (id:string) => { setPreviewOpen(true); setPreviewError(''); setQuestions([]); setPreviewLoading(true); setEditingQuestionId(''); if (id===testId) void fetchTestQuestions(id); else setTestId(id) }
   const counts = useMemo(()=>({
     total:workflows.length, waiting:workflows.filter(w=>['awaiting_execution_approval','awaiting_publish_approval'].includes(w.status)).length,
@@ -518,9 +535,11 @@ export default function BuildCenter() {
     if(!supabase||busy||!editingQuestionId) return
     if(editQuestionText.trim().length<5){setError('اكتب نص السؤال كاملاً قبل الحفظ.');return}
     const points=Number(editPoints)
-    const time=editTimeSeconds.trim()===''?null:Number(editTimeSeconds)
+    const selectedQuestion=questions.find((item:any)=>item.id===editingQuestionId)
+    const maxTime=selectedQuestion?.question_type==='written'?240:45
+    const time=editTimeSeconds.trim()===''?maxTime:Number(editTimeSeconds)
     if(!Number.isFinite(points)||points<0||points>100){setError('أدخل درجة صحيحة بين صفر و100.');return}
-    if(time!==null&&(!Number.isInteger(time)||time<0||time>7200)){setError('أدخل الزمن بالثواني بين صفر و7200.');return}
+    if(!Number.isInteger(time)||time<1||time>maxTime){setError('الحد الزمني لهذا السؤال هو '+maxTime+' ثانية كحد أقصى حسب نوع السؤال.');return}
     setBusy(true);setError('');setNotice('')
     const options=editOptions.split('\n').map(x=>x.trim()).filter(Boolean)
     const {data,error:saveError}=await supabase.rpc('admin_update_exam_question',{
@@ -663,9 +682,9 @@ export default function BuildCenter() {
           <div className="build-center-question-list">{filteredPreviewQuestions.map((question:any)=><article key={question.id}>
             <header><b>السؤال {questions.findIndex((item:any)=>item.id===question.id)+1}</b><span>{question.difficulty_level||'مستوى غير محدد'}</span><span>{question.is_active?'مفعّل':'غير مفعّل'}</span></header>
             <p className="build-center-question-text">{question.question_text||'نص السؤال غير متوفر'}</p>
-            {Array.isArray(question.options)&&question.options.length>0?<ol className="build-center-options">{question.options.map((option:any,i:number)=><li key={i}>{formatValue(option)}</li>)}</ol>:<p className="build-center-no-options">سؤال مقالي أو لا يحتوي على خيارات متعددة.</p>}
+            {Array.isArray(question.options)&&question.options.length>0?<ol className="build-center-options">{question.options.map((option:any,i:number)=><li key={i}>{formatValue(option)}</li>)}</ol>:<p className="build-center-no-options">سؤال مقالي أو لا يحتوي على خيارات متعددة.</p>}{hasCorrectOptionLengthCue(question)&&<p role="note" style={{marginTop:8,padding:9,borderRadius:8,background:'#fff4e5',color:'#805018',fontSize:13}}>تنبيه جودة: الإجابة المحددة أطول بوضوح من وسيط أطوال الخيارات؛ راجع صياغة جميع الخيارات حتى لا ينكشف الحل من طوله.</p>}
             <div className="build-center-question-meta"><span>الإجابة النموذجية: <b>{formatValue(question.correct_answer)}</b></span><span>الدرجة: {Number(question.points||0)}</span><span><Clock3 size={13}/> {question.time_limit_seconds?Math.floor(question.time_limit_seconds/60)+' د '+question.time_limit_seconds%60+' ث':'دون زمن محدد'}</span>{question.requires_manual_grading&&<span>يحتاج تصحيحاً يدوياً</span>}</div>
-            {(question.ai_review_status||question.ai_review_notes)&&<div className="build-center-question-ai"><b>حالة المراجعة:</b> {question.ai_review_status==='human_approved'?'معتمد بشرياً':question.ai_review_status==='needs_human_review'?'بانتظار الاعتماد البشري':question.ai_review_status==='needs_revision'?'يحتاج تعديلاً':question.ai_review_status==='rejected'?'مرفوض':question.ai_review_status||'ملاحظة'} {question.ai_review_notes||''}</div>}
+            {(question.ai_review_status||question.ai_review_notes)&&<div className="build-center-question-ai"><b>حالة المراجعة:</b> {question.ai_review_status==='human_approved'?'معتمد بشرياً':question.ai_review_status==='needs_human_review'?'بانتظار الاعتماد البشري':question.ai_review_status==='needs_revision'?'يحتاج تعديلاً':question.ai_review_status==='rejected'?'مرفوض':question.ai_review_status==='duplicate_review_required'?'تكرار بين نماذج التخصص — يلزم استبداله':question.ai_review_status||'ملاحظة'} {question.ai_review_notes||''}</div>}
             {question.grading_rubric&&<details><summary>معيار التصحيح</summary><p>{question.grading_rubric}</p></details>}
             <section className="build-center-inline-review">
               <h5><Search size={15}/> مراجعة هذا السؤال ورفع التوصيات</h5>
