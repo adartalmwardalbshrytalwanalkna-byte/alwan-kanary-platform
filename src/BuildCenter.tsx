@@ -3,6 +3,7 @@ import { AlertCircle, CheckCircle2, FileText, Filter, RefreshCw, Search, Send, S
 import { supabase } from './lib/supabase'
 import './BuildCenter.css'
 import ExamAuthoringBatches from './ExamAuthoringBatches'
+import ExamEligibilityReview from './ExamEligibilityReview'
 
 type Workflow = {
   id: string; test_id: string; question_id: string | null; review_scope: string; rating: number | null
@@ -563,7 +564,8 @@ export default function BuildCenter() {
     window.open(data.signedUrl,'_blank','noopener,noreferrer')
   }
 
-  return <section className="build-center" dir="rtl">\n    <ExamAuthoringBatches />
+  return <section className="build-center" dir="rtl">\n    <ExamEligibilityReview />
+    <ExamAuthoringBatches />
     <header className="build-center-hero">
       <div className="build-center-hero-icon"><Sparkles size={30}/></div>
       <div><span>صلاحية الحساب: {managerRole==='admin'?'مدير منصة معتمد':managerRole}</span><span>مركز المراجعة والإدارة الذكية</span><h2>مركز المعالجة بالذكاء الاصطناعي</h2><p>متابعة طلبات مراجعة نماذج الاختبارات، الملاحظات، التوصيات، واعتمادات النشر والاعتماد البشري.</p></div>
