@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { AlertCircle, CheckCircle2, FileText, Filter, RefreshCw, Search, Send, ShieldCheck, Sparkles, Upload, X, Eye, BookOpen, Clock3, ListChecks } from 'lucide-react'
 import { supabase } from './lib/supabase'
 import './BuildCenter.css'
+import ExamAuthoringBatches from './ExamAuthoringBatches'
 
 type Workflow = {
   id: string; test_id: string; question_id: string | null; review_scope: string; rating: number | null
@@ -562,7 +563,7 @@ export default function BuildCenter() {
     window.open(data.signedUrl,'_blank','noopener,noreferrer')
   }
 
-  return <section className="build-center" dir="rtl">
+  return <section className="build-center" dir="rtl">\n    <ExamAuthoringBatches />
     <header className="build-center-hero">
       <div className="build-center-hero-icon"><Sparkles size={30}/></div>
       <div><span>صلاحية الحساب: {managerRole==='admin'?'مدير منصة معتمد':managerRole}</span><span>مركز المراجعة والإدارة الذكية</span><h2>مركز المعالجة بالذكاء الاصطناعي</h2><p>متابعة طلبات مراجعة نماذج الاختبارات، الملاحظات، التوصيات، واعتمادات النشر والاعتماد البشري.</p></div>
