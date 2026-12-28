@@ -2462,7 +2462,7 @@ function App() {
                 {answer.reviewer_feedback&&<p className="candidate-feedback"><b>ملاحظة المصحح:</b> {answer.reviewer_feedback}</p>}
               </article>)}
             </div>
-          </> : <div className="candidate-pending-review"><h2>تم استلام اختبارك بنجاح</h2><p>{candidateReview.message || 'تقرير الإجابات سيظهر بعد انتهاء التصحيح اليدوي واعتماد النتيجة.'}</p><p>يرجى الاحتفاظ بهذا الرابط والعودة إليه لاحقاً.</p></div>)}
+          </> : <div className="candidate-pending-review"><h2>تم استلام اختبارك بنجاح</h2><p>{candidateReview.message || 'تقرير الإجابات سيظهر بعد انتهاء التصحيح اليدوي واعتماد النتيجة.'}</p>{candidateReview.objective_total_points !== undefined && <div className="candidate-score-grid"><article><small>الدرجة الموضوعية الأولية</small><strong>{candidateReview.objective_score} / {candidateReview.objective_total_points}</strong></article><article><small>النسبة الأولية</small><strong>{candidateReview.objective_percentage}%</strong></article><article><small>التقدير الأولي</small><strong>{candidateReview.objective_grade}</strong></article></div>}<p>التقدير النهائي لا يصدر إلا بعد اكتمال تصحيح الأسئلة المقالية.</p><p>يرجى الاحتفاظ بهذا الرابط والعودة إليه لاحقاً.</p></div>)}
           <button className="secondary-btn" type="button" onClick={()=>{window.location.href='/'}}>العودة إلى واجهة الشركة</button>
         </main>
       </div>
