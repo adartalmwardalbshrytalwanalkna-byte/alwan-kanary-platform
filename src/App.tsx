@@ -56,6 +56,24 @@ type ExamQuestion = {
   timeLimitSeconds?: number
 }
 
+const OBJECTIVE_QUESTION_SECONDS = 45
+const ESSAY_QUESTION_SECONDS = 240
+
+function normalizeExamQuestion(question: ExamQuestion, attemptId: string): ExamQuestion {
+  const limit = question.type === 'essay' ? ESSAY_QUESTION_SECONDS : OBJECTIVE_QUESTION_SECONDS
+  const options = Array.isArray(question.options) ? [...question.options] : undefined
+  if (options && question.type === 'objective') {
+    // Stable per attempt: order does not jump on React re-renders, but differs between attempts.
+    const hash = (value: string) => {
+      let result = 2166136261
+      for (let i = 0; i < value.length; i++) result = Math.imul(result ^ value.charCodeAt(i), 16777619)
+      return result >>> 0
+    }
+    options.sort((a, b) => hash(attemptId + ':' + question.id + ':' + displayText(a)) - hash(attemptId + ':' + question.id + ':' + displayText(b)))
+  }
+  return { ...question, options, timeLimitSeconds: limit }
+}
+
 function reportEscape(value: any): string {
   if (value === null || value === undefined || value === '') return '—'
   return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
@@ -418,13 +436,13 @@ function App() {
     }
     setTestToken(token)
     setAttemptId(data.attempt_id)
-    setTestQuestions(data.questions as ExamQuestion[])
+    setTestQuestions((data.questions as ExamQuestion[]).map((question) => normalizeExamQuestion(question, String(data.attempt_id))))
     const savedKey = `alwan-exam-progress:${token}`
     let saved: { attemptId?: string; current?: number; answers?: Record<string, string> } | null = null
     try { saved = JSON.parse(localStorage.getItem(savedKey) || 'null') } catch { saved = null }
     const canResume = saved?.attemptId === data.attempt_id
     setCurrent(canResume ? Math.min(Number(saved?.current || 0), Math.max(0, data.questions.length - 1)) : 0)
-    setQuestionSecondsLeft(Number(data.questions[canResume ? Math.min(Number(saved?.current || 0), Math.max(0, data.questions.length - 1)) : 0]?.timeLimitSeconds) || 180)
+    setQuestionSecondsLeft((data.questions[canResume ? Math.min(Number(saved?.current || 0), Math.max(0, data.questions.length - 1)) : 0]?.type === 'essay') ? ESSAY_QUESTION_SECONDS : OBJECTIVE_QUESTION_SECONDS)
     setAnswers(canResume && saved?.answers ? saved.answers : {})
     const deadline = data.deadline_at ? new Date(data.deadline_at).getTime() : Date.now() + platformSettings.default_exam_duration_minutes * 60000
     setSecondsLeft(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)))
@@ -1061,7 +1079,7 @@ function App() {
 
   useEffect(() => {
     if (screen !== 'exam' || !testQuestions.length) return
-    setQuestionSecondsLeft(Number(testQuestions[current]?.timeLimitSeconds) || (testQuestions[current]?.type === 'essay' ? 900 : 180))
+    setQuestionSecondsLeft(testQuestions[current]?.type === 'essay' ? ESSAY_QUESTION_SECONDS : OBJECTIVE_QUESTION_SECONDS)
     const questionTimer = window.setInterval(() => {
       setQuestionSecondsLeft((remaining) => {
         if (remaining <= 1) {
