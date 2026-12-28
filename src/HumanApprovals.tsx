@@ -46,7 +46,7 @@ export default function HumanApprovals(){
   setBusy(batch.batch_id);setError('');setNotice('')
   const {data,error}=await supabase.rpc('admin_review_exam_authoring_batch',{p_batch_id:batch.batch_id,p_decision:decision,p_note:note})
   if(error||data?.success!==true){setError('تعذر تسجيل القرار: '+(error?.message||data?.error||'لم يؤكد الخادم نجاح العملية.'))}
-  else{setNotice(decision==='approved'?'تم تسجيل اعتمادك البشري للنموذج وتوثيقه.':'تم تسجيل رفض النموذج وتوثيقه.');setNotes(v=>({...v,[batch.batch_id]:''}));setExpanded('');await load()}
+  else{setNotice(decision==='approved'?'تم تسجيل اعتمادك البشري للنموذج وتوثيقه.':'تم تسجيل رفض النموذج وتوثيقه.');setNotes(v=>({...v,[batch.batch_id]:''}));setExpanded('');setBatches(v=>v.map(item=>item.batch_id===batch.batch_id?{...item,status:decision}:item));const refreshedAudit=await supabase.rpc('admin_list_exam_human_approval_audit');if(!refreshedAudit.error)setAudit((refreshedAudit.data||[]) as Audit[])}
   setBusy('')
  }
  return <section className="build-center-card human-approvals-window" dir="rtl">
