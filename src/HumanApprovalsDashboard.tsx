@@ -39,7 +39,15 @@ export default function HumanApprovalsDashboard(){
   else setRows((data||[]) as Batch[])
   setLoading(false)
  }
- useEffect(()=>{void load()},[])
+ useEffect(()=>{
+  void load()
+  if(!supabase)return
+  const channel=supabase.channel('human-approvals-live')
+   .on('postgres_changes',{event:'*',schema:'exam_authoring',table:'model_batches'},()=>{void load()})
+   .on('postgres_changes',{event:'*',schema:'exam_authoring',table:'model_batch_questions'},()=>{void load()})
+   .subscribe()
+  return ()=>{void supabase.removeChannel(channel)}
+ },[])
  const counts=useMemo(()=>rows.reduce((a,b)=>{a[classify(b)]++;return a},{approved:0,published:0,rejected:0,ready:0,incomplete:0,review:0} as Record<ApprovalState,number>),[rows])
  const visible=useMemo(()=>rows.filter(b=>{
   const state=classify(b)
@@ -86,7 +94,7 @@ export default function HumanApprovalsDashboard(){
     <div style={{background:'#f4f7f5',borderRadius:12,padding:12,margin:'12px 0'}}><b>سبب الحالة والإجراء المطلوب</b><p style={{marginBottom:0}}>{classify(selected)==='ready'?'اكتمل العدد المطلوب. النموذج بانتظار مراجعتك البشرية وقرارك النهائي.':classify(selected)==='incomplete'? 'النموذج غير مكتمل: يلزم استكمال الأسئلة إلى 50 والتحقق من جودتها قبل الاعتماد.':classify(selected)==='approved'?'سُجل اعتماد المدير لهذا النموذج بالفعل.':classify(selected)==='published'?'هذا النموذج منشور بالفعل.':'النموذج قيد المراجعة أو مرفوض؛ راجع سجل القرار قبل اتخاذ إجراء جديد.'}</p></div>
     {detailError&&<p role="alert" style={{color:'#b42318'}}>{detailError}</p>}
     {detailLoading?<p>جارٍ تحميل الأسئلة...</p>:<div style={{display:'grid',gap:10}}>{questions.map(q=><article key={q.question_id} style={{border:'1px solid #dce6e1',borderRadius:12,padding:12}}><b>السؤال {q.question_order} · {q.difficulty_level}</b><p>{q.question_text}</p><ol>{(Array.isArray(q.options)?q.options:[]).map((o:any,i:number)=><li key={i} style={{fontWeight:String(o)===q.correct_answer?'bold':'normal'}}>{String(o)} {String(o)===q.correct_answer?'✓ الإجابة المسجلة':''}</li>)}</ol><small>التوضيح: {q.explanation}</small></article>)}</div>}
-    {classify(selected)==='ready'&&<div style={{borderTop:'1px solid #dce6e1',marginTop:16,paddingTop:14}}><h4>قرار المدير النهائي</h4><label style={{display:'block'}}>ملاحظة المراجعة (مطلوبة، 5 أحرف على الأقل)<textarea value={reviewNote} onChange={e=>setReviewNote(e.target.value)} rows={3} style={{display:'block',width:'100%',marginTop:6,padding:10,borderRadius:10,border:'1px solid #bdcec5'}} placeholder="اكتب ملاحظة الاعتماد أو سبب الرفض..."/></label><div style={{display:'flex',gap:10,flexWrap:'wrap',marginTop:12}}><button type="button" disabled={decisionBusy||reviewNote.trim().length<5||questions.length!==50} onClick={()=>void submitDecision('approved')} style={{background:'#14513e',color:'#fff',padding:'11px 18px',border:0,borderRadius:10}}><CheckCircle2 size={16}/> اعتماد نهائي</button><button type="button" disabled={decisionBusy||reviewNote.trim().length<5||questions.length!==50} onClick={()=>void submitDecision('rejected')} style={{background:'#fff1f0',color:'#a12622',padding:'11px 18px',border:'1px solid #e8b7b4',borderRadius:10}}>رفض النموذج</button></div><small style={{display:'block',marginTop:8}}>لا يتاح الاعتماد إلا عند وجود 50 سؤالاً. الاعتماد لا يعني النشر للمتقدمين.</small></div>}
+    {(classify(selected)==='ready'||classify(selected)==='review')&&<div style={{borderTop:'1px solid #dce6e1',marginTop:16,paddingTop:14}}><h4>قرار المدير النهائي</h4><label style={{display:'block'}}>ملاحظة المراجعة (مطلوبة، 5 أحرف على الأقل)<textarea value={reviewNote} onChange={e=>setReviewNote(e.target.value)} rows={3} style={{display:'block',width:'100%',marginTop:6,padding:10,borderRadius:10,border:'1px solid #bdcec5'}} placeholder="اكتب ملاحظة الاعتماد أو سبب الرفض..."/></label><div style={{display:'flex',gap:10,flexWrap:'wrap',marginTop:12}}><button type="button" disabled={decisionBusy||reviewNote.trim().length<5||questions.length!==50} onClick={()=>void submitDecision('approved')} style={{background:'#14513e',color:'#fff',padding:'11px 18px',border:0,borderRadius:10}}><CheckCircle2 size={16}/> اعتماد نهائي</button><button type="button" disabled={decisionBusy||reviewNote.trim().length<5||questions.length!==50} onClick={()=>void submitDecision('rejected')} style={{background:'#fff1f0',color:'#a12622',padding:'11px 18px',border:'1px solid #e8b7b4',borderRadius:10}}>رفض النموذج</button></div><small style={{display:'block',marginTop:8}}>يتحقق النظام من وجود 50 سؤالاً وصحة الخيارات والإجابات والتوضيحات قبل تسجيل القرار. الاعتماد لا يعني النشر للمتقدمين.</small></div>}
    </section>
   </div>}
  </section>
