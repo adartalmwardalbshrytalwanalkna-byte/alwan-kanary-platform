@@ -4,6 +4,7 @@ import { supabase } from './lib/supabase'
 import './BuildCenter.css'
 import ExamAuthoringBatches from './ExamAuthoringBatches'
 import ExamEligibilityReview from './ExamEligibilityReview'
+import HumanApprovals from './HumanApprovals'
 
 type Workflow = {
   id: string; test_id: string; question_id: string | null; review_scope: string; rating: number | null
@@ -574,6 +575,7 @@ export default function BuildCenter() {
         <button type="button" onClick={()=>void load()} disabled={loading}><RefreshCw size={17}/> تحديث السجل</button>
       </div>
     </header>
+    <HumanApprovals />
     {gatewayTestNotice&&<p className="build-center-notice" role="status">{gatewayTestNotice}</p>}
 
     <section className="build-center-card" style={{marginBottom:18}}>
