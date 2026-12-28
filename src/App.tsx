@@ -225,6 +225,8 @@ function App() {
   const [attemptId, setAttemptId] = useState('')
   const [finalObjectiveScore, setFinalObjectiveScore] = useState(0)
   const [finalObjectiveTotal, setFinalObjectiveTotal] = useState(100)
+  const [finalResultGrade, setFinalResultGrade] = useState('')
+  const [finalResultPending, setFinalResultPending] = useState(false)
   const [examError, setExamError] = useState('')
   const [secondsLeft, setSecondsLeft] = useState(3600)
   const [questionSecondsLeft, setQuestionSecondsLeft] = useState(60)
@@ -1360,7 +1362,9 @@ function App() {
       return
     }
     setFinalObjectiveScore(Number(data?.objective_score || 0))
-    setFinalObjectiveTotal(Number(data?.total_points || testQuestions.reduce((sum, question) => sum + Number(question.points || 0), 0) || 100))
+    setFinalObjectiveTotal(Number(data?.objective_total_points ?? data?.total_points ?? testQuestions.reduce((sum, question) => sum + Number(question.points || 0), 0) ?? 100))
+    setFinalResultGrade(String(data?.objective_grade || ''))
+    setFinalResultPending(Boolean(data?.pending_manual_review))
     try { localStorage.removeItem(`alwan-exam-progress:${testToken}`) } catch { /* لا يؤثر على تسليم الاختبار */ }
     window.history.replaceState({}, '', '/?review=' + testToken)
     setScreen('result')
@@ -2385,6 +2389,12 @@ function App() {
           <span className="eyebrow">تم تسليم الاختبار</span>
           <h1>شكراً لك يا {name}</h1>
           <p>تم حفظ إجاباتك في قاعدة البيانات، وأصبح طلبك ونتيجتك متاحين لقسم الموارد البشرية داخل المنصة. إذا وجدت إجابات مقالية فستُستكمل درجتها بعد المراجعة.</p>
+          <section className="candidate-score-grid" aria-live="polite">
+            <article><small>{finalResultPending ? 'الدرجة الأولية للأسئلة الموضوعية' : 'درجتك'}</small><strong>{finalObjectiveScore} / {finalObjectiveTotal}</strong></article>
+            <article><small>النسبة الموضوعية</small><strong>{finalObjectiveTotal > 0 ? ((finalObjectiveScore / finalObjectiveTotal) * 100).toFixed(2) : '0.00'}%</strong></article>
+            <article><small>{finalResultPending ? 'حالة التقدير' : 'التقدير'}</small><strong>{finalResultPending ? 'مؤقت — بانتظار المقال' : (finalResultGrade || 'تم التصحيح')}</strong></article>
+          </section>
+          {finalResultPending && <p className="candidate-pending-review">هذه نتيجة أولية للأسئلة الموضوعية فقط. لا يصدر التقدير النهائي إلا بعد تصحيح الأسئلة المقالية واعتماد النتيجة.</p>}
           <section className="candidate-feedback-card"><h2>طلب إعادة الاختبار</h2><p>لا يمكن إعادة الاختبار تلقائياً. أرسل طلباً رسمياً موضحاً السبب، وستراجعه إدارة الموارد البشرية وتقرر الموافقة أو الرفض.</p><label className="feedback-check"><input type="checkbox" checked={retakeRequested} onChange={e=>setRetakeRequested(e.target.checked)} /> أرغب في تقديم طلب إعادة الاختبار</label>{retakeRequested && <><label>سبب طلب إعادة الاختبار<textarea rows={3} value={retakeReason} onChange={e=>setRetakeReason(e.target.value)} minLength={10} placeholder="اكتب سبب طلب الإعادة بالتفصيل..." /></label>{retakeNotice&&<p className="setup-note" role="status">{retakeNotice}</p>}<button className="secondary-btn" type="button" disabled={retakeBusy} onClick={async()=>{if(!supabase||!testToken){setRetakeNotice('تعذر التحقق من رابط الاختبار.');return}if(retakeReason.trim().length<10){setRetakeNotice('يرجى كتابة سبب واضح لا يقل عن 10 أحرف.');return}setRetakeBusy(true);const {data,error}=await supabase.rpc('request_candidate_exam_retake',{p_token:testToken,p_reason:retakeReason.trim()});setRetakeBusy(false);setRetakeNotice(error?'تعذر إرسال الطلب: '+error.message:(data?.message||'تم إرسال الطلب إلى الإدارة.'));if(!error)setRetakeStatus({status:'pending'});}}>إرسال طلب رسمي إلى الإدارة</button></>}</section>
           <section className="candidate-feedback-card">
             <h2>شاركنا رأيك لتطوير منصة التوظيف</h2>
@@ -2438,6 +2448,7 @@ function App() {
             <div className="candidate-score-grid">
               <article><small>الدرجة النهائية</small><strong>{candidateReview.total_score} / {candidateReview.total_points}</strong></article>
               <article><small>النسبة المئوية</small><strong>{candidateReview.percentage}%</strong></article>
+              <article><small>التقدير</small><strong>{candidateReview.grade || '—'}</strong></article>
               <article><small>عدد الأسئلة</small><strong>{responses.length}</strong></article>
             </div>
             <p className="candidate-fairness-note">يحق لك الاطلاع على إجابتك، والإجابة الصحيحة، والدرجة، وملاحظة المصحح لكل سؤال.</p>
