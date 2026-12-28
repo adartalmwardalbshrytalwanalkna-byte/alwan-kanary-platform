@@ -4,6 +4,7 @@ import { supabase } from './lib/supabase'
 import './BuildCenter.css'
 import ExamAuthoringBatches from './ExamAuthoringBatches'
 import ExamEligibilityReview from './ExamEligibilityReview'
+import HumanApprovalsDashboard from './HumanApprovalsDashboard'
 
 type Workflow = {
   id: string; test_id: string; question_id: string | null; review_scope: string; rating: number | null
@@ -564,7 +565,8 @@ export default function BuildCenter() {
     window.open(data.signedUrl,'_blank','noopener,noreferrer')
   }
 
-  return <section className="build-center" dir="rtl">\n    <ExamEligibilityReview />
+  return <section className="build-center" dir="rtl">\n    <HumanApprovalsDashboard />
+    <ExamEligibilityReview />
     <ExamAuthoringBatches />
     <header className="build-center-hero">
       <div className="build-center-hero-icon"><Sparkles size={30}/></div>
