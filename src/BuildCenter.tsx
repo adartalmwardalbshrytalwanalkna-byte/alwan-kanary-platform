@@ -566,7 +566,8 @@ export default function BuildCenter() {
     window.open(data.signedUrl,'_blank','noopener,noreferrer')
   }
 
-  return <section className="build-center" dir="rtl">\n    <HumanApprovalsDashboard />
+  return <section className="build-center" dir="rtl">
+    <HumanApprovalsDashboard />
     <ExamEligibilityReview />
     <ExamAuthoringBatches />
     <SourceQuestionReviewQueue />
