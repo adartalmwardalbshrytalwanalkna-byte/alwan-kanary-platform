@@ -5,7 +5,7 @@ import { supabase } from './lib/supabase'
 type Model={source_test_id:string;source_variant_group:string;source_variant_number:number;total_questions:number;mcq_questions:number;manual_questions:number;pending_questions:number;approved_questions:number;rejected_questions:number}
 type Item={queue_id:string;source_question_id:string;question_text:string;question_type:string;options:any;correct_answer:any;points:number;time_limit_seconds:number;requires_manual_grading:boolean;grading_rubric:string|null;difficulty_level:string|null;review_status:string;admin_decision_note:string|null}
 const names:Record<string,string>={accounting:'المحاسبة',food_technology:'التقنية الغذائية',quality:'مراقبة الجودة'}
-const show=(v:any)=>typeof v==='string'?v:Array.isArray(v)?v.map(show).join('، '):v&&typeof v==='object'?(v.text||v.label||JSON.stringify(v)):String(v??'—')
+const show=(v:any):string=>typeof v==='string'?v:Array.isArray(v)?v.map(show).join('، '):v&&typeof v==='object'?(v.text||v.label||JSON.stringify(v)):String(v??'—')
 export default function SourceQuestionReviewQueue(){
  const [models,setModels]=useState<Model[]>([]),[items,setItems]=useState<Item[]>([])
  const [selected,setSelected]=useState<Model|null>(null),[note,setNote]=useState('')
