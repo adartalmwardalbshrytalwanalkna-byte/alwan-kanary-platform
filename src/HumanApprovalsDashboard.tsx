@@ -58,14 +58,15 @@ export default function HumanApprovalsDashboard(){
  useEffect(()=>{
   void load()
   if(!supabase)return
+  const db=supabase
   const scheduleRefresh=()=>{if(refreshTimer.current)clearTimeout(refreshTimer.current);refreshTimer.current=setTimeout(()=>{void load()},350)}
-  const channel=supabase.channel('human-approvals-live')
+  const channel=db.channel('human-approvals-live')
    .on('postgres_changes',{event:'*',schema:'exam_authoring',table:'model_batches'},scheduleRefresh)
    .on('postgres_changes',{event:'*',schema:'exam_authoring',table:'model_batch_questions'},scheduleRefresh)
    .subscribe()
   const handleQuickOpen=(event:Event)=>{const batch=(event as CustomEvent<Batch>).detail;if(batch?.batch_id)void openBatch(batch)}
   window.addEventListener('alwan:open-model-review',handleQuickOpen as EventListener)
-  return ()=>{if(refreshTimer.current)clearTimeout(refreshTimer.current);window.removeEventListener('alwan:open-model-review',handleQuickOpen as EventListener);void supabase.removeChannel(channel)}
+  return ()=>{if(refreshTimer.current)clearTimeout(refreshTimer.current);window.removeEventListener('alwan:open-model-review',handleQuickOpen as EventListener);void db.removeChannel(channel)}
  },[])
  const counts=useMemo(()=>rows.reduce((a,b)=>{a[classify(b)]++;return a},{approved:0,published:0,rejected:0,ready:0,incomplete:0,review:0} as Record<ApprovalState,number>),[rows])
  const visible=useMemo(()=>rows.filter(b=>{
