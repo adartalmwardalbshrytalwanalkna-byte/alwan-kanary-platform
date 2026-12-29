@@ -9,22 +9,24 @@ type Batch={
 }
 type Question={question_id:string;question_order:number;question_text:string;options:any;correct_answer:string;explanation:string;difficulty_level:string;review_status:string;review_note:string}
 type Audit={batch_id:string;decision:string;note:string;created_at:string;question_count:number}
+type FinalAudit={batch_id:string;approved_at:string;note:string;approved_by:string}
 const statusLabels:Record<string,string>={draft:'مسودة',ai_review:'مراجعة الذكاء الاصطناعي',human_review:'بانتظار المراجعة البشرية',approved:'معتمد بشرياً',published:'منشور',rejected:'مرفوض بشرياً'}
 export default function ExamAuthoringBatches(){
- const [rows,setRows]=useState<Batch[]>([]),[audits,setAudits]=useState<Audit[]>([])
+ const [rows,setRows]=useState<Batch[]>([]),[audits,setAudits]=useState<Audit[]>([]),[finalAudits,setFinalAudits]=useState<FinalAudit[]>([])
  const [loading,setLoading]=useState(true),[error,setError]=useState(''),[filter,setFilter]=useState('human_review')
  const [selected,setSelected]=useState<Batch|null>(null),[questions,setQuestions]=useState<Question[]>([])
- const [note,setNote]=useState(''),[detailError,setDetailError]=useState(''),[busy,setBusy]=useState(false)
+ const [note,setNote]=useState(''),[finalNote,setFinalNote]=useState(''),[detailError,setDetailError]=useState(''),[busy,setBusy]=useState(false)
  const load=useCallback(async()=>{
   if(!supabase){setError('اتصال قاعدة البيانات غير متاح');setLoading(false);return}
   setLoading(true)
-  const [b,a]=await Promise.all([
+  const [b,a,fa]=await Promise.all([
    supabase.rpc('admin_list_exam_authoring_batches'),
-   supabase.from('human_approval_audit').select('batch_id,decision,note,created_at,question_count').order('created_at',{ascending:false}).limit(100)
+   supabase.from('human_approval_audit').select('batch_id,decision,note,created_at,question_count').order('created_at',{ascending:false}).limit(100),
+   supabase.rpc('admin_list_exam_authoring_final_approvals')
   ])
   if(b.error){setError(b.error.message);setRows([])}else{setError('');setRows((b.data||[]) as Batch[])}
   if(!a.error)setAudits((a.data||[]) as Audit[])
-  setLoading(false)
+  if(!fa.error)setFinalAudits((fa.data||[]) as FinalAudit[])\n  setLoading(false)
  },[])
  useEffect(()=>{void load()},[load])
  const open=async(batch:Batch)=>{
@@ -41,6 +43,8 @@ export default function ExamAuthoringBatches(){
   else{setSelected(null);await load();if(data?.success!==true)setDetailError('لم يؤكد النظام تسجيل القرار.')}
   setBusy(false)
  }
+ const finalApprovedIds=new Set(finalAudits.map(x=>x.batch_id))
+ const finalize=async()=>{if(!supabase||!selected||finalNote.trim().length<5)return;setBusy(true);setDetailError('');const {data,error}=await supabase.rpc('admin_final_approve_exam_authoring_batch',{p_batch_id:selected.batch_id,p_note:finalNote.trim()});if(error)setDetailError(error.message);else if(data?.success===true){setFinalNote('');await load()}else setDetailError('لم يؤكد النظام تسجيل الاعتماد النهائي.');setBusy(false)}
  const reviewableRows=rows.filter(x=>Number(x.question_count)===50 && ['human_review','approved','published','rejected'].includes(x.status))
  const visible=useMemo(()=>filter==='all'?reviewableRows:reviewableRows.filter(x=>x.status===filter),[reviewableRows,filter])
  const complete=rows.filter(x=>Number(x.question_count)===50).length
@@ -56,7 +60,7 @@ export default function ExamAuthoringBatches(){
   {error&&<p role="alert" className="build-center-error-text">تعذر تحميل بيانات المراجعة: {error}</p>}
   {loading?<p>جارٍ التحميل...</p>:visible.length===0?<p className="build-center-empty-state">لا توجد حالياً دفعات مكتملة بحالة «بانتظار المراجعة البشرية». النماذج غير المكتملة مستبعدة من هذه القائمة تلقائياً.</p>:<div className="build-center-workflow-list">{visible.map(b=><article className="build-center-workflow" key={b.batch_id}>
    <header><div><b>{b.specialty_name_ar}</b><small>المؤهل: {b.qualification_name_ar} · النموذج {b.model_number} من 6</small></div><span className="build-center-status">{statusLabels[b.status]||b.status}</span></header>
-   <div className="build-center-result-counts"><span>{b.question_count}/50 سؤالاً</span><span>{b.question_count===50?'اكتمل العدد':'يحتاج استكمالاً'}</span><span>{b.specialty_code} · {b.qualification_code}</span></div>
+   <div className="build-center-result-counts"><span>{b.question_count}/50 سؤالاً</span><span>{b.question_count===50?'اكتمل العدد':'يحتاج استكمالاً'}</span>{finalApprovedIds.has(b.batch_id)&&<span>اعتماد نهائي مسجل</span>}<span>{b.specialty_code} · {b.qualification_code}</span></div>
    <p><ClipboardCheck size={14}/> {b.status==='draft'?'بانتظار إعداد المحتوى ومراجعته.':b.status==='approved'?'صدر قرار اعتماد محفوظ في سجل المراجعة البشرية.':b.status==='rejected'?'سُجل قرار رفض ويحتاج المحتوى إلى معالجة.':'حالة الدفعة محفوظة في قاعدة التأليف.'}</p>
    <footer><button type="button" onClick={()=>void open(b)}><Eye size={14}/> عرض الأسئلة وسجل المراجعة</button>{b.question_count===50&&!['approved','published','rejected'].includes(b.status)&&<button type="button" onClick={()=>void open(b)}><ShieldCheck size={14}/> فتح المراجعة والاعتماد</button>}</footer>
   </article>)}</div>}
@@ -66,7 +70,7 @@ export default function ExamAuthoringBatches(){
    {detailError&&<p role="alert" style={{color:'#b42318'}}>{detailError}</p>}
    {questions.map((q,i)=><article key={q.question_id} style={{border:'1px solid #ddd',borderRadius:10,padding:12,margin:'10px 0'}}><header><b>السؤال {q.question_order||i+1}</b><small>{q.difficulty_level||'مستوى غير محدد'} · {q.review_status}</small></header><p>{q.question_text}</p><ol>{(Array.isArray(q.options)?q.options:[]).map((o:any,ix:number)=><li key={ix} style={{fontWeight:String(o)===String(q.correct_answer)?'bold':'normal'}}>{typeof o==='string'?o:JSON.stringify(o)} {String(o)===String(q.correct_answer)?'✓ الإجابة المسجلة':''}</li>)}</ol><p><b>التفسير:</b> {q.explanation||'غير متوفر'}</p>{q.review_note&&<p><b>ملاحظة سابقة:</b> {q.review_note}</p>}</article>)}
    {selected.question_count===50&&!['approved','published','rejected'].includes(selected.status)&&<><label>ملاحظة المراجع البشري (إلزامية)<textarea value={note} onChange={e=>setNote(e.target.value)} rows={3} style={{display:'block',width:'100%'}} placeholder="اكتب نتيجة المراجعة أو سبب الرفض، خمس خانات على الأقل."/></label><div style={{display:'flex',gap:10,marginTop:12,flexWrap:'wrap'}}><button type="button" disabled={busy||note.trim().length<5||questions.length!==50} onClick={()=>void decide('approved')}><CheckCircle2 size={16}/> اعتماد بشري</button><button type="button" disabled={busy||note.trim().length<5} onClick={()=>void decide('rejected')}><XCircle size={16}/> رفض بشري</button></div><small>يتحقق الخادم من وجود 50 سؤالاً واكتمال الخيارات والإجابة والتفسير قبل تسجيل القرار.</small></>}
-   {['approved','published','rejected'].includes(selected.status)&&<p>هذه الدفعة لها قرار نهائي مسجل. تعرض هذه الشاشة محتواها للمراجعة دون إعادة كتابة سجل الاعتماد.</p>}
+   {['approved','published','rejected'].includes(selected.status)&&<p>هذه الدفعة لها قرار المراجعة البشرية. الاعتماد النهائي منفصل ولا ينشر النموذج للمتقدمين.</p>}{selected.status==='approved'&&!finalApprovedIds.has(selected.batch_id)&&<section style={{border:'1px solid #16835d',borderRadius:10,padding:12,marginTop:14}}><h4>الاعتماد النهائي للنموذج ككل</h4><p>لا يظهر هذا الإجراء إلا بعد اجتياز المراجعة البشرية. يتحقق الخادم من 50 سؤالاً، واعتماد كل سؤال، والخيارات والإجابة والتفسير وعدم التكرار. لا يؤدي الاعتماد إلى نشر الاختبار.</p><label>ملاحظة الاعتماد النهائي<textarea value={finalNote} onChange={e=>setFinalNote(e.target.value)} rows={3} style={{display:'block',width:'100%'}} placeholder="أسباب الاعتماد النهائي وملاحظاته (5 أحرف على الأقل)"/></label><button type="button" disabled={busy||finalNote.trim().length<5||questions.length!==50} onClick={()=>void finalize()}><ShieldCheck size={16}/> اعتماد نهائي للنموذج ككل</button></section>}{finalApprovedIds.has(selected.batch_id)&&<p><CheckCircle2 size={16}/> تم تسجيل الاعتماد النهائي في {new Date(finalAudits.find(x=>x.batch_id===selected.batch_id)!.approved_at).toLocaleString('ar')}، ولم يتم نشر النموذج.</p>}
   </section></div>}
  </section>
 }
