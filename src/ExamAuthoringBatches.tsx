@@ -12,7 +12,7 @@ type Audit={batch_id:string;decision:string;note:string;created_at:string;questi
 const statusLabels:Record<string,string>={draft:'مسودة',ai_review:'مراجعة الذكاء الاصطناعي',human_review:'بانتظار المراجعة البشرية',approved:'معتمد بشرياً',published:'منشور',rejected:'مرفوض بشرياً'}
 export default function ExamAuthoringBatches(){
  const [rows,setRows]=useState<Batch[]>([]),[audits,setAudits]=useState<Audit[]>([])
- const [loading,setLoading]=useState(true),[error,setError]=useState(''),[filter,setFilter]=useState('all')
+ const [loading,setLoading]=useState(true),[error,setError]=useState(''),[filter,setFilter]=useState('human_review')
  const [selected,setSelected]=useState<Batch|null>(null),[questions,setQuestions]=useState<Question[]>([])
  const [note,setNote]=useState(''),[detailError,setDetailError]=useState(''),[busy,setBusy]=useState(false)
  const load=useCallback(async()=>{
@@ -41,19 +41,19 @@ export default function ExamAuthoringBatches(){
   else{setSelected(null);await load();if(data?.success!==true)setDetailError('لم يؤكد النظام تسجيل القرار.')}
   setBusy(false)
  }
- const visible=useMemo(()=>filter==='all'?rows:rows.filter(x=>x.status===filter),[rows,filter])
- const complete=rows.filter(x=>Number(x.question_count)===50).length
+ const reviewableRows=rows.filter(x=>Number(x.question_count)===50 && ['human_review','approved','published','rejected'].includes(x.status))\n const visible=useMemo(()=>filter==='all'?reviewableRows:reviewableRows.filter(x=>x.status===filter),[reviewableRows,filter])
+ const complete=rows.filter(x=>Number(x.question_count)===50).length\n const awaitingHuman=rows.filter(x=>Number(x.question_count)===50&&x.status==='human_review').length
  const groups=new Set(rows.map(x=>x.specialty_code+'|'+x.qualification_code)).size
  const approved=rows.filter(x=>x.status==='approved').length
  const rejected=rows.filter(x=>x.status==='rejected').length
  return <section className="build-center-card" style={{marginBottom:18}}>
   <div className="build-center-card-title"><h3><Layers3 size={18}/> صلاحيات المراجعة والاعتماد البشري — نماذج التأليف</h3><button type="button" onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/> تحديث البيانات</button></div>
-  <p>لوحة مرتبطة مباشرة ببنك التأليف في قاعدة البيانات الرسمية. تعرض النماذج الخمسة لكل تخصص ومؤهل، وعدد الأسئلة وسجل قرارات المراجعة. لا يؤدي اعتماد الدفعة هنا إلى نشرها أو تفعيلها للمتقدمين.</p>
-  <div className="build-center-result-counts"><span>{rows.length} دفعة تأليف</span><span>{groups} تركيبة تخصص ومؤهل</span><span>{complete} دفعة تحتوي 50 سؤالاً</span><span>{approved} معتمد بشرياً</span><span>{rejected} مرفوضة</span><span>{audits.length} سجل قرار ظاهر</span></div>
-  <label>تصفية الحالة <select value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">كل الحالات</option>{Object.entries(statusLabels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
+  <p>لوحة مرتبطة مباشرة ببنك التأليف في قاعدة البيانات الرسمية. تعرض النماذج الستة الحالية لكل تركيبة مؤهل وتخصص، وعدد الأسئلة وسجل قرارات المراجعة. لا تظهر هنا إلا الدفعات المكتملة ذات القرار البشري أو المنتظرة له؛ الدفعات الناقصة مستبعدة. الاعتماد لا ينشر النموذج ولا يفعّله للمتقدمين.</p>
+  <div className="build-center-result-counts"><span>{rows.length} دفعة تأليف</span><span>{groups} تركيبة تخصص ومؤهل</span><span>{complete} دفعة مكتملة (50 سؤالاً)</span><span>{awaitingHuman} بانتظار المراجعة البشرية</span><span>{approved} معتمد بشرياً</span><span>{rejected} مرفوضة</span><span>{audits.length} سجل قرار ظاهر</span></div>
+  <label>تصفية الحالة <select value={filter} onChange={e=>setFilter(e.target.value)}><option value="human_review">بانتظار المراجعة البشرية</option><option value="approved">معتمد سابقاً</option><option value="published">منشور سابقاً</option><option value="rejected">مرفوض سابقاً</option><option value="all">كل النماذج المكتملة فقط</option></select></label>
   {error&&<p role="alert" className="build-center-error-text">تعذر تحميل بيانات المراجعة: {error}</p>}
-  {loading?<p>جارٍ التحميل...</p>:<div className="build-center-workflow-list">{visible.map(b=><article className="build-center-workflow" key={b.batch_id}>
-   <header><div><b>{b.specialty_name_ar}</b><small>المؤهل: {b.qualification_name_ar} · النموذج {b.model_number} من 5</small></div><span className="build-center-status">{statusLabels[b.status]||b.status}</span></header>
+  {loading?<p>جارٍ التحميل...</p>:visible.length===0?<p className="build-center-empty-state">لا توجد حالياً دفعات مكتملة بحالة «بانتظار المراجعة البشرية». النماذج غير المكتملة مستبعدة من هذه القائمة تلقائياً.</p>:<div className="build-center-workflow-list">{visible.map(b=><article className="build-center-workflow" key={b.batch_id}>
+   <header><div><b>{b.specialty_name_ar}</b><small>المؤهل: {b.qualification_name_ar} · النموذج {b.model_number} من 6</small></div><span className="build-center-status">{statusLabels[b.status]||b.status}</span></header>
    <div className="build-center-result-counts"><span>{b.question_count}/50 سؤالاً</span><span>{b.question_count===50?'اكتمل العدد':'يحتاج استكمالاً'}</span><span>{b.specialty_code} · {b.qualification_code}</span></div>
    <p><ClipboardCheck size={14}/> {b.status==='draft'?'بانتظار إعداد المحتوى ومراجعته.':b.status==='approved'?'صدر قرار اعتماد محفوظ في سجل المراجعة البشرية.':b.status==='rejected'?'سُجل قرار رفض ويحتاج المحتوى إلى معالجة.':'حالة الدفعة محفوظة في قاعدة التأليف.'}</p>
    <footer><button type="button" onClick={()=>void open(b)}><Eye size={14}/> عرض الأسئلة وسجل المراجعة</button>{b.question_count===50&&!['approved','published','rejected'].includes(b.status)&&<button type="button" onClick={()=>void open(b)}><ShieldCheck size={14}/> فتح المراجعة والاعتماد</button>}</footer>
