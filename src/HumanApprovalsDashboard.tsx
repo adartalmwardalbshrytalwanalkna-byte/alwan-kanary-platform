@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { RefreshCw, Search, ShieldCheck, CheckCircle2, XCircle, Eye } from 'lucide-react'
+import { RefreshCw, ShieldCheck, CheckCircle2, XCircle, Eye } from 'lucide-react'
 import { supabase } from './lib/supabase'
 
 type Template={template_id:string;title_ar:string;specialty_id:string;specialty_name_ar:string;variant_number:number|null;readiness_status:string;is_active:boolean;question_count:number;created_at:string}
