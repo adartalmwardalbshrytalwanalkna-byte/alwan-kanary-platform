@@ -43,7 +43,7 @@ export default function ExamAuthoringBatches() {
     {loading?<p className="build-center-empty">جارٍ تحميل الدفعات...</p>:!visible.length?<p className="build-center-empty">لا توجد دفعات بهذه الحالة.</p>:
       <div className="build-center-workflow-list">{visible.map(batch=><article className="build-center-workflow" key={batch.batch_id}>
         <header><div><b>{batch.specialty_name_ar}</b><small>{batch.qualification_name_ar} · النموذج {batch.model_number}</small></div><span className={'build-center-status '+(batch.status==='draft'?'pending':batch.status==='published'?'done':'review')}>{batch.status}</span></header>
-        <div className="build-center-result-counts"><span>{batch.question_count} / 50 سؤالاً</span><span>{batch.question_count===50?'مكتمل عددياً':'بانتظار استكمال الأسئلة'}</span></div>
+        <div className="build-center-result-counts"><span>{batch.question_count} / 50 سؤالاً</span><span>{batch.question_count===50?'مكتمل عددياً':'بانتظار استكمال الأسئلة'}</span><button type="button" onClick={()=>window.dispatchEvent(new CustomEvent('alwan:open-model-review',{detail:batch}))}><ClipboardCheck size={15}/> مراجعة بشرية سريعة</button></div>
       </article>)}</div>}
     <p className="build-center-result-hint"><ClipboardCheck size={15}/> الاعتماد والنشر غير متاحين من هذه اللوحة حتى اكتمال المحتوى والمراجعة البشرية.</p>
   </section>
