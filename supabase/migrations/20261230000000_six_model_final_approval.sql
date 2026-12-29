@@ -99,4 +99,23 @@ $function$;
 revoke all on function public.admin_list_exam_authoring_final_approvals() from public,anon;
 grant execute on function public.admin_list_exam_authoring_final_approvals() to authenticated;
 
+
+create or replace function public.admin_list_exam_authoring_human_audit()
+returns table(batch_id uuid,decision text,note text,created_at timestamptz,question_count integer)
+language plpgsql
+stable
+security definer
+set search_path=''
+as $function$
+begin
+ if auth.uid() is null or coalesce(auth.jwt()->'app_metadata'->>'role','') <> 'admin' then
+  raise exception 'Administrator access required' using errcode='42501';
+ end if;
+ return query select a.batch_id,a.decision,a.note,a.created_at,a.question_count
+ from exam_authoring.human_approval_audit a order by a.created_at desc limit 100;
+end;
+$function$;
+revoke all on function public.admin_list_exam_authoring_human_audit() from public,anon;
+grant execute on function public.admin_list_exam_authoring_human_audit() to authenticated;
+
 commit;
