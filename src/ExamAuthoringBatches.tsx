@@ -41,8 +41,10 @@ export default function ExamAuthoringBatches(){
   else{setSelected(null);await load();if(data?.success!==true)setDetailError('لم يؤكد النظام تسجيل القرار.')}
   setBusy(false)
  }
- const reviewableRows=rows.filter(x=>Number(x.question_count)===50 && ['human_review','approved','published','rejected'].includes(x.status))\n const visible=useMemo(()=>filter==='all'?reviewableRows:reviewableRows.filter(x=>x.status===filter),[reviewableRows,filter])
- const complete=rows.filter(x=>Number(x.question_count)===50).length\n const awaitingHuman=rows.filter(x=>Number(x.question_count)===50&&x.status==='human_review').length
+ const reviewableRows=rows.filter(x=>Number(x.question_count)===50 && ['human_review','approved','published','rejected'].includes(x.status))
+ const visible=useMemo(()=>filter==='all'?reviewableRows:reviewableRows.filter(x=>x.status===filter),[reviewableRows,filter])
+ const complete=rows.filter(x=>Number(x.question_count)===50).length
+ const awaitingHuman=rows.filter(x=>Number(x.question_count)===50&&x.status==='human_review').length
  const groups=new Set(rows.map(x=>x.specialty_code+'|'+x.qualification_code)).size
  const approved=rows.filter(x=>x.status==='approved').length
  const rejected=rows.filter(x=>x.status==='rejected').length
