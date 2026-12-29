@@ -13,7 +13,7 @@ type FinalAudit={batch_id:string;approved_at:string;note:string;approved_by:stri
 const statusLabels:Record<string,string>={draft:'مسودة',ai_review:'مراجعة الذكاء الاصطناعي',human_review:'بانتظار المراجعة البشرية',approved:'معتمد بشرياً',published:'منشور',rejected:'مرفوض بشرياً'}
 export default function ExamAuthoringBatches(){
  const [rows,setRows]=useState<Batch[]>([]),[audits,setAudits]=useState<Audit[]>([]),[finalAudits,setFinalAudits]=useState<FinalAudit[]>([])
- const [loading,setLoading]=useState(true),[error,setError]=useState(''),[filter,setFilter]=useState('human_review')
+ const [loading,setLoading]=useState(true),[error,setError]=useState(''),[filter,setFilter]=useState('approved')
  const [selected,setSelected]=useState<Batch|null>(null),[questions,setQuestions]=useState<Question[]>([])
  const [note,setNote]=useState(''),[finalNote,setFinalNote]=useState(''),[detailError,setDetailError]=useState(''),[busy,setBusy]=useState(false)
  const load=useCallback(async()=>{
@@ -26,7 +26,8 @@ export default function ExamAuthoringBatches(){
   ])
   if(b.error){setError(b.error.message);setRows([])}else{setError('');setRows((b.data||[]) as Batch[])}
   if(!a.error)setAudits((a.data||[]) as Audit[])
-  if(!fa.error)setFinalAudits((fa.data||[]) as FinalAudit[])\n  setLoading(false)
+  if(!fa.error)setFinalAudits((fa.data||[]) as FinalAudit[])
+  setLoading(false)
  },[])
  useEffect(()=>{void load()},[load])
  const open=async(batch:Batch)=>{
@@ -56,7 +57,7 @@ export default function ExamAuthoringBatches(){
   <div className="build-center-card-title"><h3><Layers3 size={18}/> صلاحيات المراجعة والاعتماد البشري — نماذج التأليف</h3><button type="button" onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/> تحديث البيانات</button></div>
   <p>لوحة مرتبطة مباشرة ببنك التأليف في قاعدة البيانات الرسمية. تعرض النماذج الستة الحالية لكل تركيبة مؤهل وتخصص، وعدد الأسئلة وسجل قرارات المراجعة. لا تظهر هنا إلا الدفعات المكتملة ذات القرار البشري أو المنتظرة له؛ الدفعات الناقصة مستبعدة. الاعتماد لا ينشر النموذج ولا يفعّله للمتقدمين.</p>
   <div className="build-center-result-counts"><span>{rows.length} دفعة تأليف</span><span>{groups} تركيبة تخصص ومؤهل</span><span>{complete} دفعة مكتملة (50 سؤالاً)</span><span>{awaitingHuman} بانتظار المراجعة البشرية</span><span>{approved} معتمد بشرياً</span><span>{rejected} مرفوضة</span><span>{audits.length} سجل قرار ظاهر</span></div>
-  <label>تصفية الحالة <select value={filter} onChange={e=>setFilter(e.target.value)}><option value="human_review">بانتظار المراجعة البشرية</option><option value="approved">معتمد سابقاً</option><option value="published">منشور سابقاً</option><option value="rejected">مرفوض سابقاً</option><option value="all">كل النماذج المكتملة فقط</option></select></label>
+  <label>تصفية الحالة <select value={filter} onChange={e=>setFilter(e.target.value)}><option value="approved">اجتاز المراجعة البشرية — الاعتماد النهائي</option><option value="human_review">بانتظار المراجعة البشرية</option><option value="published">منشور سابقاً</option><option value="rejected">مرفوض سابقاً</option><option value="all">كل النماذج المكتملة فقط</option></select></label>
   {error&&<p role="alert" className="build-center-error-text">تعذر تحميل بيانات المراجعة: {error}</p>}
   {loading?<p>جارٍ التحميل...</p>:visible.length===0?<p className="build-center-empty-state">لا توجد حالياً دفعات مكتملة بحالة «بانتظار المراجعة البشرية». النماذج غير المكتملة مستبعدة من هذه القائمة تلقائياً.</p>:<div className="build-center-workflow-list">{visible.map(b=><article className="build-center-workflow" key={b.batch_id}>
    <header><div><b>{b.specialty_name_ar}</b><small>المؤهل: {b.qualification_name_ar} · النموذج {b.model_number} من 6</small></div><span className="build-center-status">{statusLabels[b.status]||b.status}</span></header>
