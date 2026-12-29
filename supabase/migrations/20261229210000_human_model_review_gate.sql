@@ -66,7 +66,7 @@ begin
   if auth.uid() is null or coalesce(auth.jwt()->'app_metadata'->>'role','') <> 'admin' then
     raise exception 'Administrator access required' using errcode='42501';
   end if;
-  if p_decision not in ('approved','rejected') then
+  if p_decision is null or p_decision not in ('approved','rejected') then
     raise exception 'Invalid review decision';
   end if;
   if length(btrim(coalesce(p_note,''))) < 5 then
@@ -89,17 +89,26 @@ begin
       raise exception 'Approval requires exactly 50 questions; found %',v_count;
     end if;
     if exists (
-      select 1 from exam_authoring.model_batch_questions q
+      select 1
+      from exam_authoring.model_batch_questions q
       where q.batch_id=p_batch_id
         and (
-          length(btrim(q.question_text)) < 20
-          or jsonb_typeof(q.options) <> 'array'
-          or jsonb_array_length(q.options) <> 4
-          or length(btrim(q.explanation)) < 10
-          or not exists (
-            select 1 from jsonb_array_elements_text(q.options) opt
-            where opt=q.correct_answer
-          )
+          length(btrim(coalesce(q.question_text,''))) < 20
+          or case
+               when jsonb_typeof(q.options) = 'array'
+               then jsonb_array_length(q.options) <> 4
+               else true
+             end
+          or length(btrim(coalesce(q.explanation,''))) < 10
+          or case
+               when jsonb_typeof(q.options) = 'array'
+               then not exists (
+                 select 1
+                 from jsonb_array_elements_text(q.options) opt
+                 where opt=q.correct_answer
+               )
+               else true
+             end
         )
     ) then
       raise exception 'Approval blocked: question text, four options, answer key, or explanation validation failed';
