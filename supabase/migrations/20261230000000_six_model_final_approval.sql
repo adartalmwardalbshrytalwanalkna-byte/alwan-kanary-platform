@@ -68,7 +68,7 @@ begin
   );
   if v_bad <> 0 then raise exception 'Final quality gate failed for % question(s)',v_bad; end if;
   select count(*) into v_duplicate from (
-    select coalesce(nullif(q.normalized_question_hash,''),lower(regexp_replace(btrim(q.question_text),'\\s+',' ','g'))) k
+    select coalesce(nullif(q.normalized_question_hash,''),lower(regexp_replace(btrim(q.question_text),'\s+',' ','g'))) k
     from exam_authoring.model_batch_questions q where q.batch_id=p_batch_id
     group by 1 having count(*)>1
   ) d;
