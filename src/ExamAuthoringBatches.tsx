@@ -21,7 +21,7 @@ export default function ExamAuthoringBatches(){
   setLoading(true)
   const [b,a,fa]=await Promise.all([
    supabase.rpc('admin_list_exam_authoring_batches'),
-   supabase.from('human_approval_audit').select('batch_id,decision,note,created_at,question_count').order('created_at',{ascending:false}).limit(100),
+   supabase.rpc('admin_list_exam_authoring_human_audit'),
    supabase.rpc('admin_list_exam_authoring_final_approvals')
   ])
   if(b.error){setError(b.error.message);setRows([])}else{setError('');setRows((b.data||[]) as Batch[])}
