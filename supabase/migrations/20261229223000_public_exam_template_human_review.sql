@@ -13,6 +13,9 @@ create table if not exists public.exam_template_human_reviews (
 create index if not exists exam_template_human_reviews_template_idx
   on public.exam_template_human_reviews(template_id, reviewed_at desc);
 alter table public.exam_template_human_reviews enable row level security;
+create policy exam_template_human_reviews_admin_read on public.exam_template_human_reviews
+  for select to authenticated using ((select auth.jwt()->'app_metadata'->>'role') = 'admin');
+grant select on public.exam_template_human_reviews to authenticated;
 revoke all on public.exam_template_human_reviews from public, anon, authenticated;
 
 create or replace function public.admin_list_exam_template_reviews()
