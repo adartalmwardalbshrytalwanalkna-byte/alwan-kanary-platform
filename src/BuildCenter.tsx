@@ -5,7 +5,6 @@ import './BuildCenter.css'
 import ExamAuthoringBatches from './ExamAuthoringBatches'
 import SourceQuestionReviewQueue from './SourceQuestionReviewQueue'
 import ExamEligibilityReview from './ExamEligibilityReview'
-import HumanApprovalsDashboard from './HumanApprovalsDashboard'
 
 type Workflow = {
   id: string; test_id: string; question_id: string | null; review_scope: string; rating: number | null
@@ -567,7 +566,6 @@ export default function BuildCenter() {
   }
 
   return <section className="build-center" dir="rtl">
-    <HumanApprovalsDashboard />
     <ExamEligibilityReview />
     <ExamAuthoringBatches />
     <SourceQuestionReviewQueue />
